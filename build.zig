@@ -338,6 +338,52 @@ pub fn build(b: *std.Build) void {
     });
     const run_ir_language_tests = b.addRunArtifact(ir_language_tests);
 
+    // Corpus benchmark runner (mirrors the Rust `pyne-bench` surface).
+    // `zig build bench` installs `zig-out/bin/pyne-bench`; pass `-Dcorpus=…`
+    // and `-Dbars=…` to run it in the same step. The binary takes the full
+    // `--corpus --bars --backend --warmup --repeat --json` flag set.
+    const bench_mod = b.createModule(.{
+        .root_source_file = b.path("bench/bench.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "pyne", .module = pyne_mod },
+        },
+    });
+    const bench_exe = b.addExecutable(.{
+        .name = "pyne-bench",
+        .root_module = bench_mod,
+    });
+    const bench_step = b.step("bench", "Build (and optionally run) the PYNE corpus benchmark");
+    const install_bench = b.addInstallArtifact(bench_exe, .{});
+    bench_step.dependOn(&install_bench.step);
+    if (b.option([]const u8, "corpus", "Corpus directory for the bench step")) |corpus| {
+        const bars = b.option([]const u8, "bars", "Bars JSON for the bench step") orelse
+            @panic("-Dcorpus requires -Dbars=<file.json>");
+        const run_bench = b.addRunArtifact(bench_exe);
+        run_bench.addArg("--corpus");
+        run_bench.addArg(corpus);
+        run_bench.addArg("--bars");
+        run_bench.addArg(bars);
+        if (b.option([]const u8, "backend", "interpreter | ir")) |backend| {
+            run_bench.addArg("--backend");
+            run_bench.addArg(backend);
+        }
+        if (b.option(usize, "warmup", "Warmup runs")) |warmup| {
+            run_bench.addArg("--warmup");
+            run_bench.addArg(b.fmt("{d}", .{warmup}));
+        }
+        if (b.option(usize, "repeat", "Timed repeats")) |repeat| {
+            run_bench.addArg("--repeat");
+            run_bench.addArg(b.fmt("{d}", .{repeat}));
+        }
+        if (b.option([]const u8, "json", "JSON report path")) |json| {
+            run_bench.addArg("--json");
+            run_bench.addArg(json);
+        }
+        bench_step.dependOn(&run_bench.step);
+    }
+
     const test_step = b.step("test", "Run unit and golden tests");
     test_step.dependOn(&run_unit_tests.step);
     test_step.dependOn(&run_integration_tests.step);

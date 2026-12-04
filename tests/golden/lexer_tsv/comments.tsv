@@ -1,0 +1,29 @@
+COMMENT	2	1	0	//@version=6
+NEWLINE	1	1	12	\n
+COMMENT	2	2	0	// leading comment
+NEWLINE	1	2	18	\n
+NAME	0	3	0	indicator
+LPAR	0	3	9	(
+STRING	0	3	10	"comments"
+RPAR	0	3	20	)
+WS	1	3	21	 
+COMMENT	2	3	22	// trailing comment
+NEWLINE	1	3	41	\n
+COMMENT	2	4	0	/* block comment */
+NEWLINE	1	4	19	\n
+COMMENT	2	5	0	/* multi\n   line\n   comment */
+NEWLINE	1	7	13	\n
+COMMENT	2	8	0	# hash comment
+NEWLINE	1	8	14	\n
+COMMENT	2	9	0	# another # hash comment
+NEWLINE	1	9	24	\n
+COMMENT	2	10	0	``
+NEWLINE	1	10	2	\n
+COMMENT	2	11	0	```
+NEWLINE	0	11	3	\n
+NAME	0	12	0	plot
+LPAR	0	12	4	(
+NAME	0	12	5	close
+RPAR	0	12	10	)
+NEWLINE	0	12	11	\n
+EOF	0	13	0	<EOF>

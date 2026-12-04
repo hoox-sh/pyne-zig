@@ -1,0 +1,7 @@
+//@version=5
+//@type a 2D point
+//@field the horizontal coordinate
+type Point
+    float x
+    float y
+plot(close)

@@ -1,0 +1,9 @@
+//@version=5
+indicator("fn2")
+f(x) =>
+    y = x * 2
+    if y > close
+        y
+    else
+        close
+plot(f(open))

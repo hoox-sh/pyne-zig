@@ -1,0 +1,93 @@
+[
+  {
+    "type": "COMMENT",
+    "text": "//@version=6",
+    "line": 1,
+    "column": 0,
+    "channel": 2
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 1,
+    "column": 12,
+    "channel": 1
+  },
+  {
+    "type": "NAME",
+    "text": "indicator",
+    "line": 2,
+    "column": 0,
+    "channel": 0
+  },
+  {
+    "type": "LPAR",
+    "text": "(",
+    "line": 2,
+    "column": 9,
+    "channel": 0
+  },
+  {
+    "type": "STRING",
+    "text": "\"version_indicator\"",
+    "line": 2,
+    "column": 10,
+    "channel": 0
+  },
+  {
+    "type": "RPAR",
+    "text": ")",
+    "line": 2,
+    "column": 29,
+    "channel": 0
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 2,
+    "column": 30,
+    "channel": 0
+  },
+  {
+    "type": "NAME",
+    "text": "plot",
+    "line": 3,
+    "column": 0,
+    "channel": 0
+  },
+  {
+    "type": "LPAR",
+    "text": "(",
+    "line": 3,
+    "column": 4,
+    "channel": 0
+  },
+  {
+    "type": "NAME",
+    "text": "close",
+    "line": 3,
+    "column": 5,
+    "channel": 0
+  },
+  {
+    "type": "RPAR",
+    "text": ")",
+    "line": 3,
+    "column": 10,
+    "channel": 0
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 3,
+    "column": 11,
+    "channel": 0
+  },
+  {
+    "type": "EOF",
+    "text": "<EOF>",
+    "line": 4,
+    "column": 0,
+    "channel": 0
+  }
+]

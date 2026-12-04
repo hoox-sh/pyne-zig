@@ -1,0 +1,6 @@
+//@version=5
+import a/b/1
+import c/d/2.5
+import e/f/10 as ef
+indicator("import_versions")
+plot(close)

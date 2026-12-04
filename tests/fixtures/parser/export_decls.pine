@@ -1,0 +1,8 @@
+//@version=5
+export double(x) => x * 2
+export type Box
+    float side
+export enum Light
+    On
+    Off
+plot(double(close))

@@ -1,0 +1,4 @@
+//@version=5
+indicator("fn3")
+mult(x, factor=2.0) => x * factor
+plot(mult(math.max(close, open), 3.0))

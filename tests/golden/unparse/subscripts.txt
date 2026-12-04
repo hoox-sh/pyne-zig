@@ -1,0 +1,7 @@
+//@version=5
+indicator("subscripts")
+x = a[0]
+y = b[1 + 1]
+z = c[d[0]]
+w = e[0] + f[1]
+v = q[close]

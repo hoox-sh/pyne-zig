@@ -1,0 +1,11 @@
+//@version=5
+indicator("precedence")
+x = 1 + 2 * 3
+y = a + b - c * d
+z = a * b - c / d
+w = a << 2 + 1
+v = a & b | c ^ d
+u = a == b != c
+t = a < b and b < c
+s = a or b and c
+r = not a == b

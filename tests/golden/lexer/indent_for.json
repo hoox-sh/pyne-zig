@@ -1,0 +1,338 @@
+[
+  {
+    "type": "COMMENT",
+    "text": "//@version=6",
+    "line": 1,
+    "column": 0,
+    "channel": 2
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 1,
+    "column": 12,
+    "channel": 1
+  },
+  {
+    "type": "NAME",
+    "text": "indicator",
+    "line": 2,
+    "column": 0,
+    "channel": 0
+  },
+  {
+    "type": "LPAR",
+    "text": "(",
+    "line": 2,
+    "column": 9,
+    "channel": 0
+  },
+  {
+    "type": "STRING",
+    "text": "\"indent_for\"",
+    "line": 2,
+    "column": 10,
+    "channel": 0
+  },
+  {
+    "type": "RPAR",
+    "text": ")",
+    "line": 2,
+    "column": 22,
+    "channel": 0
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 2,
+    "column": 23,
+    "channel": 0
+  },
+  {
+    "type": "NAME",
+    "text": "acc",
+    "line": 3,
+    "column": 0,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 3,
+    "column": 3,
+    "channel": 1
+  },
+  {
+    "type": "EQUAL",
+    "text": "=",
+    "line": 3,
+    "column": 4,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 3,
+    "column": 5,
+    "channel": 1
+  },
+  {
+    "type": "NUMBER",
+    "text": "0",
+    "line": 3,
+    "column": 6,
+    "channel": 0
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 3,
+    "column": 7,
+    "channel": 0
+  },
+  {
+    "type": "FOR",
+    "text": "for",
+    "line": 4,
+    "column": 0,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 4,
+    "column": 3,
+    "channel": 1
+  },
+  {
+    "type": "NAME",
+    "text": "i",
+    "line": 4,
+    "column": 4,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 4,
+    "column": 5,
+    "channel": 1
+  },
+  {
+    "type": "EQUAL",
+    "text": "=",
+    "line": 4,
+    "column": 6,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 4,
+    "column": 7,
+    "channel": 1
+  },
+  {
+    "type": "NUMBER",
+    "text": "0",
+    "line": 4,
+    "column": 8,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 4,
+    "column": 9,
+    "channel": 1
+  },
+  {
+    "type": "TO",
+    "text": "to",
+    "line": 4,
+    "column": 10,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 4,
+    "column": 12,
+    "channel": 1
+  },
+  {
+    "type": "NUMBER",
+    "text": "10",
+    "line": 4,
+    "column": 13,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 4,
+    "column": 15,
+    "channel": 1
+  },
+  {
+    "type": "BY",
+    "text": "by",
+    "line": 4,
+    "column": 16,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 4,
+    "column": 18,
+    "channel": 1
+  },
+  {
+    "type": "NUMBER",
+    "text": "2",
+    "line": 4,
+    "column": 19,
+    "channel": 0
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 4,
+    "column": 20,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": "    ",
+    "line": 5,
+    "column": 0,
+    "channel": 1
+  },
+  {
+    "type": "INDENT",
+    "text": "<INDENT>",
+    "line": 5,
+    "column": 4,
+    "channel": 0
+  },
+  {
+    "type": "NAME",
+    "text": "acc",
+    "line": 5,
+    "column": 4,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 5,
+    "column": 7,
+    "channel": 1
+  },
+  {
+    "type": "COLONEQUAL",
+    "text": ":=",
+    "line": 5,
+    "column": 8,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 5,
+    "column": 10,
+    "channel": 1
+  },
+  {
+    "type": "NAME",
+    "text": "acc",
+    "line": 5,
+    "column": 11,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 5,
+    "column": 14,
+    "channel": 1
+  },
+  {
+    "type": "PLUS",
+    "text": "+",
+    "line": 5,
+    "column": 15,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 5,
+    "column": 16,
+    "channel": 1
+  },
+  {
+    "type": "NAME",
+    "text": "i",
+    "line": 5,
+    "column": 17,
+    "channel": 0
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 5,
+    "column": 18,
+    "channel": 0
+  },
+  {
+    "type": "DEDENT",
+    "text": "<DEDENT>",
+    "line": 6,
+    "column": 0,
+    "channel": 0
+  },
+  {
+    "type": "NAME",
+    "text": "plot",
+    "line": 6,
+    "column": 0,
+    "channel": 0
+  },
+  {
+    "type": "LPAR",
+    "text": "(",
+    "line": 6,
+    "column": 4,
+    "channel": 0
+  },
+  {
+    "type": "NAME",
+    "text": "acc",
+    "line": 6,
+    "column": 5,
+    "channel": 0
+  },
+  {
+    "type": "RPAR",
+    "text": ")",
+    "line": 6,
+    "column": 8,
+    "channel": 0
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 6,
+    "column": 9,
+    "channel": 0
+  },
+  {
+    "type": "EOF",
+    "text": "<EOF>",
+    "line": 7,
+    "column": 0,
+    "channel": 0
+  }
+]

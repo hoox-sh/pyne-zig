@@ -1,0 +1,12 @@
+//@version=6
+// leading comment
+indicator("comments") // trailing comment
+/* block comment */
+/* multi
+   line
+   comment */
+# hash comment
+# another # hash comment
+``
+```
+plot(close)

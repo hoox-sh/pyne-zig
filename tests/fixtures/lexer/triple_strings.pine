@@ -1,0 +1,9 @@
+//@version=6
+indicator("triple_strings")
+a = """triple
+double
+lines"""
+b = '''triple
+single
+lines'''
+c = """inline triple"""

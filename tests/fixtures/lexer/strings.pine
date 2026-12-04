@@ -1,0 +1,10 @@
+//@version=6
+indicator("strings")
+a = "double quoted"
+b = 'single quoted'
+c = "with \"escaped\" quotes"
+d = "escapes: \\n \\t \\\\"
+e = ""
+f = 'it\'s'
+g = "line-wrapped-
+    string"

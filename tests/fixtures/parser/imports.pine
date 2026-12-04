@@ -1,0 +1,4 @@
+//@version=5
+import math/text/1
+indicator("imports")
+plot(close)

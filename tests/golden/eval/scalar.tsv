@@ -1,0 +1,172 @@
+# scalar evaluator golden cases — do not edit by hand
+# id<TAB>expression<TAB>expected
+# expected: na | int:<i64> | float:<repr> | bool:true|false | str:<escaped> | color:#rrggbb | unsupported_by_pyne
+int_add	1 + 2	int:3
+int_sub	7 - 10	int:-3
+int_mul	6 * 7	int:42
+int_mod	10 % 3	int:1
+int_mod_neg_lhs	-7 % 3	int:-1
+int_mod_neg_rhs	7 % -3	int:1
+int_mod_both_neg	-7 % -3	int:-1
+int_mod_zero_lhs	0 % 3	int:0
+int_sub_left_assoc	10 - 4 - 3	int:3
+int_mul_mod_left_assoc	2 * 3 % 4	int:2
+int_big_mul	1234567890123 * 10	int:12345678901230
+int_add_parens	(1 + 2) * 3	int:9
+int_unary_minus	-5	int:-5
+int_unary_plus	+5	int:5
+int_double_neg	- -5	int:5
+int_unary_plus_mixed	+ -5	int:-5
+float_div_int	7 / 2	float:3.5
+float_div_float	7.0 / 2.0	float:3.5
+float_div_mixed	7 / 2.0	float:3.5
+float_third	1 / 3	float:0.3333333333333333
+float_add	1 + 1.5	float:2.5
+float_mul_mixed	2 * 3.5	float:7.0
+float_mul_float	2 * 3.0	float:6.0
+float_mul_commuted	2.0 * 3	float:6.0
+float_add_chain	0.1 + 0.2	float:0.30000000000000004
+float_neg	-4.5	float:-4.5
+int_div_by_zero	10 / 0	na
+float_div_by_zero	1.0 / 0.0	na
+int_zero_div_zero	0 / 0	na
+int_mod_by_zero	10 % 0	na
+int_zero_mod_zero	0 % 0	na
+float_mod_by_zero	10.5 % 0	na
+float_mod	10.5 % 3	float:1.5
+float_mod_neg_lhs	-10.5 % 3	float:-1.5
+float_mod_int_rhs	10 % 3.0	float:1.0
+float_mod_mixed	10.5 % 2.0	float:0.5
+prec_mul_over_add	1 + 2 * 3	int:7
+prec_paren	(1 + 2) * 3	int:9
+prec_mod_of_mul	2 * 3 % 4	int:2
+prec_add_before_cmp	1 + 2 == 3	bool:true
+prec_not_unary_tight	not 1 < 2	bool:true
+prec_not_eq_pair	not 1 == 2	bool:false
+prec_and_before_or	false or true and false	bool:false
+prec_cmp_or	1 + 1 == 2 or false	bool:true
+cmp_lt_true	1 < 2	bool:true
+cmp_lt_false	2 < 1	bool:false
+cmp_le	2 <= 2	bool:true
+cmp_gt	3 > 2	bool:true
+cmp_ge	2 >= 3	bool:false
+cmp_eq	1 == 1	bool:true
+cmp_neq	1 != 2	bool:true
+cmp_eq_float	1 == 1.0	bool:true
+cmp_eq_float_zero	0.0 == 0	bool:true
+cmp_eq_neg_zero	0.0 == -0.0	bool:true
+cmp_chain_true	1 < 2 < 3	bool:true
+cmp_chain_false	3 < 2 < 1	bool:false
+cmp_chain_eq_eq	1 == 1 == 1	bool:true
+cmp_chain_mixed	1 <= 2 <= 2	bool:true
+cmp_chain_str_true	'a' < 'b' < 'c'	bool:true
+cmp_chain_eq_lt	1 == 1 < 2	bool:true
+cmp_str_lt	'a' < 'b'	bool:true
+cmp_str_le	'a' <= 'a'	bool:true
+cmp_str_eq	'abc' == 'abc'	bool:true
+cmp_str_neq	'abc' != 'abd'	bool:true
+cmp_str_gt_false	'a' > 'b'	bool:false
+cmp_str_empty	'' == ''	bool:true
+cmp_str_prefix	'a' < 'ab'	bool:true
+cmp_str_upper_first	'A' < 'a'	bool:true
+cmp_mixed_str_int_lt	1 < 'a'	bool:false
+cmp_mixed_str_int_eq	'1' == 1	bool:false
+cmp_mixed_str_bool_eq	'true' == true	bool:false
+cmp_bool_eq_int	true == 1	bool:true
+cmp_bool_eq_int0	false == 0	bool:true
+cmp_bool_ord	true > false	bool:true
+cmp_str_vs_num_ge	'a' >= 1	bool:false
+and_tt	true and true	bool:true
+and_tf	true and false	bool:false
+and_ff	false and false	bool:false
+or_tf	false or true	bool:true
+or_ff	false or false	bool:false
+and_ints_true	1 and 2	bool:true
+and_ints_zero	0 and 2	bool:false
+or_ints	0 or 2	bool:true
+or_zero_zero	0 or 0	bool:false
+and_chain	true and true and true	bool:true
+or_chain	false or false or 3	bool:true
+and_strings	'a' and 'b'	bool:true
+and_empty_string	'' and 'x'	bool:false
+and_empty_second	'x' and ''	bool:false
+or_empty_first	'' or 'x'	bool:true
+or_empty_second	'x' or ''	bool:true
+not_true	not true	bool:false
+not_false	not false	bool:true
+not_int_zero	not 0	bool:true
+not_int_nonzero	not 5	bool:false
+not_float_zero	not 0.0	bool:true
+not_empty_str	not ''	bool:true
+not_nonempty_str	not 'x'	bool:false
+and_strings_result_is_bool	1 and 'str'	bool:true
+or_strings_result_is_bool	'' or 'x'	bool:true
+ternary_true	true ? 1 : 2	int:1
+ternary_false	false ? 1 : 2	int:2
+ternary_na_cond	na ? 1 : 2	int:2
+ternary_zero_cond	0 ? 1 : 2	int:2
+ternary_nested_right	true ? 1 : 2 ? 3 : 4	int:1
+ternary_nested_first	1 ? 2 : 3 ? 4 : 5	int:2
+ternary_lazy_true	true ? 1 : 1 / 0	int:1
+ternary_lazy_false	false ? 1 / 0 : 2	int:2
+ternary_returns_na	true ? na : 5	na
+str_concat	'a' + 'b'	str:ab
+str_concat3	'a' + 'b' + 'c'	str:abc
+str_concat_int_rhs	'a' + 1	str:a1
+str_concat_int_lhs	1 + 'a'	str:1a
+str_concat_bool_rhs	'x' + true	str:xtrue
+str_concat_bool_lhs	true + 'x'	str:truex
+str_concat_float	'x' + 2.5	str:x2.5
+str_repeat	'ab' * 3	str:ababab
+str_repeat_left	3 * 'ab'	str:ababab
+str_repeat_zero	'ab' * 0	str:
+str_repeat_neg	'ab' * -1	str:
+str_repeat_float_exp	'ab' * 2.0	na
+str_eq	'a' + '1' == 'a1'	bool:true
+bool_add_add	true + true	int:2
+bool_add_false	true + false	int:1
+bool_mul_int	true * 3	int:3
+bool_sub	false - 1	int:-1
+bool_add_float	true + 1.5	float:2.5
+bool_int_eq	true == 1	bool:true
+bool_mul_str	true * 'ab'	str:ab
+color_eq	#ff0000 == #ff0000	bool:true
+color_neq	#ff0000 == #00ff00	bool:false
+color_lt	#00ff00 < #ff0000	bool:true
+color_concat	#ff0000 + 'x'	str:#ff0000x
+color_concat_str_first	'c=' + #ff0000	str:c=#ff0000
+color_literal	#ff8800	color:#ff8800
+na_literal	na	na
+na_add_int	na + 1	na
+na_add_float	na + 1.5	na
+na_mul_int	na * 2	na
+na_sub	na - 1	na
+na_div	na / 2	na
+na_mod	na % 2	na
+na_neg	-na	na
+na_pos	+na	na
+na_not	not na	na
+na_eq_na	na == na	bool:false
+na_neq_na	na != na	bool:false
+na_eq_int	na == 1	bool:false
+na_neq_int	na != 1	bool:false
+na_lt_int	na < 1	bool:false
+na_gt_int	na > 1	bool:false
+na_and_true	na and true	bool:false
+na_or_false	na or false	bool:false
+true_and_na	true and na	bool:false
+false_or_na	false or na	bool:false
+na_and_na	na and na	bool:false
+na_or_na	na or na	bool:false
+na_str_add_right	'a' + na	na
+na_str_add_left	na + 'a'	na
+na_str_mul	'a' * na	na
+na_str_eq	'a' == na	bool:false
+na_chain_cmp	1 < na < 3	bool:false
+na_ternary_both	na ? na : na	na
+bit_and	1 & 3	unsupported_by_pyne
+bit_or	1 | 2	unsupported_by_pyne
+bit_xor	5 ^ 3	unsupported_by_pyne
+bit_shl	1 << 4	unsupported_by_pyne
+bit_shr	16 >> 2	unsupported_by_pyne
+bit_not	~5	unsupported_by_pyne

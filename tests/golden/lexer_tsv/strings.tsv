@@ -1,0 +1,51 @@
+COMMENT	2	1	0	//@version=6
+NEWLINE	1	1	12	\n
+NAME	0	2	0	indicator
+LPAR	0	2	9	(
+STRING	0	2	10	"strings"
+RPAR	0	2	19	)
+NEWLINE	0	2	20	\n
+NAME	0	3	0	a
+WS	1	3	1	 
+EQUAL	0	3	2	=
+WS	1	3	3	 
+STRING	0	3	4	"double quoted"
+NEWLINE	0	3	19	\n
+NAME	0	4	0	b
+WS	1	4	1	 
+EQUAL	0	4	2	=
+WS	1	4	3	 
+STRING	0	4	4	'single quoted'
+NEWLINE	0	4	19	\n
+NAME	0	5	0	c
+WS	1	5	1	 
+EQUAL	0	5	2	=
+WS	1	5	3	 
+STRING	0	5	4	"with \\"escaped\\" quotes"
+NEWLINE	0	5	29	\n
+NAME	0	6	0	d
+WS	1	6	1	 
+EQUAL	0	6	2	=
+WS	1	6	3	 
+STRING	0	6	4	"escapes: \\\\n \\\\t \\\\\\\\"
+NEWLINE	0	6	27	\n
+NAME	0	7	0	e
+WS	1	7	1	 
+EQUAL	0	7	2	=
+WS	1	7	3	 
+STRING	0	7	4	""
+NEWLINE	0	7	6	\n
+NAME	0	8	0	f
+WS	1	8	1	 
+EQUAL	0	8	2	=
+WS	1	8	3	 
+STRING	0	8	4	'it\\'s'
+NEWLINE	0	8	11	\n
+NAME	0	9	0	g
+WS	1	9	1	 
+EQUAL	0	9	2	=
+WS	1	9	3	 
+STRING	0	9	4	"line-wrapped-string"
+STRING	1	9	4	"line-wrapped-\n    string"
+NEWLINE	0	10	11	\n
+EOF	0	11	0	<EOF>

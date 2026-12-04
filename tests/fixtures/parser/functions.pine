@@ -1,0 +1,4 @@
+//@version=5
+indicator("fn")
+double(x) => x * 2
+plot(double(close))

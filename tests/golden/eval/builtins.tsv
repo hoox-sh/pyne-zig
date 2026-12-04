@@ -1,0 +1,247 @@
+# builtin evaluator golden cases — do not edit by hand
+# id<TAB>expression<TAB>expected
+# expected: na | int:<i64> | float:<repr> | bool:true|false | str:<escaped> | color:#rrggbb | unsupported_by_pyne
+abs_int	math.abs(-5)	float:5.0
+abs_int_pos	math.abs(5)	float:5.0
+abs_float	math.abs(-3.5)	float:3.5
+abs_na	math.abs(na)	na
+abs_bool	math.abs(true)	float:1.0
+abs_numeric_str	math.abs('123')	float:123.0
+max_basic	math.max(1, 2)	float:2.0
+max_three	math.max(1, 2, 3)	float:3.0
+max_single	math.max(5)	float:5.0
+max_na	math.max(1, na)	na
+max_empty	math.max()	na
+max_mixed_float	math.max(1, 2.5)	float:2.5
+min_basic	math.min(3, 1, 2)	float:1.0
+min_na	math.min(3, na)	na
+min_empty	math.min()	na
+avg_three	math.avg(1, 2, 3)	float:2.0
+avg_four	math.avg(1, 2, 3, 4)	float:2.5
+avg_single	math.avg(2.5)	float:2.5
+avg_na	math.avg(1, na, 3)	na
+avg_all_na	math.avg(na, na)	na
+avg_empty	math.avg()	unsupported_by_pyne
+sum_variadic	math.sum(1, 2, 3)	unsupported_by_pyne
+sum_variadic_mixed	math.sum(1, 2.5, 3)	unsupported_by_pyne
+round_1_4	math.round(1.4)	int:1
+round_1_5	math.round(1.5)	int:2
+round_2_5	math.round(2.5)	int:2
+round_3_5	math.round(3.5)	int:4
+round_neg_half	math.round(-1.5)	int:-2
+round_10_5	math.round(10.5)	int:10
+round_int_stays_int	math.round(7)	int:7
+round_precision	math.round(2.675, 2)	float:2.67
+round_precision_1	math.round(1.5, 1)	float:1.5
+round_10050	math.round(1.005, 2)	float:1.0
+floor_pos	math.floor(1.9)	int:1
+floor_neg	math.floor(-1.5)	int:-2
+ceil_pos	math.ceil(1.1)	int:2
+ceil_neg	math.ceil(-1.5)	int:-1
+sign_neg	math.sign(-3)	int:-1
+sign_zero	math.sign(0)	int:0
+sign_zero_float	math.sign(0.0)	int:0
+sign_pos	math.sign(3.5)	int:1
+sqrt_perfect	math.sqrt(4)	float:2.0
+sqrt_zero	math.sqrt(0)	float:0.0
+sqrt_negative	math.sqrt(-1)	na
+sqrt_na	math.sqrt(na)	na
+pow_2_10	math.pow(2, 10)	float:1024.0
+pow_sqrt	math.pow(4, 0.5)	float:2.0
+pow_neg_int	math.pow(2, -1)	float:0.5
+pow_neg_base_even	math.pow(-2, 2)	float:4.0
+pow_zero_zero	math.pow(0, 0)	float:1.0
+pow_neg_half	math.pow(-1, 0.5)	unsupported_by_pyne
+log_one	math.log(1)	float:0.0
+log_zero	math.log(0)	na
+log_negative	math.log(-1)	na
+log_with_base	math.log(2, 8)	float:0.33333333333333337
+log_base_one	math.log(2, 1)	na
+log10_of_1000	math.log10(1000)	float:3.0
+log10_zero	math.log10(0)	na
+exp_zero	math.exp(0)	float:1.0
+exp_one	math.exp(1)	float:2.718281828459045
+exp_large	math.exp(1000)	na
+sin_zero	math.sin(0)	float:0.0
+sin_pi_over_2	math.sin(1.5707963267948966)	float:1.0
+sin_neg	math.sin(-1)	float:-0.8414709848078965
+sin_pi	math.sin(3.141592653589793)	float:1.2246467991473532e-16
+sin_na	math.sin(na)	na
+cos_zero	math.cos(0)	float:1.0
+cos_pi	math.cos(3.141592653589793)	float:-1.0
+cos_half	math.cos(1.5707963267948966)	float:6.123233995736766e-17
+cos_neg	math.cos(-1)	float:0.5403023058681398
+cos_na	math.cos(na)	na
+atan_zero	math.atan(0)	float:0.0
+atan_one	math.atan(1)	float:0.7853981633974483
+atan_neg_one	math.atan(-1)	float:-0.7853981633974483
+atan_half	math.atan(0.5)	float:0.4636476090008061
+atan_na	math.atan(na)	na
+asin_zero	math.asin(0)	float:0.0
+asin_one	math.asin(1)	float:1.5707963267948966
+asin_neg_one	math.asin(-1)	float:-1.5707963267948966
+asin_half	math.asin(0.5)	float:0.5235987755982989
+asin_out_of_domain	math.asin(2)	na
+asin_below_domain	math.asin(-2)	na
+asin_na	math.asin(na)	na
+acos_one	math.acos(1)	float:0.0
+acos_zero	math.acos(0)	float:1.5707963267948966
+acos_neg_one	math.acos(-1)	float:3.141592653589793
+acos_half	math.acos(0.5)	float:1.0471975511965979
+acos_out_of_domain	math.acos(2)	na
+acos_below_domain	math.acos(-2)	na
+acos_na	math.acos(na)	na
+todegrees	math.todegrees(3.14159)	float:179.9998479605043
+toradians	math.toradians(180)	float:3.141592653589793
+const_pi	math.pi	float:3.141592653589793
+const_e	math.e	float:2.718281828459045
+const_phi	math.phi	float:1.618033988749895
+const_rphi	math.rphi	float:0.6180339887498948
+tostring_int	str.tostring(42)	str:42
+tostring_float	str.tostring(2.0)	str:2.0
+tostring_float_compact	str.tostring(1234.5)	str:1234.5
+tostring_sci	str.tostring(1e16)	str:1e+16
+tostring_bool_true	str.tostring(true)	str:True
+tostring_bool_false	str.tostring(false)	str:False
+tostring_na	str.tostring(na)	str:NaN
+tostring_color	str.tostring(#ff0000)	str:#ff0000
+tostring_fmt_2dp	str.tostring(3.14159, '#.##')	str:3.14
+tostring_fmt_precise	str.tostring(2.675, '#.##')	str:2.67
+tostring_fmt_zeros	str.tostring(2.5, '0.00')	str:2.50
+tostring_fmt_grouped	str.tostring(1234567.891, '#,###.##')	str:1,234,567.89
+tostring_fmt_percent	str.tostring(0.125, '#.##%')	str:0.12%
+length_abc	str.length('abc')	int:3
+length_empty	str.length('')	int:0
+length_unicode	str.length('héllo')	int:5
+length_cjk	str.length('日本語')	int:3
+length_na	str.length(na)	na
+contains_yes	str.contains('hello', 'ell')	bool:true
+contains_no	str.contains('hello', 'xyz')	bool:false
+contains_na	str.contains(na, 'a')	na
+startswith_yes	str.startswith('hello', 'he')	bool:true
+startswith_no	str.startswith('hello', 'lo')	bool:false
+endswith_yes	str.endswith('hello', 'lo')	bool:true
+endswith_no	str.endswith('hello', 'he')	bool:false
+upper	str.upper('aBc')	str:ABC
+lower	str.lower('ABc')	str:abc
+upper_unicode	str.upper('straße')	str:STRASSE
+upper_na	str.upper(na)	na
+substring_basic	str.substring('hello', 1, 3)	str:el
+substring_to_end	str.substring('hello', 3)	str:lo
+substring_end_beyond	str.substring('hello', 1, 99)	str:ello
+substring_reversed	str.substring('hello', 5, 3)	str:
+substring_negative	str.substring('hello', -2)	str:lo
+substring_na_index	str.substring('hello', na)	na
+replace_first	str.replace('aaa', 'a', 'b')	str:baa
+replace_occurrence	str.replace('aaa', 'a', 'x', 1)	str:axa
+replace_missing	str.replace('abc', 'zzz', 'x')	str:abc
+replace_empty_target	str.replace('abc', '', 'x')	str:xabc
+replace_all_basic	str.replace_all('aaa', 'a', 'x')	str:xxx
+replace_all_multi_char	str.replace_all('a-b-c', '-', ' + ')	str:a + b + c
+replace_all_missing	str.replace_all('abc', 'zzz', 'x')	str:abc
+replace_all_empty_target	str.replace_all('abc', '', '-')	str:-a-b-c-
+replace_all_empty_source	str.replace_all('', '', 'x')	str:x
+replace_all_all_na	str.replace_all(na, na, na)	na
+replace_all_na_source	str.replace_all(na, 'a', 'x')	str:
+replace_all_na_target	str.replace_all('abc', na, 'x')	str:xaxbxcx
+replace_all_na_replacement	str.replace_all('abc', 'b', na)	str:ac
+replace_na_all_na	str.replace(na, na, na)	na
+replace_na_source	str.replace(na, 'a', 'x')	str:
+replace_na_target	str.replace('abc', na, 'x')	str:xabc
+replace_na_replacement	str.replace('abc', 'b', na)	str:ac
+replace_neg_occurrence	str.replace('aaa', 'a', 'x', -1)	str:aaa
+replace_occurrence_past_end	str.replace('ab', '', 'x', 5)	str:ab
+replace_empty_at_end	str.replace('ab', '', 'x', 2)	str:abx
+format_two_args	str.format('{0}-{1}', 'a', 'b')	str:a-b
+format_repeat_index	str.format('{0} + {0}', 'x')	str:x + x
+format_int	str.format('{0}', 42)	str:42
+format_out_of_range	str.format('{2}', 'a', 'b')	str:
+format_empty_braces	str.format('{}', 'x')	str:{}
+format_with_spec	str.format('{0,number}', 1234.5)	str:1234.5
+na_true	na(na)	bool:true
+na_false_int	na(1)	bool:false
+na_false_zero	na(0)	bool:false
+na_false_str	na('x')	bool:false
+nz_default	nz(na)	int:0
+nz_replacement_float	nz(na, 9.5)	float:9.5
+nz_replacement_str	nz(na, 'str')	str:str
+nz_replacement_bool	nz(na, true)	bool:true
+nz_passthrough	nz(7)	int:7
+nz_passthrough_float	nz(7.5)	float:7.5
+nz_passthrough_zero	nz(0)	int:0
+nz_na_replacement	nz(na, na)	na
+input_int_basic	input.int(10)	int:10
+input_int_integral_float	input.int(2.0)	int:2
+input_int_float_passthrough	input.int(2.5)	float:2.5
+input_int_string	input.int('42')	str:42
+input_float_int	input.float(3)	float:3.0
+input_float_float	input.float(1.5)	float:1.5
+input_bool_true	input.bool(true)	bool:true
+input_bool_int	input.bool(1)	bool:true
+input_string	input.string('abc')	str:abc
+input_string_number	input.string(5)	str:5
+input_string_bool	input.string(true)	str:True
+tonumber_int	str.tonumber('42')	float:42.0
+tonumber_neg_int	str.tonumber('-17')	float:-17.0
+tonumber_float	str.tonumber('3.25')	float:3.25
+tonumber_neg_float	str.tonumber('-3.25')	float:-3.25
+tonumber_plus_sign	str.tonumber('+42')	float:42.0
+tonumber_leading_dot	str.tonumber('.5')	float:0.5
+tonumber_trailing_dot	str.tonumber('5.')	float:5.0
+tonumber_whitespace	str.tonumber('  42  ')	float:42.0
+tonumber_sci	str.tonumber('1e3')	float:1000.0
+tonumber_sci_neg_exp	str.tonumber('1E-3')	float:0.001
+tonumber_underscores	str.tonumber('1_000.5')	float:1000.5
+tonumber_inf	str.tonumber('inf')	float:inf
+tonumber_neg_inf	str.tonumber('-Infinity')	float:-inf
+tonumber_empty	str.tonumber('')	na
+tonumber_spaces	str.tonumber('   ')	na
+tonumber_invalid	str.tonumber('abc')	na
+tonumber_partial_invalid	str.tonumber('12a3')	na
+tonumber_thousands_sep	str.tonumber('1,000')	na
+tonumber_placeholder	str.tonumber('YYYY-MM')	na
+tonumber_na	str.tonumber(na)	na
+tonumber_bool_true	str.tonumber(true)	float:1.0
+tonumber_bool_false	str.tonumber(false)	float:0.0
+tonumber_int_arg	str.tonumber(7)	float:7.0
+tonumber_float_arg	str.tonumber(2.5)	float:2.5
+tan_zero	math.tan(0)	float:0.0
+tan_one	math.tan(1)	float:1.5574077246549023
+tan_na	math.tan(na)	na
+isfinite_float	math.isfinite(1.5)	bool:true
+isfinite_inf	math.isfinite(1e400)	bool:false
+isfinite_na	math.isfinite(na)	na
+round_to_mintick_2_675	math.round_to_mintick(2.675)	float:2.675
+round_to_mintick_plain	math.round_to_mintick(1.2345)	float:1.2345
+str_trim_basic	str.trim('  hi  ')	str:hi
+str_trim_na	str.trim(na)	na
+str_repeat_3	str.repeat('ab', 3)	str:ababab
+str_repeat_zero	str.repeat('x', 0)	str:
+str_repeat_na	str.repeat(na, 3)	na
+str_repeat_na_count	str.repeat('x', na)	na
+str_pos_hit	str.pos('hello', 'l')	int:2
+str_pos_miss	str.pos('hello', 'z')	int:-1
+str_match_hit	str.match('hello world', 'world')	str:world
+str_match_miss	str.match('hello', 'z')	na
+str_match_na	str.match(na, 'x')	na
+str_join_basic	str.join(array.from('a', 'b', 'c'), ',')	str:a,b,c
+str_join_empty	str.join(array.from(), ',')	str:
+str_join_na_sep	str.join(array.from('a', 'b'), na)	str:ab
+str_join_na_array	str.join(na, ',')	na
+str_format_time_default	str.format_time(0)	str:1970-01-01T00:00:00Z
+str_format_time_date	str.format_time(0, 'yyyy-MM-dd')	str:1970-01-01
+str_format_time_hm	str.format_time(1700000000, 'HH:mm')	str:22:13
+str_format_time_ms	str.format_time(1700000000000, 'yyyy-MM-dd')	str:2023-11-14
+str_format_time_na	str.format_time(na)	str:NaN
+color_r	color.r(color.red)	int:242
+color_g	color.g(color.green)	int:171
+color_b	color.b(color.blue)	int:255
+color_t_opaque	color.t(color.red)	int:0
+color_t_transparent	color.t(color.new(color.red, 100))	int:100
+color_t_half	color.t(color.new(color.red, 25))	int:25
+color_r_na	color.r(na)	int:0
+color_from_gradient_half	color.from_gradient(0.5, 0, 1, color.new('#000000'), color.new('#ffffff'))	color:#7f7f7f
+color_from_gradient_lo	color.from_gradient(0, 0, 1, color.new('#000000'), color.new('#ffffff'))	color:#000000
+color_from_gradient_hi	color.from_gradient(1, 0, 1, color.new('#000000'), color.new('#ffffff'))	color:#ffffff
+color_from_gradient_na	color.from_gradient(na, 0, 1, color.new('#112233'), color.new('#ffffff'))	color:#112233
+color_from_gradient_flat	color.from_gradient(1, 1, 1, color.new('#112233'), color.new('#ffffff'))	color:#112233

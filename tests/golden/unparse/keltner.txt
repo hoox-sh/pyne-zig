@@ -1,0 +1,6 @@
+//@version=5
+indicator("fp_keltner", overlay=true)
+[mid, up, lo] = ta.kc(close, 20, 2.0)
+plot(mid, title="mid")
+plot(up, title="up")
+plot(lo, title="lo")

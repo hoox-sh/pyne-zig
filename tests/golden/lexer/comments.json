@@ -1,0 +1,205 @@
+[
+  {
+    "type": "COMMENT",
+    "text": "//@version=6",
+    "line": 1,
+    "column": 0,
+    "channel": 2
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 1,
+    "column": 12,
+    "channel": 1
+  },
+  {
+    "type": "COMMENT",
+    "text": "// leading comment",
+    "line": 2,
+    "column": 0,
+    "channel": 2
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 2,
+    "column": 18,
+    "channel": 1
+  },
+  {
+    "type": "NAME",
+    "text": "indicator",
+    "line": 3,
+    "column": 0,
+    "channel": 0
+  },
+  {
+    "type": "LPAR",
+    "text": "(",
+    "line": 3,
+    "column": 9,
+    "channel": 0
+  },
+  {
+    "type": "STRING",
+    "text": "\"comments\"",
+    "line": 3,
+    "column": 10,
+    "channel": 0
+  },
+  {
+    "type": "RPAR",
+    "text": ")",
+    "line": 3,
+    "column": 20,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 3,
+    "column": 21,
+    "channel": 1
+  },
+  {
+    "type": "COMMENT",
+    "text": "// trailing comment",
+    "line": 3,
+    "column": 22,
+    "channel": 2
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 3,
+    "column": 41,
+    "channel": 1
+  },
+  {
+    "type": "COMMENT",
+    "text": "/* block comment */",
+    "line": 4,
+    "column": 0,
+    "channel": 2
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 4,
+    "column": 19,
+    "channel": 1
+  },
+  {
+    "type": "COMMENT",
+    "text": "/* multi\n   line\n   comment */",
+    "line": 5,
+    "column": 0,
+    "channel": 2
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 7,
+    "column": 13,
+    "channel": 1
+  },
+  {
+    "type": "COMMENT",
+    "text": "# hash comment",
+    "line": 8,
+    "column": 0,
+    "channel": 2
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 8,
+    "column": 14,
+    "channel": 1
+  },
+  {
+    "type": "COMMENT",
+    "text": "# another # hash comment",
+    "line": 9,
+    "column": 0,
+    "channel": 2
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 9,
+    "column": 24,
+    "channel": 1
+  },
+  {
+    "type": "COMMENT",
+    "text": "``",
+    "line": 10,
+    "column": 0,
+    "channel": 2
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 10,
+    "column": 2,
+    "channel": 1
+  },
+  {
+    "type": "COMMENT",
+    "text": "```",
+    "line": 11,
+    "column": 0,
+    "channel": 2
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 11,
+    "column": 3,
+    "channel": 0
+  },
+  {
+    "type": "NAME",
+    "text": "plot",
+    "line": 12,
+    "column": 0,
+    "channel": 0
+  },
+  {
+    "type": "LPAR",
+    "text": "(",
+    "line": 12,
+    "column": 4,
+    "channel": 0
+  },
+  {
+    "type": "NAME",
+    "text": "close",
+    "line": 12,
+    "column": 5,
+    "channel": 0
+  },
+  {
+    "type": "RPAR",
+    "text": ")",
+    "line": 12,
+    "column": 10,
+    "channel": 0
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 12,
+    "column": 11,
+    "channel": 0
+  },
+  {
+    "type": "EOF",
+    "text": "<EOF>",
+    "line": 13,
+    "column": 0,
+    "channel": 0
+  }
+]

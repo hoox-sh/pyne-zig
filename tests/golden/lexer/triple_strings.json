@@ -1,0 +1,184 @@
+[
+  {
+    "type": "COMMENT",
+    "text": "//@version=6",
+    "line": 1,
+    "column": 0,
+    "channel": 2
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 1,
+    "column": 12,
+    "channel": 1
+  },
+  {
+    "type": "NAME",
+    "text": "indicator",
+    "line": 2,
+    "column": 0,
+    "channel": 0
+  },
+  {
+    "type": "LPAR",
+    "text": "(",
+    "line": 2,
+    "column": 9,
+    "channel": 0
+  },
+  {
+    "type": "STRING",
+    "text": "\"triple_strings\"",
+    "line": 2,
+    "column": 10,
+    "channel": 0
+  },
+  {
+    "type": "RPAR",
+    "text": ")",
+    "line": 2,
+    "column": 26,
+    "channel": 0
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 2,
+    "column": 27,
+    "channel": 0
+  },
+  {
+    "type": "NAME",
+    "text": "a",
+    "line": 3,
+    "column": 0,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 3,
+    "column": 1,
+    "channel": 1
+  },
+  {
+    "type": "EQUAL",
+    "text": "=",
+    "line": 3,
+    "column": 2,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 3,
+    "column": 3,
+    "channel": 1
+  },
+  {
+    "type": "STRING",
+    "text": "\"\"\"triple\ndouble\nlines\"\"\"",
+    "line": 3,
+    "column": 4,
+    "channel": 0
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 5,
+    "column": 8,
+    "channel": 0
+  },
+  {
+    "type": "NAME",
+    "text": "b",
+    "line": 6,
+    "column": 0,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 6,
+    "column": 1,
+    "channel": 1
+  },
+  {
+    "type": "EQUAL",
+    "text": "=",
+    "line": 6,
+    "column": 2,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 6,
+    "column": 3,
+    "channel": 1
+  },
+  {
+    "type": "STRING",
+    "text": "'''triple\nsingle\nlines'''",
+    "line": 6,
+    "column": 4,
+    "channel": 0
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 8,
+    "column": 8,
+    "channel": 0
+  },
+  {
+    "type": "NAME",
+    "text": "c",
+    "line": 9,
+    "column": 0,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 9,
+    "column": 1,
+    "channel": 1
+  },
+  {
+    "type": "EQUAL",
+    "text": "=",
+    "line": 9,
+    "column": 2,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 9,
+    "column": 3,
+    "channel": 1
+  },
+  {
+    "type": "STRING",
+    "text": "\"\"\"inline triple\"\"\"",
+    "line": 9,
+    "column": 4,
+    "channel": 0
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 9,
+    "column": 23,
+    "channel": 0
+  },
+  {
+    "type": "EOF",
+    "text": "<EOF>",
+    "line": 10,
+    "column": 0,
+    "channel": 0
+  }
+]

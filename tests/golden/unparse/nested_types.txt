@@ -1,0 +1,7 @@
+//@version=5
+indicator("nested_types")
+var array<array<int>> grid = na
+var map<string, array<int>> deep = na
+x = array.new<int>()
+y = array.new<array<int>>()
+plot(close)

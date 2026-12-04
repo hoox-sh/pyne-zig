@@ -1,0 +1,13 @@
+COMMENT	2	1	0	//@version=6
+NEWLINE	1	1	12	\n
+NAME	0	2	0	indicator
+LPAR	0	2	9	(
+STRING	0	2	10	"version_indicator"
+RPAR	0	2	29	)
+NEWLINE	0	2	30	\n
+NAME	0	3	0	plot
+LPAR	0	3	4	(
+NAME	0	3	5	close
+RPAR	0	3	10	)
+NEWLINE	0	3	11	\n
+EOF	0	4	0	<EOF>

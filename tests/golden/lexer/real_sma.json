@@ -1,0 +1,184 @@
+[
+  {
+    "type": "COMMENT",
+    "text": "//@version=5",
+    "line": 1,
+    "column": 0,
+    "channel": 2
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 1,
+    "column": 12,
+    "channel": 1
+  },
+  {
+    "type": "NAME",
+    "text": "indicator",
+    "line": 2,
+    "column": 0,
+    "channel": 0
+  },
+  {
+    "type": "LPAR",
+    "text": "(",
+    "line": 2,
+    "column": 9,
+    "channel": 0
+  },
+  {
+    "type": "STRING",
+    "text": "\"fp_sma\"",
+    "line": 2,
+    "column": 10,
+    "channel": 0
+  },
+  {
+    "type": "RPAR",
+    "text": ")",
+    "line": 2,
+    "column": 18,
+    "channel": 0
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 2,
+    "column": 19,
+    "channel": 0
+  },
+  {
+    "type": "NAME",
+    "text": "plot",
+    "line": 3,
+    "column": 0,
+    "channel": 0
+  },
+  {
+    "type": "LPAR",
+    "text": "(",
+    "line": 3,
+    "column": 4,
+    "channel": 0
+  },
+  {
+    "type": "NAME",
+    "text": "ta",
+    "line": 3,
+    "column": 5,
+    "channel": 0
+  },
+  {
+    "type": "DOT",
+    "text": ".",
+    "line": 3,
+    "column": 7,
+    "channel": 0
+  },
+  {
+    "type": "NAME",
+    "text": "sma",
+    "line": 3,
+    "column": 8,
+    "channel": 0
+  },
+  {
+    "type": "LPAR",
+    "text": "(",
+    "line": 3,
+    "column": 11,
+    "channel": 0
+  },
+  {
+    "type": "NAME",
+    "text": "close",
+    "line": 3,
+    "column": 12,
+    "channel": 0
+  },
+  {
+    "type": "COMMA",
+    "text": ",",
+    "line": 3,
+    "column": 17,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 3,
+    "column": 18,
+    "channel": 1
+  },
+  {
+    "type": "NUMBER",
+    "text": "14",
+    "line": 3,
+    "column": 19,
+    "channel": 0
+  },
+  {
+    "type": "RPAR",
+    "text": ")",
+    "line": 3,
+    "column": 21,
+    "channel": 0
+  },
+  {
+    "type": "COMMA",
+    "text": ",",
+    "line": 3,
+    "column": 22,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 3,
+    "column": 23,
+    "channel": 1
+  },
+  {
+    "type": "NAME",
+    "text": "title",
+    "line": 3,
+    "column": 24,
+    "channel": 0
+  },
+  {
+    "type": "EQUAL",
+    "text": "=",
+    "line": 3,
+    "column": 29,
+    "channel": 0
+  },
+  {
+    "type": "STRING",
+    "text": "\"sma\"",
+    "line": 3,
+    "column": 30,
+    "channel": 0
+  },
+  {
+    "type": "RPAR",
+    "text": ")",
+    "line": 3,
+    "column": 35,
+    "channel": 0
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 3,
+    "column": 36,
+    "channel": 0
+  },
+  {
+    "type": "EOF",
+    "text": "<EOF>",
+    "line": 4,
+    "column": 0,
+    "channel": 0
+  }
+]

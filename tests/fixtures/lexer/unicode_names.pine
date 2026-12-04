@@ -1,0 +1,7 @@
+//@version=6
+indicator("unicode_names")
+ανία = 1
+πλάτος = 2
+λόγος = ανία + πλάτος
+幅度 = 3
+plot(λόγος)

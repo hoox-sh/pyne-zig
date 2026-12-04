@@ -1,0 +1,7 @@
+//@version=5
+indicator("enums")
+enum Direction
+    Up
+    Down
+    Flat = 0
+plot(close)

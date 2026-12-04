@@ -1,0 +1,6 @@
+//@version=5
+indicator("fn5")
+inner(x) => x * 3
+outer(y) => inner(y) + 1
+pair(a, b) => [a, b]
+plot(outer(close))

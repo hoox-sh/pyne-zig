@@ -1,0 +1,5 @@
+//@version=5
+export x = 42
+export const message = "hi"
+export var counter = 0
+plot(close)

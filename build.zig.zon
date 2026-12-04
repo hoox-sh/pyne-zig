@@ -1,0 +1,20 @@
+.{
+    // This is the default name used by packages depending on this package.
+    .name = .pyne,
+    // This is the default version used by packages depending on this package.
+    .version = "0.1.0",
+    // Together with name, this represents a globally unique package identifier.
+    // Generated once at scaffold time; never changes afterwards.
+    .fingerprint = 0xd7fdffa1cbfc0258,
+    // Tracks the earliest Zig version that the package considers to be a
+    // supported use case.
+    .minimum_zig_version = "0.17.1",
+    // No dependencies — Zig standard library only, per the plan.
+    .dependencies = .{},
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+        "tests",
+    },
+}

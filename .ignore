@@ -1,0 +1,8 @@
+# Force-expose local agent context & config to agents
+# Evaluated after .gitignore by ripgrep/fd, so the ! prefix overrides
+# the Git exclusion for agent search, globbing, and context discovery.
+# git status continues to ignore these paths.
+!AGENTS.md
+!DESIGN.md
+!okf/
+!opencode.jsonc

@@ -1,0 +1,9 @@
+//@version=5
+indicator("type_specs")
+var array<int> ai = na
+var matrix<float> mx = na
+var map<string, float> mp = na
+var int[] is_ = na
+var series array<int> sai = na
+var series int[] sia = na
+plot(close)

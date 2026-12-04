@@ -1,0 +1,19 @@
+//@version=6
+indicator("line_continuation")
+x = 1 +
+    2 +
+    3
+y = (
+    4 +
+    5
+)
+z = [
+    6,
+    7,
+]
+w = ta.sma(
+    close,
+    14)
+v = x ?
+    close :
+    open

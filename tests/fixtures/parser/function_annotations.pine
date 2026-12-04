@@ -1,0 +1,5 @@
+//@version=5
+//@function doubles the input
+//@param source the source series
+double(source) => source * 2
+plot(double(close))

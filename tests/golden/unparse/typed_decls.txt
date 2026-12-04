@@ -1,0 +1,11 @@
+//@version=5
+indicator("typed_decls")
+var float vf = 1.5
+varip int vi = 0
+const string cs = "x"
+simple int si = 3
+series float sf = 3.5
+input int window = 14
+int x = 1
+plain = 0
+plot(close)

@@ -1,0 +1,772 @@
+[
+  {
+    "type": "COMMENT",
+    "text": "//@version=6",
+    "line": 1,
+    "column": 0,
+    "channel": 2
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 1,
+    "column": 12,
+    "channel": 1
+  },
+  {
+    "type": "NAME",
+    "text": "indicator",
+    "line": 2,
+    "column": 0,
+    "channel": 0
+  },
+  {
+    "type": "LPAR",
+    "text": "(",
+    "line": 2,
+    "column": 9,
+    "channel": 0
+  },
+  {
+    "type": "STRING",
+    "text": "\"numbers\"",
+    "line": 2,
+    "column": 10,
+    "channel": 0
+  },
+  {
+    "type": "RPAR",
+    "text": ")",
+    "line": 2,
+    "column": 19,
+    "channel": 0
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 2,
+    "column": 20,
+    "channel": 0
+  },
+  {
+    "type": "NAME",
+    "text": "a",
+    "line": 3,
+    "column": 0,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 3,
+    "column": 1,
+    "channel": 1
+  },
+  {
+    "type": "EQUAL",
+    "text": "=",
+    "line": 3,
+    "column": 2,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 3,
+    "column": 3,
+    "channel": 1
+  },
+  {
+    "type": "NUMBER",
+    "text": "0",
+    "line": 3,
+    "column": 4,
+    "channel": 0
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 3,
+    "column": 5,
+    "channel": 0
+  },
+  {
+    "type": "NAME",
+    "text": "b",
+    "line": 4,
+    "column": 0,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 4,
+    "column": 1,
+    "channel": 1
+  },
+  {
+    "type": "EQUAL",
+    "text": "=",
+    "line": 4,
+    "column": 2,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 4,
+    "column": 3,
+    "channel": 1
+  },
+  {
+    "type": "NUMBER",
+    "text": "42",
+    "line": 4,
+    "column": 4,
+    "channel": 0
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 4,
+    "column": 6,
+    "channel": 0
+  },
+  {
+    "type": "NAME",
+    "text": "c",
+    "line": 5,
+    "column": 0,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 5,
+    "column": 1,
+    "channel": 1
+  },
+  {
+    "type": "EQUAL",
+    "text": "=",
+    "line": 5,
+    "column": 2,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 5,
+    "column": 3,
+    "channel": 1
+  },
+  {
+    "type": "NUMBER",
+    "text": "1_000_000",
+    "line": 5,
+    "column": 4,
+    "channel": 0
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 5,
+    "column": 13,
+    "channel": 0
+  },
+  {
+    "type": "NAME",
+    "text": "d",
+    "line": 6,
+    "column": 0,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 6,
+    "column": 1,
+    "channel": 1
+  },
+  {
+    "type": "EQUAL",
+    "text": "=",
+    "line": 6,
+    "column": 2,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 6,
+    "column": 3,
+    "channel": 1
+  },
+  {
+    "type": "NUMBER",
+    "text": "3.14",
+    "line": 6,
+    "column": 4,
+    "channel": 0
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 6,
+    "column": 8,
+    "channel": 0
+  },
+  {
+    "type": "NAME",
+    "text": "e",
+    "line": 7,
+    "column": 0,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 7,
+    "column": 1,
+    "channel": 1
+  },
+  {
+    "type": "EQUAL",
+    "text": "=",
+    "line": 7,
+    "column": 2,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 7,
+    "column": 3,
+    "channel": 1
+  },
+  {
+    "type": "NUMBER",
+    "text": ".5",
+    "line": 7,
+    "column": 4,
+    "channel": 0
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 7,
+    "column": 6,
+    "channel": 0
+  },
+  {
+    "type": "NAME",
+    "text": "f",
+    "line": 8,
+    "column": 0,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 8,
+    "column": 1,
+    "channel": 1
+  },
+  {
+    "type": "EQUAL",
+    "text": "=",
+    "line": 8,
+    "column": 2,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 8,
+    "column": 3,
+    "channel": 1
+  },
+  {
+    "type": "NUMBER",
+    "text": "2.",
+    "line": 8,
+    "column": 4,
+    "channel": 0
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 8,
+    "column": 6,
+    "channel": 0
+  },
+  {
+    "type": "NAME",
+    "text": "g",
+    "line": 9,
+    "column": 0,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 9,
+    "column": 1,
+    "channel": 1
+  },
+  {
+    "type": "EQUAL",
+    "text": "=",
+    "line": 9,
+    "column": 2,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 9,
+    "column": 3,
+    "channel": 1
+  },
+  {
+    "type": "NUMBER",
+    "text": "1e10",
+    "line": 9,
+    "column": 4,
+    "channel": 0
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 9,
+    "column": 8,
+    "channel": 0
+  },
+  {
+    "type": "NAME",
+    "text": "h",
+    "line": 10,
+    "column": 0,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 10,
+    "column": 1,
+    "channel": 1
+  },
+  {
+    "type": "EQUAL",
+    "text": "=",
+    "line": 10,
+    "column": 2,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 10,
+    "column": 3,
+    "channel": 1
+  },
+  {
+    "type": "NUMBER",
+    "text": "1.5e-3",
+    "line": 10,
+    "column": 4,
+    "channel": 0
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 10,
+    "column": 10,
+    "channel": 0
+  },
+  {
+    "type": "NAME",
+    "text": "i",
+    "line": 11,
+    "column": 0,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 11,
+    "column": 1,
+    "channel": 1
+  },
+  {
+    "type": "EQUAL",
+    "text": "=",
+    "line": 11,
+    "column": 2,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 11,
+    "column": 3,
+    "channel": 1
+  },
+  {
+    "type": "NUMBER",
+    "text": "2E+10",
+    "line": 11,
+    "column": 4,
+    "channel": 0
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 11,
+    "column": 9,
+    "channel": 0
+  },
+  {
+    "type": "NAME",
+    "text": "j",
+    "line": 12,
+    "column": 0,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 12,
+    "column": 1,
+    "channel": 1
+  },
+  {
+    "type": "EQUAL",
+    "text": "=",
+    "line": 12,
+    "column": 2,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 12,
+    "column": 3,
+    "channel": 1
+  },
+  {
+    "type": "NUMBER",
+    "text": "0x10",
+    "line": 12,
+    "column": 4,
+    "channel": 0
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 12,
+    "column": 8,
+    "channel": 0
+  },
+  {
+    "type": "NAME",
+    "text": "k",
+    "line": 13,
+    "column": 0,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 13,
+    "column": 1,
+    "channel": 1
+  },
+  {
+    "type": "EQUAL",
+    "text": "=",
+    "line": 13,
+    "column": 2,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 13,
+    "column": 3,
+    "channel": 1
+  },
+  {
+    "type": "NUMBER",
+    "text": "0XFF",
+    "line": 13,
+    "column": 4,
+    "channel": 0
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 13,
+    "column": 8,
+    "channel": 0
+  },
+  {
+    "type": "NAME",
+    "text": "l",
+    "line": 14,
+    "column": 0,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 14,
+    "column": 1,
+    "channel": 1
+  },
+  {
+    "type": "EQUAL",
+    "text": "=",
+    "line": 14,
+    "column": 2,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 14,
+    "column": 3,
+    "channel": 1
+  },
+  {
+    "type": "NUMBER",
+    "text": "0b1010",
+    "line": 14,
+    "column": 4,
+    "channel": 0
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 14,
+    "column": 10,
+    "channel": 0
+  },
+  {
+    "type": "NAME",
+    "text": "m",
+    "line": 15,
+    "column": 0,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 15,
+    "column": 1,
+    "channel": 1
+  },
+  {
+    "type": "EQUAL",
+    "text": "=",
+    "line": 15,
+    "column": 2,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 15,
+    "column": 3,
+    "channel": 1
+  },
+  {
+    "type": "NUMBER",
+    "text": "0o777",
+    "line": 15,
+    "column": 4,
+    "channel": 0
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 15,
+    "column": 9,
+    "channel": 0
+  },
+  {
+    "type": "NAME",
+    "text": "n",
+    "line": 16,
+    "column": 0,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 16,
+    "column": 1,
+    "channel": 1
+  },
+  {
+    "type": "EQUAL",
+    "text": "=",
+    "line": 16,
+    "column": 2,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 16,
+    "column": 3,
+    "channel": 1
+  },
+  {
+    "type": "NUMBER",
+    "text": "1j",
+    "line": 16,
+    "column": 4,
+    "channel": 0
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 16,
+    "column": 6,
+    "channel": 0
+  },
+  {
+    "type": "NAME",
+    "text": "o",
+    "line": 17,
+    "column": 0,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 17,
+    "column": 1,
+    "channel": 1
+  },
+  {
+    "type": "EQUAL",
+    "text": "=",
+    "line": 17,
+    "column": 2,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 17,
+    "column": 3,
+    "channel": 1
+  },
+  {
+    "type": "NUMBER",
+    "text": "2.5j",
+    "line": 17,
+    "column": 4,
+    "channel": 0
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 17,
+    "column": 8,
+    "channel": 0
+  },
+  {
+    "type": "NAME",
+    "text": "p",
+    "line": 18,
+    "column": 0,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 18,
+    "column": 1,
+    "channel": 1
+  },
+  {
+    "type": "EQUAL",
+    "text": "=",
+    "line": 18,
+    "column": 2,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 18,
+    "column": 3,
+    "channel": 1
+  },
+  {
+    "type": "NUMBER",
+    "text": "1_000.500",
+    "line": 18,
+    "column": 4,
+    "channel": 0
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 18,
+    "column": 13,
+    "channel": 0
+  },
+  {
+    "type": "NAME",
+    "text": "q",
+    "line": 19,
+    "column": 0,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 19,
+    "column": 1,
+    "channel": 1
+  },
+  {
+    "type": "EQUAL",
+    "text": "=",
+    "line": 19,
+    "column": 2,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 19,
+    "column": 3,
+    "channel": 1
+  },
+  {
+    "type": "NUMBER",
+    "text": ".25e2",
+    "line": 19,
+    "column": 4,
+    "channel": 0
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 19,
+    "column": 9,
+    "channel": 0
+  },
+  {
+    "type": "EOF",
+    "text": "<EOF>",
+    "line": 20,
+    "column": 0,
+    "channel": 0
+  }
+]

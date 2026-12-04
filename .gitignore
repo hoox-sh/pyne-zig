@@ -1,0 +1,23 @@
+# Build artifacts
+.zig-cache/
+zig-out/
+
+# OpenOrchestrate runtime state (local only, never versioned)
+.oo/state.db
+.oo/state.db-shm
+.oo/state.db-wal
+.oo/logs/
+.oo/board.lock
+.oo/*.leases.json
+
+# Scratch
+tmp/
+cache/
+.DS_Store
+
+# Local agent context & config
+# Kept off GitHub, but force-exposed to agents via the paired .ignore file.
+AGENTS.md
+DESIGN.md
+okf/
+opencode.jsonc

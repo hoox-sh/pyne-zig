@@ -1,0 +1,5 @@
+//@version=5
+indicator("calls_named", shorttitle="cn", overlay=true)
+x = plot(ta.sma(close, 14), title="sma", color=color.red, linewidth=2)
+y = f(1, 2, z=3, w=4)
+z = g(named=h(1, i=2))

@@ -1,0 +1,5 @@
+# name	status	phase	note
+# Overrides for builtins not in engine_supported.txt. Unlisted => missing (phase from namespace, priority from corpus).
+# Policy (owner ruling, 2026-12-01): ALL 942 PYNE 0.7.6 names are in scope. There is no out_of_scope and no
+# host_dependent classification; provider-backed features are implemented via provider/record interfaces,
+# not stubbed or excluded. This file exists only to pin explicit phases for individual missing names.

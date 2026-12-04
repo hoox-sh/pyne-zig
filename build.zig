@@ -1,0 +1,367 @@
+// Copyright (C) 2026 jango-blockchained (hoox-sh)
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial
+//! Build graph for pyne (slice 0 scaffold).
+//!
+//!   zig build test   — unit tests (src/) + integration tests (tests/)
+//!
+//! The library module is `pyne`. Tests link it; there is no installable
+//! artifact yet (a CLI is out of scope until after the 0.1.0 bar).
+
+const std = @import("std");
+
+pub fn build(b: *std.Build) void {
+    const target = b.standardTargetOptions(.{});
+    const optimize = b.standardOptimizeOption(.{});
+
+    const pyne_mod = b.addModule("pyne", .{
+        .root_source_file = b.path("src/root.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+
+    // Unit tests inside src/ (the module under test itself).
+    const unit_tests = b.addTest(.{
+        .root_module = pyne_mod,
+    });
+    const run_unit_tests = b.addRunArtifact(unit_tests);
+
+    // Integration / golden tests under tests/.
+    const integration_mod = b.createModule(.{
+        .root_source_file = b.path("tests/golden_colors_test.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "pyne", .module = pyne_mod },
+        },
+    });
+    const integration_tests = b.addTest(.{
+        .root_module = integration_mod,
+    });
+    const run_integration_tests = b.addRunArtifact(integration_tests);
+
+    const golden_lexer_mod = b.createModule(.{
+        .root_source_file = b.path("tests/golden_lexer_test.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "pyne", .module = pyne_mod },
+        },
+    });
+    const golden_lexer_tests = b.addTest(.{
+        .root_module = golden_lexer_mod,
+    });
+    const run_golden_lexer_tests = b.addRunArtifact(golden_lexer_tests);
+
+    const golden_parser_mod = b.createModule(.{
+        .root_source_file = b.path("tests/golden_parser_test.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "pyne", .module = pyne_mod },
+        },
+    });
+    const golden_parser_tests = b.addTest(.{
+        .root_module = golden_parser_mod,
+    });
+    const run_golden_parser_tests = b.addRunArtifact(golden_parser_tests);
+
+    const golden_unparse_mod = b.createModule(.{
+        .root_source_file = b.path("tests/golden_unparse_test.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "pyne", .module = pyne_mod },
+        },
+    });
+    const golden_unparse_tests = b.addTest(.{
+        .root_module = golden_unparse_mod,
+    });
+    const run_golden_unparse_tests = b.addRunArtifact(golden_unparse_tests);
+
+    const eval_skeleton_mod = b.createModule(.{
+        .root_source_file = b.path("tests/eval_skeleton_test.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "pyne", .module = pyne_mod },
+        },
+    });
+    const eval_skeleton_tests = b.addTest(.{
+        .root_module = eval_skeleton_mod,
+    });
+    const run_eval_skeleton_tests = b.addRunArtifact(eval_skeleton_tests);
+
+    const builtin_golden_mod = b.createModule(.{
+        .root_source_file = b.path("tests/builtin_golden_test.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "pyne", .module = pyne_mod },
+        },
+    });
+    const builtin_golden_tests = b.addTest(.{
+        .root_module = builtin_golden_mod,
+    });
+    const run_builtin_golden_tests = b.addRunArtifact(builtin_golden_tests);
+
+    const time_intrinsics_mod = b.createModule(.{
+        .root_source_file = b.path("tests/time_intrinsics_test.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "pyne", .module = pyne_mod },
+        },
+    });
+    const time_intrinsics_tests = b.addTest(.{
+        .root_module = time_intrinsics_mod,
+    });
+    const run_time_intrinsics_tests = b.addRunArtifact(time_intrinsics_tests);
+
+    const request_mod = b.createModule(.{
+        .root_source_file = b.path("tests/request_test.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "pyne", .module = pyne_mod },
+        },
+    });
+    const request_tests = b.addTest(.{
+        .root_module = request_mod,
+    });
+    const run_request_tests = b.addRunArtifact(request_tests);
+
+    const alias_mod = b.createModule(.{
+        .root_source_file = b.path("tests/alias_test.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "pyne", .module = pyne_mod },
+        },
+    });
+    const alias_tests = b.addTest(.{
+        .root_module = alias_mod,
+    });
+    const run_alias_tests = b.addRunArtifact(alias_tests);
+
+    const ta_mod = b.createModule(.{
+        .root_source_file = b.path("tests/ta_test.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "pyne", .module = pyne_mod },
+        },
+    });
+    const ta_tests = b.addTest(.{
+        .root_module = ta_mod,
+    });
+    const run_ta_tests = b.addRunArtifact(ta_tests);
+
+    const ta2_mod = b.createModule(.{
+        .root_source_file = b.path("tests/ta_test2.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "pyne", .module = pyne_mod },
+        },
+    });
+    const ta2_tests = b.addTest(.{
+        .root_module = ta2_mod,
+    });
+    const run_ta2_tests = b.addRunArtifact(ta2_tests);
+
+    const ta3_mod = b.createModule(.{
+        .root_source_file = b.path("tests/ta_test3.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "pyne", .module = pyne_mod },
+        },
+    });
+    const ta3_tests = b.addTest(.{
+        .root_module = ta3_mod,
+    });
+    const run_ta3_tests = b.addRunArtifact(ta3_tests);
+
+    const ta4_mod = b.createModule(.{
+        .root_source_file = b.path("tests/ta_test4.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "pyne", .module = pyne_mod },
+        },
+    });
+    const ta4_tests = b.addTest(.{
+        .root_module = ta4_mod,
+    });
+    const run_ta4_tests = b.addRunArtifact(ta4_tests);
+
+    const ta5_mod = b.createModule(.{
+        .root_source_file = b.path("tests/ta_test5.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "pyne", .module = pyne_mod },
+        },
+    });
+    const ta5_tests = b.addTest(.{
+        .root_module = ta5_mod,
+    });
+    const run_ta5_tests = b.addRunArtifact(ta5_tests);
+
+    const strategy_mod = b.createModule(.{
+        .root_source_file = b.path("tests/strategy_test.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "pyne", .module = pyne_mod },
+        },
+    });
+    const strategy_tests = b.addTest(.{
+        .root_module = strategy_mod,
+    });
+    const run_strategy_tests = b.addRunArtifact(strategy_tests);
+
+    const array_mod = b.createModule(.{
+        .root_source_file = b.path("tests/array_test.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "pyne", .module = pyne_mod },
+        },
+    });
+    const array_tests = b.addTest(.{
+        .root_module = array_mod,
+    });
+    const run_array_tests = b.addRunArtifact(array_tests);
+
+    const map_mod = b.createModule(.{
+        .root_source_file = b.path("tests/map_test.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "pyne", .module = pyne_mod },
+        },
+    });
+    const map_tests = b.addTest(.{
+        .root_module = map_mod,
+    });
+    const run_map_tests = b.addRunArtifact(map_tests);
+
+    const matrix_mod = b.createModule(.{
+        .root_source_file = b.path("tests/matrix_test.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "pyne", .module = pyne_mod },
+        },
+    });
+    const matrix_tests = b.addTest(.{
+        .root_module = matrix_mod,
+    });
+    const run_matrix_tests = b.addRunArtifact(matrix_tests);
+
+    const drawings_mod = b.createModule(.{
+        .root_source_file = b.path("tests/drawings_test.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "pyne", .module = pyne_mod },
+        },
+    });
+    const drawings_tests = b.addTest(.{
+        .root_module = drawings_mod,
+    });
+    const run_drawings_tests = b.addRunArtifact(drawings_tests);
+
+    const host_mod = b.createModule(.{
+        .root_source_file = b.path("tests/host_test.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "pyne", .module = pyne_mod },
+        },
+    });
+    const host_tests = b.addTest(.{
+        .root_module = host_mod,
+    });
+    const run_host_tests = b.addRunArtifact(host_tests);
+
+    const declarations_mod = b.createModule(.{
+        .root_source_file = b.path("tests/declarations_test.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "pyne", .module = pyne_mod },
+        },
+    });
+    const declarations_tests = b.addTest(.{
+        .root_module = declarations_mod,
+    });
+    const run_declarations_tests = b.addRunArtifact(declarations_tests);
+
+    const tail25_mod = b.createModule(.{
+        .root_source_file = b.path("tests/tail25_test.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "pyne", .module = pyne_mod },
+        },
+    });
+    const tail25_tests = b.addTest(.{
+        .root_module = tail25_mod,
+    });
+    const run_tail25_tests = b.addRunArtifact(tail25_tests);
+
+    const enum_mod = b.createModule(.{
+        .root_source_file = b.path("tests/enum_test.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "pyne", .module = pyne_mod },
+        },
+    });
+    const enum_tests = b.addTest(.{
+        .root_module = enum_mod,
+    });
+    const run_enum_tests = b.addRunArtifact(enum_tests);
+
+    const ir_language_mod = b.createModule(.{
+        .root_source_file = b.path("tests/ir_language_test.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "pyne", .module = pyne_mod },
+        },
+    });
+    const ir_language_tests = b.addTest(.{
+        .root_module = ir_language_mod,
+    });
+    const run_ir_language_tests = b.addRunArtifact(ir_language_tests);
+
+    const test_step = b.step("test", "Run unit and golden tests");
+    test_step.dependOn(&run_unit_tests.step);
+    test_step.dependOn(&run_integration_tests.step);
+    test_step.dependOn(&run_golden_lexer_tests.step);
+    test_step.dependOn(&run_golden_parser_tests.step);
+    test_step.dependOn(&run_golden_unparse_tests.step);
+    test_step.dependOn(&run_eval_skeleton_tests.step);
+    test_step.dependOn(&run_builtin_golden_tests.step);
+    test_step.dependOn(&run_time_intrinsics_tests.step);
+    test_step.dependOn(&run_request_tests.step);
+    test_step.dependOn(&run_alias_tests.step);
+    test_step.dependOn(&run_ta_tests.step);
+    test_step.dependOn(&run_ta2_tests.step);
+    test_step.dependOn(&run_ta3_tests.step);
+    test_step.dependOn(&run_ta4_tests.step);
+    test_step.dependOn(&run_ta5_tests.step);
+    test_step.dependOn(&run_strategy_tests.step);
+    test_step.dependOn(&run_array_tests.step);
+    test_step.dependOn(&run_map_tests.step);
+    test_step.dependOn(&run_matrix_tests.step);
+    test_step.dependOn(&run_drawings_tests.step);
+    test_step.dependOn(&run_host_tests.step);
+    test_step.dependOn(&run_declarations_tests.step);
+    test_step.dependOn(&run_tail25_tests.step);
+    test_step.dependOn(&run_enum_tests.step);
+    test_step.dependOn(&run_ir_language_tests.step);
+}

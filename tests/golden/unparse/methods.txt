@@ -1,0 +1,8 @@
+//@version=5
+type Point
+    float x
+    float y
+method double(self) => self.x * 2
+p = Point()
+p.x := 5
+plot(p.double())

@@ -1,0 +1,4 @@
+//@version=5
+//@description "annotation probe"
+indicator("annotations")
+plot(close)

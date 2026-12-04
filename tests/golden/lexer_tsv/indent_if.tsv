@@ -1,0 +1,63 @@
+COMMENT	2	1	0	//@version=6
+NEWLINE	1	1	12	\n
+NAME	0	2	0	indicator
+LPAR	0	2	9	(
+STRING	0	2	10	"indent_if"
+RPAR	0	2	21	)
+NEWLINE	0	2	22	\n
+NAME	0	3	0	x
+WS	1	3	1	 
+EQUAL	0	3	2	=
+WS	1	3	3	 
+NAME	0	3	4	close
+WS	1	3	9	 
+GREATER	0	3	10	>
+WS	1	3	11	 
+NAME	0	3	12	open
+NEWLINE	0	3	16	\n
+IF	0	4	0	if
+WS	1	4	2	 
+NAME	0	4	3	x
+NEWLINE	0	4	4	\n
+WS	1	5	0	    
+INDENT	0	5	4	<INDENT>
+NAME	0	5	4	plot
+LPAR	0	5	8	(
+NAME	0	5	9	close
+COMMA	0	5	14	,
+WS	1	5	15	 
+NAME	0	5	16	title
+EQUAL	0	5	21	=
+STRING	0	5	22	"up"
+RPAR	0	5	26	)
+NEWLINE	0	5	27	\n
+DEDENT	0	6	0	<DEDENT>
+ELSE	0	6	0	else
+NEWLINE	0	6	4	\n
+WS	1	7	0	    
+INDENT	0	7	4	<INDENT>
+NAME	0	7	4	plot
+LPAR	0	7	8	(
+NAME	0	7	9	open
+COMMA	0	7	13	,
+WS	1	7	14	 
+NAME	0	7	15	title
+EQUAL	0	7	20	=
+STRING	0	7	21	"down"
+RPAR	0	7	27	)
+NEWLINE	0	7	28	\n
+DEDENT	0	8	0	<DEDENT>
+NAME	0	8	0	plot
+LPAR	0	8	4	(
+NAME	0	8	5	x
+WS	1	8	6	 
+QUESTION	0	8	7	?
+WS	1	8	8	 
+NAME	0	8	9	close
+WS	1	8	14	 
+COLON	0	8	15	:
+WS	1	8	16	 
+NAME	0	8	17	open
+RPAR	0	8	21	)
+NEWLINE	0	8	22	\n
+EOF	0	9	0	<EOF>

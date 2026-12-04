@@ -1,0 +1,6 @@
+//@version=5
+indicator("ternary")
+x = a > b ? c : d
+y = a ? b : c > d ? e : f
+z = (a > b ? c : d) + e
+w = not (a ? b : c)

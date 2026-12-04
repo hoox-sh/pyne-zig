@@ -1,0 +1,7 @@
+//@version=5
+indicator("types")
+type Point
+    float x
+    float y = 1.5
+    array<int> samples
+plot(close)

@@ -1,0 +1,962 @@
+math.abs	implemented
+math.acos	implemented
+math.asin	implemented
+math.atan	implemented
+math.avg	implemented	scalar/tuple/mutable-array forms (E6a)
+math.ceil	implemented	i64 result; out-of-range -> na + diagnostic
+math.cos	implemented
+math.exp	implemented
+math.floor	implemented	i64 result; out-of-range -> na + diagnostic
+math.isfinite	implemented
+math.log	implemented
+math.log10	implemented
+math.max	implemented
+math.min	implemented
+math.pow	implemented
+math.random	implemented	deterministic SplitMix64 per run; PYNE uses unseeded random
+math.round	implemented	banker's rounding; i64 ints (PYNE arbitrary precision)
+math.round_to_mintick	implemented
+math.sign	implemented
+math.sin	implemented
+math.sqrt	implemented
+math.sum	implemented	series/tuple/mutable-array forms (E6a)
+math.tan	implemented
+math.todegrees	implemented
+math.toradians	implemented
+runtime.error	implemented	diagnostic + na (PYNE raises)
+iff	implemented
+string	implemented
+str.contains	implemented
+str.endswith	implemented
+str.format	implemented	PYNE MessageFormat-style placeholders
+str.format_time	implemented	PYNE sequential replacement; IANA timezone names fall back to UTC
+str.join	implemented	tuple and mutable-array first argument (E6a)
+str.length	implemented
+str.lower	implemented	Unicode full case mapping (CPython 3.14 / Unicode 16)
+str.match	implemented	literal-only; regex metacharacters -> diagnostic + na (documented)
+str.pos	implemented
+str.repeat	implemented
+str.replace	implemented
+str.replace_all	implemented
+str.split	implemented	tuple of strings (arrays arrive in E6)
+str.startswith	implemented
+str.substring	implemented
+str.tonumber	implemented
+str.tostring	implemented	PYNE number patterns + Python format subset fallback
+str.trim	implemented
+str.upper	implemented	Unicode full case mapping (CPython 3.14 / Unicode 16)
+color	implemented	bare alias of color.new
+color.aqua	implemented	named Color value
+color.b	implemented
+color.black	implemented	named Color value
+color.blue	implemented	named Color value
+color.from_gradient	implemented
+color.fuchsia	implemented	named Color value
+color.g	implemented
+color.gray	implemented	named Color value
+color.green	implemented	named Color value
+color.grey	implemented	named Color value
+color.lime	implemented	named Color value
+color.maroon	implemented	named Color value
+color.navy	implemented	named Color value
+color.new	implemented	PYNE Color.__str__ text (#RRGGBBAA)
+color.olive	implemented	named Color value
+color.orange	implemented	named Color value
+color.purple	implemented	named Color value
+color.r	implemented
+color.red	implemented	named Color value
+color.rgb	implemented
+color.silver	implemented	named Color value
+color.t	implemented
+color.teal	implemented	named Color value
+color.white	implemented	named Color value
+color.yellow	implemented	named Color value
+input	implemented	bare input() returns defval
+input.bool	implemented
+input.color	implemented
+input.enum	implemented	returns the enum member (defval); options are UI metadata
+input.float	implemented
+input.int	implemented
+input.price	implemented
+input.session	implemented
+input.source	implemented	bar-sample scalar surface
+input.string	implemented
+input.symbol	implemented
+input.text_area	implemented
+input.time	implemented
+input.timeframe	implemented
+na	implemented
+nz	implemented
+plot.linestyle_dashed	implemented
+plot.linestyle_dotted	implemented
+plot.linestyle_solid	implemented
+plot.style_area	implemented	PYNE dispatch-map string "style_area" (value and call forms)
+plot.style_areabr	implemented	PYNE dispatch-map string "style_areabr" (value and call forms)
+plot.style_circles	implemented	PYNE dispatch-map string "style_circles" (value and call forms)
+plot.style_columns	implemented	PYNE dispatch-map string "style_columns" (value and call forms)
+array.from	implemented	mutable array constructor (E6a); shallow from positional values
+timenow	implemented	epoch seconds; host seam Options.timenow, else wall clock captured once per run
+time_close	implemented	bare form only; timeframe/session argument form not implemented in E2
+time_tradingday	implemented	UTC midnight; bare or optional timestamp
+year	implemented	bare series + (time[, tz]) form; epoch seconds
+month	implemented	bare series + (time[, tz]) form; epoch seconds
+weekofyear	implemented	bare series + (time[, tz]) form; ISO-8601 week
+dayofyear	implemented	bare series + (time[, tz]) form; epoch seconds
+dayofmonth	implemented	bare series + (time[, tz]) form; epoch seconds
+dayofweek	implemented	bare series + (time[, tz]) form; 1 = Sunday .. 7 = Saturday
+hour	implemented	bare series + (time[, tz]) form; epoch seconds
+minute	implemented	bare series + (time[, tz]) form; epoch seconds
+second	implemented	bare series + (time[, tz]) form; epoch seconds
+last_bar_index	implemented	seeded from the final bar's injected bar_index
+last_bar_time	implemented	seeded from the final bar's time (epoch seconds)
+offset	implemented	series-aware source[, length]; scalar returns self at 0 else na
+max_bars_back	implemented	declaration only; returns na, no runtime effect
+request.security	implemented	provider HTF bars with gaps/lookahead alignment; same-symbol chart-TF passthrough; no HTF expression re-eval
+request.security_lower_tf	implemented	provider lower-TF bars -> per-chart-bar tuple; no provider -> na
+request.seed	implemented	deterministic SplitMix64 reseed; PYNE uses Python's random
+request.dividends	implemented	Fundamental scalar via provider hook; na when hook absent/null; currency passes through
+request.earnings	implemented	Fundamental scalar via provider hook; na when hook absent/null; currency passes through
+request.splits	implemented	Fundamental scalar via provider hook; na when hook absent/null; currency passes through
+request.financial	implemented	Fundamental scalar; defaults financial_id=REVENUE period=FY via provider hook
+request.quandl	implemented	Fundamental scalar; code upper-cased; defaults EIA/PET_RWTC_D column Value
+request.economic	implemented	Fundamental scalar; defaults country=US indicator_code=UNRATE
+request.currency_rate	implemented	FX pair answered by fundamental hook (no live ticker hook in seam); FROM/TO upper-cased, default USD/EUR
+request.footprint	implemented	Footprint value (rows copied to arena; aggregates + POC/VA derived at build, not feed-stored); num_ticks 1..1000, va_percentage clamped to [0,100]; na without provider/rows
+ta.sma	implemented	per-call-site series; strict window (any na/NaN -> na); length<=0 -> na
+ta.ema	implemented	SMA seed then alpha; na after seed holds previous value
+ta.rma	implemented	Wilder smoothing; na before seed skipped, na after seed holds
+ta.wma	implemented	per-call-site reseed every period; na/NaN -> na
+ta.vwma	implemented	per-call-site sums; host volume in period-only/2-arg forms; na poisons window
+ta.hma	implemented	nested WMA(2*WMA(n/2)-WMA(n), sqrt(n))
+ta.dema	implemented	2*EMA-EMA(EMA); nested EMA preserves NaN
+ta.tema	implemented	3*EMA-3*EMA(EMA)+EMA(EMA(EMA)); nested EMA preserves NaN
+ta.alma	implemented	Gaussian weights; offset=0.85 sigma=6 defaults
+ta.swma	implemented	fixed 1/6,2/6,2/6,1/6 weights
+ta.kama	implemented	source-only 1-arg form returns na (PYNE bar mode); fast=2 slow=30 defaults
+ta.change	implemented	source - source[length]; length 0 -> 0.0 when defined; negative -> na; NaN preserved in lag window
+ta.mom	implemented	same lag math as ta.change; NaN preserved in lag window
+ta.roc	implemented	100*(source-source[period])/source[period]; period<=0 or zero baseline -> na
+ta.cum	implemented	running sum; na and NaN contribute 0
+ta.cross	implemented	either crossing; previous-pair state per call site
+ta.crossover	implemented	upward crossing; previous-pair state per call site
+ta.crossunder	implemented	downward crossing; previous-pair state per call site
+ta.highest	implemented	period-only form reads host high; strict window
+ta.lowest	implemented	period-only form reads host low; strict window
+ta.highestbars	implemented	period-only form reads host high; int bars-back
+ta.lowestbars	implemented	period-only form reads host low; int bars-back
+ta.sum	implemented	strict window (any na/NaN -> na), PYNE math.sum rule; period<=0 -> na
+ta.range	implemented	highest-lowest; period-only form reads host high/low; strict window
+ta.stdev	implemented	population stdev; period<=1 -> na
+ta.dev	implemented	mean absolute deviation; period<=0 -> na
+ta.variance	implemented	population variance; period<=1 -> na
+ta.atr	implemented	Wilder RMA of TR; bar 0 seeds with high-low; length<=0 -> na; optional high/low/close/length form
+ta.tr	implemented	one true-range sample; bar 0 na unless handle_na; optional high/low/close form
+ta.barssince	implemented	bars since condition last true; na until first true; only na/false are false
+ta.valuewhen	implemented	source at occurrence-th latest true bar; occurrence<0 -> na; per-call-site ring
+ta.rising	implemented	true when source strictly rose for length steps; length<1 -> false
+ta.falling	implemented	true when source strictly fell for length steps; length<1 -> false
+ta.median	implemented	rolling median; na samples skipped; period<=0 -> na
+ta.mode	implemented	most frequent value; ties pick oldest sample; period<=0 -> na
+ta.percentrank	implemented	percent of previous length bars at/below current (current excluded); any na in window -> na
+ta.percentile_linear_interpolation	implemented	sorted valid samples, linear interpolation; period<=0 or non-finite percentage -> na
+ta.percentile_nearest_rank	implemented	sorted valid samples, PYNE ceil(p/100*n) via +0.999999 truncation, rank clamped [1,n]
+ta.linreg	implemented	OLS endpoint with offset; length<2 -> na; na window uses skip-na fit
+ta.cog	implemented	center of gravity, newest weight 1; length<1 or zero weight sum -> na
+ta.rsi	implemented	Wilder RMA gains/losses; na/NaN after first sample count 0/0; avg_loss 0 -> 100
+ta.macd	implemented	tuple [macd, signal, hist]; nested EMA fast=12 slow=26 signal=9; non-positive periods -> all na
+ta.bb	implemented	tuple [middle, upper, lower]; SMA + mult*population stdev; period<=1 -> all na; period-only close form
+ta.bbw	implemented	(upper-lower)/middle; na when any leg na or middle 0
+ta.kc	implemented	tuple [middle, upper, lower]; EMA(close) +/- mult*ATR; (series,length,mult) or (high,low,close,length,mult)
+ta.kcw	implemented	upper-lower (ATR width); na when either leg na
+ta.stoch	implemented	scalar %K 100*(close-LL)/(HH-LL); flat window -> 50; legacy 5-arg newest-first list form -> diagnostic + na
+ta.obv	implemented	cumulative volume; bars 1-2 zero; sign of close delta; na close holds
+ta.accdist	implemented	Chaikin A/D cumulative; na high/low/close holds
+ta.ad	implemented	alias of ta.accdist
+ta.wpr	implemented	-100*(HH-C)/(HH-LL); period<=0 -> na; 1-arg host or 4-arg legacy form
+ta.cci	implemented	typical-price window + mean absolute deviation; period<=0 -> na
+ta.mfi	implemented	typical-price x volume money flow; period<1 -> na
+ta.cmo	implemented	100*(up-down)/(up+down); period<=0 -> na
+ta.tsi	implemented	double-EMA momentum/|momentum| ratio; non-positive periods -> na
+ta.ao	implemented	SMA(hl2,fast)-SMA(hl2,slow); defaults 5/34; non-positive -> na
+ta.aroon	implemented	tuple [down, up] over length+1 window; period<=0 -> all na
+ta.uo	implemented	three-window ultimate oscillator; non-positive -> na
+ta.vpt	implemented	cumulative volume*(close-prev)/prev; na source holds
+ta.cmf	implemented	volume-weighted CLV over length; period<=0 -> na
+ta.dpo	implemented	close[length/2+1]-SMA(length); length<1 -> diagnostic + na
+ta.kst	implemented	sum of four ROC*SMA terms; non-positive lengths -> na
+ta.supertrend	implemented	simplified band + direction tuple; atrPeriod<1 -> diagnostic + na
+ta.sar	implemented	parabolic SAR start/increment/max; 3-arg host or 5-arg legacy
+ta.pivothigh	implemented	left/right bar pivot high; optional source; non-positive -> na
+ta.pivotlow	implemented	left/right bar pivot low; optional source; non-positive -> na
+ta.donchian	implemented	tuple [high, low, mid]; length<1 -> diagnostic + na
+ta.ichimoku	implemented	tuple [tenkan, kijun, senkou_a, senkou_b]; periods<1 -> diagnostic + na
+ta.vwap	implemented	cumulative VWAP; daily reset on UTC day (epoch seconds); optional anchor and stdev bands
+ta.wad	implemented	Williams accumulation/distribution cumulative; na source holds
+ta.wvad	implemented	normalized WAD over period; default 20; period<=0 -> na
+ta.nvi	implemented	negative volume index starting at 1000; na source holds
+ta.pvi	implemented	positive volume index starting at 1000; na source holds
+ta.pvt	implemented	cumulative volume * pct close change; na source holds
+ta.iii	implemented	per-bar (2C-H-L)/(H-L); flat bar -> 0
+ta.correlation	implemented	Pearson correlation over length; length<2 -> na
+ta.beta	implemented	cov(s1,s2)/var(s2) over length; length<1 -> na
+ta.r_squared	implemented	squared Pearson correlation clipped [0,1]; length<1 -> na
+ta.kurtosis	implemented	population excess kurtosis over period; period<1 -> na
+ta.skewness	implemented	population third standardized moment over period; period<1 -> na
+# E9a — PYNE extension ta.*, wave 1 (40): extension heuristics kept for PYNE parity.
+ta.acceleration_factor	implemented	momentum slope vs prior mean, clamped [-2,2]; period<=0 -> 0
+ta.advanced_breakout_detector	implemented	[detected, type, pullback_prob] from close/level and volume vs lookback average
+ta.adx	implemented	standalone ADX leg over length; period<=0 -> na
+ta.apo	implemented	EMA(fast)-EMA(slow); non-positive lengths -> na
+ta.atr_normalized	implemented	100*ATR/close; period<=0 -> na
+ta.atr_stop	implemented	[long, short] = close -/+ multiplier*ATR; multiplier defaults 2.0
+ta.bb_pct	implemented	%B clamped [0,100] on chart close; length<=0 -> na
+ta.bid_ask_imbalance	implemented	[imbalance, spread] from bid/ask size and price
+ta.breakeven_level	implemented	[breakeven, cost, move%] from entry/qty/commission/slippage/direction
+ta.breakout_detection	implemented	[flag, side, strength%] vs resistance/support
+ta.comovement	implemented	percent of same-direction changes over length; length<1 -> na
+ta.contrarian_signal	implemented	[signal, confidence, strength] from 80/20 sentiment + volatility/time cutoffs
+ta.correlation_filter	implemented	sign-agreement count vs threshold; not Pearson (use ta.correlation)
+ta.crowd_sentiment	implemented	mean of price/volume/time agreement inputs
+ta.cumulative_delta	implemented	signed volume summed over last period; period<=0 -> 0
+ta.divergence_detector	implemented	[bullish, bearish, strength] on price vs indicator over lookback
+ta.dmi	implemented	[+DI, -DI, ADX]; non-positive lengths -> all na
+ta.double_top_bottom	implemented	[pattern, strength, neckline] heuristic over period; period<1 -> "none"
+ta.drawdown_recovery_level	implemented	7-value drawdown/recovery tuple; confidence constants 80/0.8
+ta.economic_impact_score	implemented	0.4/0.3/0.3 blend of price/volatility/volume-change scores
+ta.ema_cross_signal	implemented	[signal, strength, direction] from fast/slow EMA spread vs threshold
+ta.employment_cycle_indicator	implemented	cycle label from cyclical/defensive/unemployment lists
+ta.emv	implemented	mean ease-of-movement over length; length<1 -> na
+ta.engulfing	implemented	[bullish, bearish, amount] vs previous open/close
+ta.expected_value	implemented	sum(returns*probabilities)/sum(probabilities)
+ta.fear_greed_index	implemented	signed -100..100 blend of rsi/vix/put-call/breadth
+ta.fractal	implemented	[is_high, is_low] vs last period+1 samples; period<1 -> false,false
+ta.gamma_levels	implemented	[upper, lower] = price +/- volatility*sqrt(period)*price; period<0 -> na
+ta.gap_detector	implemented	[size, direction, pct] vs prev_close; no gap -> 0,0,0
+ta.garman_klass	implemented	single-bar Garman-Klass volatility estimator
+ta.gdp_growth_proxy	implemented	blend of breadth/volume/momentum lists
+ta.hammer	implemented	[is_hammer, is_doji, strength] single-bar shape heuristic
+ta.inflation_proxy_indicator	implemented	blend of usd index/commodities/yields lists
+ta.inside_bar_pattern	implemented	bool: current high<prev high and low>prev low
+ta.intelligent_strategy_synthesizer	implemented	9-value heuristic meta-composite of trend/momentum/volatility/volume/condition/risk
+ta.kelly_criterion	implemented	max(0,(wr*avg_win-(1-wr)*avg_loss)/avg_win)
+ta.klinger	implemented	EMA(fast)-EMA(slow) of signed-volume cumulant; non-positive lengths -> na
+ta.liquidity_score	implemented	0-100 volume/volatility/spread blend over period; period<=0 -> 50
+ta.macd_signal	implemented	macd_line - signal_line; na propagates
+ta.market_condition	implemented	ranging/volatile/trending_up/trending_down label from close/ATR/SMA/stdev
+# E9b — PYNE extension ta.*, wave 2 (45): completes the extension family;
+# dict returns are tuples in PYNE insertion order, fallback branches included.
+ta.market_structure_pivot	implemented	tuple [pivot, structure, strength]; fallback branch keeps PYNE's [pivot, strength, structure] order; short lists/period<=0 -> 100/50/neutral
+ta.market_timing_index	implemented	6-value timing index from trend/momentum/volatility/sentiment; hardcoded 0.85 confidence
+ta.max	implemented	1-arg running max over last 256 raw samples; 2-arg rolling highest(period)
+ta.max_loss_level	implemented	entry - max_loss_amount/shares; non-positive entry -> 0
+ta.mean_reversion_entry	implemented	8-value z-score entry tuple; period is a warmup gate; threshold default 0.0
+ta.mean_reversion_score	implemented	0-100 |close-sma|/stdev score; period warmup gate; period<=0 -> 50
+ta.min	implemented	1-arg running min over last 256 raw samples; 2-arg rolling lowest(period)
+ta.momentum_divergence	implemented	[bullish|bearish|none, strength, 1] from last two price/fast/slow samples
+ta.momentum_filter	implemented	volume-weighted mean momentum over period; vol_sum includes numeric volumes with non-numeric momentum
+ta.multi_timeframe_signal	implemented	[weighted signal clamped -1..1, agreement 0..3, alignment %]
+ta.optimal_entry_zone	implemented	7-value zone tuple from last close; 3-value 0/0/0 fallback on empty close
+ta.order_flow_imbalance	implemented	(buy-sell)/(buy+sell) over period using close vs high/low midpoint
+ta.parkinson	implemented	sqrt(log(H/L)^2/(4 ln 2)); bare series args -> na (PYNE PineSeries quirk)
+ta.pivot_point_levels	implemented	string+anchor -> level array (Traditional/Fibonacci/Woodie/Classic 7, DeMark 3, Camarilla 9); high/low/close/bool -> legacy 7-tuple
+ta.position_sizing	implemented	account*risk_pct/|entry-stop|; zero stop distance -> 0
+ta.position_sizing_score	implemented	[score*100, score, score*0.5, 1-correlation] clamped 0..1
+ta.probability_of_movement	implemented	distance/(ATR*sqrt(period)) mapped to 0.1..0.9; zero inputs -> 0.5
+ta.profit_lock_level	implemented	long max(entry*0.9, current*(1-trail)); short min(entry*1.1, current*(1+trail))
+ta.pullback_bounce_level	implemented	[fib level, bounce, support] from swing high/low over lookback; fallback 100/0.5/50
+ta.rci	implemented	Spearman rank correlation of time vs value over length; any na -> na; length<2 -> na
+ta.regime_adaptive_signal	implemented	7-value signal tuple; high vol scales 0.8, ranging trend scales 0.5
+ta.risk_reward_asymmetry	implemented	[rr ratio, expected value, kelly %, ev>0, rr, kelly %]
+ta.risk_reward_ratio	implemented	(target-entry)/(entry-stop); zero risk -> na
+ta.rsi_divergence	implemented	last period+1 finite RSI samples scaled to -1..1; 0 during warmup
+ta.rsi_oversold_overbought	implemented	[oversold, overbought, rsi]; non-numeric rsi -> false,false,na
+ta.signal_confluence	implemented	neutral (0, 0.0, "neutral") for every non-dict Pine value (PYNE only accepts a dict)
+ta.sma_weighted	implemented	linear/quadratic/sqrt weighted SMA over period; any na slot -> na
+ta.smart_money_flow	implemented	signed 0.8*min(1,volume/5000) when price and time-since conditions align
+ta.spread_analysis	implemented	[avg spread, spread %, increasing|decreasing|stable] over period; fallback 0/0/stable
+ta.stoch_smooth	implemented	raw stochastic over period, then EMA(smooth_k), EMA(smooth_d)
+ta.stochrsi	implemented	simple RSI ring then StochRSI over stoch_length; signal = 0.33*k + 0.67*prev
+ta.strategy_score	implemented	-100..100 blend of normalized RSI/MACD/trend plus 25 EMA-cross bonus
+ta.trailing_exit_level	implemented	[trail stop, protected profit, current R/R] from entry/current/ATR/multiplier
+ta.trend_confirmation_score	implemented	0-100 weighted momentum/trend/strength/RSI score; 6th argument unused
+ta.trend_strength	implemented	0.6*ADX + 40*|RSI-50|/50 clamped 0..100; first argument unused
+ta.voi	implemented	(buy-sell)/(buy+sell); zero total -> 0
+ta.volatility_regime	implemented	low|medium|high|extreme from last ATR vs window mean; period<1 -> medium
+ta.volatility_regime_score	implemented	[regime, score, accelerating|decelerating|stable] from ATR/volatility/VIX
+ta.volume_momentum	implemented	ROC of period-SMA volume, last N vs previous N, clamped -100..100
+ta.volume_profile_high	implemented	price at the highest volume (strict >, first maximum wins); list mismatch -> 0
+ta.volume_profile_low	implemented	lowest-volume price bucket over period; fallback last close or 100
+ta.volume_thrust	implemented	bool: volume > SMA*(1+sensitivity) and |close change| > 1%
+ta.volume_weighted_momentum	implemented	sum(price change*volume)/sum(volume) over length
+ta.willr	implemented	alias of ta.wpr (Williams %R); shared kernel
+ta.zigzag	implemented	[recent high, recent low, direction] from last two samples; percent threshold default 5
+# E5a — strategy ledger + order engine (47): PYNE interpreter fill model;
+# market orders fill at the next bar open, brackets at the touched level.
+strategy.entry	implemented	market target-position entry or resting limit/stop entry; fills next bar open; pyramiding gate
+strategy.exit	implemented	OCA limit/stop bracket or next-open close; profit/loss tick offsets; trail_* diagnostic (E5c)
+strategy.close	implemented	market close by order id; optional qty; fills next bar open
+strategy.close_all	implemented	market close of the whole position; fills next bar open
+strategy.order	implemented	raw buy/sell order; market/limit/stop/stop-limit; oca_name/oca_type
+strategy.cancel	implemented	remove one pending order by id
+strategy.cancel_all	implemented	clear every pending order
+strategy.long	implemented	direction constant "long"
+strategy.short	implemented	direction constant "short"
+strategy.position_size	implemented	signed position size; [n] end-of-bar history
+strategy.position_avg_price	implemented	entry VWAP or na when flat; [n] end-of-bar history
+strategy.position_entry_name	implemented	last entry id, empty when flat
+strategy.opentrades	implemented	number of open legs
+strategy.opentrades.commission	implemented	open leg commission (0 in E5a)
+strategy.opentrades.entry_bar_index	implemented	open leg entry bar index
+strategy.opentrades.entry_comment	implemented	open leg entry comment
+strategy.opentrades.entry_id	implemented	open leg entry id
+strategy.opentrades.entry_price	implemented	open leg entry price
+strategy.opentrades.entry_time	implemented	open leg entry time
+strategy.opentrades.max_drawdown	implemented	open leg max adverse excursion
+strategy.opentrades.max_runup	implemented	open leg max favorable excursion
+strategy.opentrades.profit	implemented	open leg unrealized profit at the bar close
+strategy.opentrades.size	implemented	open leg size
+strategy.closedtrades	implemented	number of closed trades; [n] end-of-bar history
+strategy.closedtrades.commission	implemented	closed trade commission (0 in E5a)
+strategy.closedtrades.entry_bar_index	implemented	closed trade entry bar index
+strategy.closedtrades.entry_comment	implemented	closed trade entry comment
+strategy.closedtrades.entry_id	implemented	closed trade entry id
+strategy.closedtrades.entry_price	implemented	closed trade entry price
+strategy.closedtrades.entry_time	implemented	closed trade entry time
+strategy.closedtrades.exit_bar_index	implemented	closed trade exit bar index
+strategy.closedtrades.exit_comment	implemented	closing order comment; PYNE interpreter leaves empty (documented divergence)
+strategy.closedtrades.exit_id	implemented	closing order base id; PYNE interpreter leaves empty (documented divergence)
+strategy.closedtrades.exit_price	implemented	closed trade exit price
+strategy.closedtrades.exit_time	implemented	closed trade exit time
+strategy.closedtrades.first_index	implemented	first closed-trade index (0 in E5a)
+strategy.closedtrades.max_drawdown	implemented	closed trade max adverse excursion
+strategy.closedtrades.max_runup	implemented	closed trade max favorable excursion
+strategy.closedtrades.profit	implemented	closed trade realized profit
+strategy.closedtrades.size	implemented	closed trade size
+strategy.eventrades	implemented	number of break-even closed trades
+strategy.direction.all	implemented	direction constant "all"
+strategy.direction.long	implemented	direction constant "long"
+strategy.direction.short	implemented	direction constant "short"
+strategy.oca.cancel	implemented	OCA type constant "cancel"
+strategy.oca.none	implemented	OCA type constant "none"
+strategy.oca.reduce	implemented	OCA type constant "reduce"
+strategy.avg_losing_trade	implemented	grossloss / losstrades; 0 when no losing trades
+strategy.avg_losing_trade_percent	implemented	avg losing trade as a percentage of initial capital
+strategy.avg_trade	implemented	netprofit / closed trades; 0 when none
+strategy.avg_trade_percent	implemented	avg trade as a percentage of initial capital
+strategy.avg_winning_trade	implemented	grossprofit / wintrades; 0 when no winning trades
+strategy.avg_winning_trade_percent	implemented	avg winning trade as a percentage of initial capital
+strategy.grossloss	implemented	sum of losing closed-trade magnitudes (positive)
+strategy.grossloss_percent	implemented	gross loss as a percentage of initial capital
+strategy.grossprofit	implemented	sum of winning closed-trade profits
+strategy.grossprofit_percent	implemented	gross profit as a percentage of initial capital
+strategy.netprofit	implemented	realized net profit over closed trades
+strategy.netprofit_percent	implemented	net profit as a percentage of initial capital
+strategy.openprofit	implemented	open-leg mark-to-market at the bar close
+strategy.openprofit_percent	implemented	open profit as a percentage of initial capital
+strategy.max_drawdown	implemented	peak-to-trough equity drawdown (currency)
+strategy.max_drawdown_percent	implemented	peak-to-trough drawdown as a percentage of the peak equity
+strategy.max_runup	implemented	trough-to-peak equity runup (currency)
+strategy.max_runup_percent	implemented	trough-to-peak runup as a percentage of the trough equity
+strategy.losstrades	implemented	closed trades with profit < 0
+strategy.wintrades	implemented	closed trades with profit > 0
+strategy.equity	implemented	initial capital + netprofit + open MTM; samples the equity curve
+strategy.cash	implemented	equity minus open notional / leverage
+strategy.initial_capital	implemented	configured starting capital
+strategy.account_currency	implemented	configured account currency (default USD)
+strategy.margin_liquidation_price	implemented	entry * (1 -/+ 1/leverage); na when flat or leverage <= 1
+strategy.leverage	implemented	configured leverage multiplier (default 1)
+strategy.max_contracts_held_all	implemented	largest absolute position ever held
+strategy.max_contracts_held_long	implemented	largest long position ever held
+strategy.max_contracts_held_short	implemented	largest short position ever held
+strategy.default_entry_qty	implemented	PYNE mock: initial_capital * pct/100 / 100
+strategy.convert_to_account	implemented	PYNE identity mock (value * 1.0, default 1.0)
+strategy.convert_to_symbol	implemented	PYNE identity mock (value * 1.0, default 1.0)
+strategy.avg_price_futures	implemented	avg-price-model constant "futures"
+strategy.avg_price_inverse	implemented	avg-price-model constant "inverse"
+strategy.avg_price_stock	implemented	avg-price-model constant "stock"
+strategy.fixed	implemented	default_qty_type constant "fixed"
+strategy.percent_of_equity	implemented	default_qty_type constant "percent_of_equity"
+strategy.risk.allow_entry_in	implemented	direction filter (all/long/short) at entry placement and fill
+strategy.risk.max_cons_loss_days	implemented	halt after N consecutive losing UTC days
+strategy.risk.max_drawdown	implemented	absolute/percent drawdown halt checked at placement and fill
+strategy.risk.max_intraday_filled_orders	implemented	UTC-day filled-order cap; resets on the next day
+strategy.risk.max_intraday_loss	implemented	percent-of-initial-capital or cash day-loss cap
+strategy.risk.max_position_size	implemented	percent-of-equity entry quantity cap
+strategy.commission.cash_per_contract	implemented	commission constant "cash_per_contract"
+strategy.commission.cash_per_order	implemented	commission constant "cash_per_order"
+strategy.commission.percent	implemented	commission constant "percent"
+array.new	implemented	optional size/initial value; integral sizes only; typed constructors are E6b
+array.size	implemented	soft na for na/non-array receiver
+array.push	implemented	in place; returns the array (PYNE); na receiver -> na
+array.pop	implemented	empty/na -> na
+array.get	implemented	soft index coercion; negative from end; out-of-range -> na
+array.set	implemented	soft index coercion; negative from end; grows with na; out-of-range negative -> unchanged
+array.clear	implemented	in place; returns the array
+array.copy	implemented	shallow copy (element handles); nested arrays alias
+array.includes	implemented	Python list equality: na==na, 1==1.0, bool==int
+array.indexof	implemented	Python list equality; -1 when absent
+array.lastindexof	implemented	Python list equality; -1 when absent
+array.remove	implemented	hard index; diagnostic+na on bad index (PYNE raises)
+array.insert	implemented	hard index; append past end; negative from end; diagnostic+na on bad index
+array.concat	implemented	shallow; na operand -> na (PYNE)
+array.slice	implemented	hard bounds; na bound -> empty; shallow
+array.reverse	implemented	in place; returns the array
+array.first	implemented	na receiver -> na; empty -> diagnostic+na (PYNE raises)
+array.last	implemented	na receiver -> na; empty -> diagnostic+na (PYNE raises)
+array.fill	implemented	hard bounds; in place; na array/index -> diagnostic+na
+array.sort	implemented	in place; na last; PYNE mixed-scalar order; order arg ascending/descending
+array.sort_indices	implemented	indices sorted by value; na indices last
+array.binary_search	implemented	sorted input; na target/array falls back to Python index; -1 absent
+array.binary_search_leftmost	implemented	leftmost duplicate; na fallback to Python index
+array.binary_search_rightmost	implemented	rightmost duplicate; na fallback to Python index
+array.range	implemented	max-min of numeric values; empty/all-na -> na
+array.every	implemented	element truthiness; non-callable predicate falls back to truthiness (PYNE)
+array.some	implemented	element truthiness; non-callable predicate -> diagnostic+na (PYNE raises)
+array.abs	implemented	numeric/bool elements; non-numeric -> diagnostic+na
+array.standardize	implemented	sample stdev (n-1); <2 numeric or zero stdev -> na; non-numeric -> na
+array.percentile_linear_interpolation	implemented	non-numeric element -> diagnostic+na (PYNE TypeError)
+array.percentile_nearest_rank	implemented	rank round-half-up, clamped; empty -> diagnostic+na
+array.percentrank	implemented	non-numeric elements skipped; empty -> diagnostic+na
+array.variance	implemented	biased by default; biased=false sample; int/float only
+array.stdev	implemented	sqrt(variance); same filter and biased flag
+array.avg	implemented	bools/numeric strings coerced; empty/all-na -> na
+array.sum	implemented	bools/numeric strings coerced; empty/all-na -> na
+array.min	implemented	optional nth; negative/oob nth -> na
+array.max	implemented	optional nth; negative/oob nth -> na
+array.median	implemented	bools/numeric strings coerced; empty -> na
+array.mode	implemented	Python 3.14 statistics.mode: first-encountered tie-break
+# E6b — array object constructors (7) + map.* core (11); keys fold
+# bool/int/integral-float, `na` is a key, NaN keys rejected (divergence).
+array.new_line	implemented	alias of array.new (PYNE _builtin_array_new_empty)
+array.new_label	implemented	alias of array.new
+array.new_box	implemented	alias of array.new
+array.new_polyline	implemented	alias of array.new
+array.new_linefill	implemented	alias of array.new
+array.new_table	implemented	alias of array.new
+array.new_chart.point	implemented	alias of array.new (dotted PYNE spelling)
+array.covariance	implemented	biased population default; biased=false sample; legacy length third arg; na skipped; <2 -> na
+array.join	implemented	default/na separator ""; non-string separator str(); na elements empty; na id -> na
+array.shift	implemented	removes and returns first; empty or na receiver -> na
+array.unshift	implemented	prepends in place and returns array; na receiver -> na
+array.new_bool	implemented	alias of array.new (PYNE _builtin_array_new_empty)
+array.new_int	implemented	alias of array.new
+array.new_float	implemented	alias of array.new
+array.new_string	implemented	alias of array.new
+array.new_color	implemented	alias of array.new
+array.newbool	implemented	camelCase alias of array.new
+array.newint	implemented	camelCase alias of array.new
+array.newfloat	implemented	camelCase alias of array.new
+array.newstring	implemented	camelCase alias of array.new
+array.newcolor	implemented	camelCase alias of array.new
+array.newlabel	implemented	camelCase alias of array.new
+array.newline	implemented	camelCase alias of array.new
+array.newbox	implemented	camelCase alias of array.new
+array.newtable	implemented	camelCase alias of array.new
+array.newpolyline	implemented	camelCase alias of array.new
+array.newlinefill	implemented	camelCase alias of array.new
+map.new	implemented	fresh map in the run arena
+map.put	implemented	hard receiver; na receiver no-op; canonical keys
+map.get	implemented	soft receiver; missing key -> na
+map.remove	implemented	soft receiver; returns prior value or na
+map.clear	implemented	in place; returns na
+map.copy	implemented	shallow copy; nested maps alias
+map.contains	implemented	soft receiver; canonical key equality
+map.keys	implemented	fresh mutable array in insertion order
+map.values	implemented	fresh mutable array in insertion order
+map.size	implemented	soft receiver; entry count
+map.put_all	implemented	hard receiver; non-map other no-op; overwrite keeps position
+# E6c — matrix core (40); f64 cells (int/bool widen, na -> NaN),
+# matrix.get/row/col return floats, 1M-cell cap, identity equality.
+matrix.new	implemented	0-3 args; na size -> 0x0; f64 cells; 1M-cell cap
+matrix.row	implemented	hard receiver; returns mutable array of float cells
+matrix.col	implemented	hard receiver; returns mutable array of float cells
+matrix.get	implemented	soft receiver/index; bounds diagnostic; float cells
+matrix.set	implemented	soft receiver/index; stores f64 (na -> NaN)
+matrix.rows	implemented	soft receiver; 0x0 -> 0
+matrix.columns	implemented	soft receiver; 0x0 -> 0
+matrix.elements_count	implemented	soft receiver; rows * columns
+matrix.copy	implemented	hard receiver; deep copy of the f64 grid
+matrix.fill	implemented	2 or 6 args; half-open region; na bound -> full edge
+matrix.sum	implemented	1 arg sum_all (empty/all-na -> int 0); 2 args element-wise
+matrix.avg	implemented	mean of numeric cells; empty/all-na -> int 0
+matrix.min	implemented	min numeric cell; empty/all-na -> na
+matrix.max	implemented	max numeric cell; empty/all-na -> na
+matrix.diff	implemented	element-wise self-other; na cell -> na
+matrix.mult	implemented	matrix/vector/scalar; na cell reads 0 in products
+matrix.transpose	implemented	hard receiver; fresh matrix
+matrix.is_square	implemented	hard receiver; 0x0 is square
+matrix.is_zero	implemented	hard receiver; na cells pass
+matrix.is_identity	implemented	hard receiver; 0x0 is identity
+matrix.add_row	implemented	1-3 args (extras ignored); 0x0 adopts columns
+matrix.add_col	implemented	1-3 args (extras ignored); 0x0 adopts rows
+matrix.remove_row	implemented	hard receiver; oob diagnostic
+matrix.remove_col	implemented	hard receiver; oob diagnostic
+matrix.swap_rows	implemented	hard receiver; oob diagnostic
+matrix.swap_columns	implemented	hard receiver; oob diagnostic
+matrix.reshape	implemented	row-major reshape; size mismatch diagnostic
+matrix.concat	implemented	axis 0 rows, any other axis columns
+matrix.submatrix	implemented	half-open ranges; 1-5 args; invalid range diagnostic
+matrix.reverse	implemented	180-degree rotation (rows then each row)
+matrix.sort	implemented	stable; na rows last; bool/negative/"desc" order
+matrix.median	implemented	numeric cells only; empty/all-na -> na
+matrix.mode	implemented	Counter tie-break first encountered; na one group
+matrix.trace	implemented	sum of min(rows, cols) diagonal numeric cells
+matrix.det	implemented	LU partial pivoting; 0x0 -> 1.0; non-square diagnostic
+matrix.inv	implemented	Gauss-Jordan; singular/empty/non-square diagnostic
+matrix.pinv	implemented	Jacobi SVD; rcond 1e-15; empty -> 0x0 (divergence)
+matrix.rank	implemented	row echelon; numpy max(m,n)*eps*max|a| tolerance
+matrix.kron	implemented	Kronecker product of the f64 grids
+matrix.pow	implemented	binary exponentiation; non-negative integer; non-square/empty diagnostic
+# E6d — matrix stats/predicates/eigen tail (34); symmetric Jacobi eigen,
+# ascending values, sign-normalized vectors; sample variance/stdev ddof=1.
+matrix.avg_all	implemented	mean of numeric cells; empty/all-na -> int 0
+matrix.avg_col	implemented	column mean; numeric cells only; all-na -> int 0
+matrix.avg_row	implemented	row mean; numeric cells only; all-na -> int 0
+matrix.copy_col	implemented	hard receiver; fresh mutable array; oob diagnostic
+matrix.copy_row	implemented	hard receiver; fresh mutable array; oob diagnostic
+matrix.eigenvalues	implemented	symmetric only; na reads 0.0; ascending; non-symmetric/0x0 diagnostic
+matrix.eigenvectors	implemented	symmetric only; na reads 0.0; columns; max-|component| positive
+matrix.fill_col	implemented	hard receiver; oob diagnostic; value coerced to f64
+matrix.fill_diagonal	implemented	hard receiver; fills min(rows, cols) diagonal cells
+matrix.fill_row	implemented	hard receiver; oob diagnostic; value coerced to f64
+matrix.is_antidiagonal	implemented	square; off-antidiagonal zero/na; non-square false
+matrix.is_antisymmetric	implemented	square; A == -A^T; mixed na/numeric pair fails
+matrix.is_binary	implemented	every cell exactly 0 or 1; na fails; empty true
+matrix.is_diagonal	implemented	square; off-diagonal zero/na; non-square false
+matrix.is_stochastic	implemented	rows non-negative, sum 1 within 1e-9; na fails; empty true
+matrix.is_symmetric	implemented	square; A == A^T; mixed na/numeric pair fails
+matrix.is_triangular	implemented	square; upper or lower; na counts as zero
+matrix.max_all	implemented	max numeric cell; empty/all-na -> na
+matrix.max_col	implemented	column max; numeric cells only; all-na -> na
+matrix.max_row	implemented	row max; numeric cells only; all-na -> na
+matrix.min_all	implemented	min numeric cell; empty/all-na -> na
+matrix.min_col	implemented	column min; numeric cells only; all-na -> na
+matrix.min_row	implemented	row min; numeric cells only; all-na -> na
+matrix.mode_all	implemented	Counter tie-break first encountered; na one group
+matrix.mode_col	implemented	column mode; na one group; empty -> na
+matrix.mode_row	implemented	row mode; na one group; empty -> na
+matrix.reverse_cols	implemented	hard receiver; reverses each row's cell order
+matrix.reverse_rows	implemented	hard receiver; reverses row order
+matrix.sort_indices	implemented	stable row indices by column; na rows last; sort_field ignored
+matrix.stdev	implemented	sample ddof=1; f128 accumulation; <2 numeric -> na
+matrix.sum_all	implemented	sum numeric cells; empty/all-na -> int 0
+matrix.sum_col	implemented	column sum; numeric cells only; all-na -> int 0
+matrix.sum_row	implemented	row sum; numeric cells only; all-na -> int 0
+matrix.variance	implemented	sample ddof=1; f128 accumulation; <2 numeric -> na
+# E7a — chart.point.* (5) + line.* (23) + label.* (28); record model in
+# EvalOutput.drawings, no rendering; both surfaces share dispatch.
+chart.point.new	implemented	PYNE (time, price); index absent; third positional ignored
+chart.point.now	implemented	current bar time + index
+chart.point.from_index	implemented	Python int() coercion; bad index -> na
+chart.point.from_time	implemented	time kept verbatim; index absent
+chart.point.copy	implemented	fresh immutable point; non-point -> empty point
+line.new	implemented	PYNE positional order (x1,y1,x2,y2,xloc,color,width,style,extend,force_overlay)
+line.delete	implemented	marks deleted; handle stays readable
+line.copy	implemented	new record; force_overlay dropped (PYNE copy ctor)
+line.all	implemented	fresh array of live lines in creation order
+line.get_x1	implemented	export_num coercion
+line.get_x2	implemented	export_num coercion
+line.get_y1	implemented	export_num coercion
+line.get_y2	implemented	export_num coercion
+line.get_price	implemented	linear interpolation/extrapolation; vertical -> y1
+line.set_x1	implemented	stores raw value; returns line
+line.set_x2	implemented	stores raw value; returns line
+line.set_y1	implemented	stores raw value; returns line
+line.set_y2	implemented	stores raw value; returns line
+line.set_xy1	implemented	sets both coords; returns na
+line.set_xy2	implemented	sets both coords; returns na
+line.set_first_point	implemented	chart.point -> (x,y); returns na
+line.set_second_point	implemented	chart.point -> (x,y); returns na
+line.set_color	implemented	returns line
+line.set_style	implemented	returns line
+line.set_width	implemented	returns line
+line.set_extend	implemented	returns line
+line.set_xloc	implemented	PYNE stores only the second argument
+line.fill	implemented	linefill record; alias of linefill.new
+label.new	implemented	point/classic forms; text na/0/false -> empty
+label.delete	implemented	marks deleted; handle stays readable
+label.copy	implemented	new record; force_overlay preserved
+label.all	implemented	fresh array of live labels in creation order
+label.get_x	implemented	point x falls back to time when index absent
+label.get_y	implemented	point y is price
+label.get_text	implemented	stored text verbatim
+label.set_x	implemented	returns label
+label.set_y	implemented	returns label
+label.set_xy	implemented	returns label
+label.set_text	implemented	stores raw value (na stays na)
+label.set_color	implemented	returns label
+label.set_textcolor	implemented	returns label
+label.set_style	implemented	returns label
+label.set_size	implemented	updates size and text_size; returns na
+label.set_tooltip	implemented	returns label
+label.set_point	implemented	chart.point -> (x,y); returns na
+label.set_text_font_family	implemented	returns label
+label.set_text_halign	implemented	returns label
+label.set_text_valign	implemented	returns label
+label.set_text_size	implemented	updates text_size only; returns label
+label.set_text_formatting	implemented	returns label
+label.set_border_color	implemented	returns label
+label.set_border_width	implemented	returns label
+label.set_border_style	implemented	returns label
+label.set_xloc	implemented	returns label
+label.set_yloc	implemented	returns label
+label.set_textalign	implemented	alias of text_halign; returns na
+# E7b — box/polyline/linefill/table (77)
+box.new	implemented	positional geometry; text styling via kwargs
+box.delete	implemented	marks deleted; handle stays readable
+box.copy	implemented	geometry/border copied; text styling and force_overlay reset
+box.all	implemented	fresh array of live boxes in creation order
+box.get_left	implemented	stored left verbatim
+box.get_right	implemented	stored right verbatim
+box.get_top	implemented	stored top verbatim
+box.get_bottom	implemented	stored bottom verbatim
+box.set_left	implemented	stores raw value; returns box
+box.set_right	implemented	stores raw value; returns box
+box.set_top	implemented	stores raw value; returns box
+box.set_bottom	implemented	stores raw value; returns box
+box.set_lefttop	implemented	needs both coords; returns na
+box.set_rightbottom	implemented	needs both coords; returns na
+box.set_top_left_point	implemented	chart.point -> (x,y); returns na
+box.set_bottom_right_point	implemented	chart.point -> (x,y); returns na
+box.set_xloc	implemented	sets left/right/xloc verbatim; returns box
+box.set_closed	implemented	stores raw value (no bool coercion); returns box
+box.set_bgcolor	implemented	stores raw value; returns box
+box.set_border_color	implemented	stores raw value; returns box
+box.set_border_width	implemented	stores raw value; returns box
+box.set_border_style	implemented	stores raw value; returns box
+box.set_extend	implemented	stores raw value; returns box
+box.set_text	implemented	str() coercion; returns na
+box.set_text_color	implemented	stores raw value; returns na
+box.set_text_font_family	implemented	str() coercion; returns na
+box.set_text_halign	implemented	str() coercion; returns na
+box.set_text_valign	implemented	str() coercion; returns na
+box.set_text_size	implemented	stores raw value; returns na
+box.set_text_formatting	implemented	str() coercion; returns na
+box.set_text_wrap	implemented	str() coercion; returns na
+polyline.new	implemented	points/closed/xloc/color/width/style + curved/fill_color kwargs
+polyline.delete	implemented	marks deleted; get_points returns empty
+polyline.copy	implemented	deep-copies point list; force_overlay kept
+polyline.all	implemented	fresh array of live polylines in creation order
+polyline.get_points	implemented	copy of point list; empty when deleted
+polyline.set_points	implemented	replaces point list; returns na
+polyline.set_closed	implemented	bool coercion; default true; returns na
+polyline.set_curved	implemented	bool coercion; default true; returns na
+polyline.set_force_overlay	implemented	python truthiness; returns na
+polyline.set_fill_color	implemented	missing/na clears; else str(); returns na
+polyline.set_line_color	implemented	missing/na leaves unchanged; returns na
+polyline.set_line_style	implemented	strips line.style_ prefix; returns na
+polyline.set_line_width	implemented	int coercion; na no-op; returns na
+polyline.set_xloc	implemented	strips xloc. prefix; na no-op; returns na
+linefill.new	implemented	two line handles; color via kwarg
+linefill.delete	implemented	marks deleted; handle stays readable
+linefill.all	implemented	fresh array of live linefills in creation order
+linefill.set_color	implemented	str() when present; returns na
+linefill.get_line1	implemented	stored line1 or na
+linefill.get_line2	implemented	stored line2 or na
+table.new	implemented	position/columns/rows/frame/border/bgcolor; force_overlay
+table.delete	implemented	marks deleted; handle stays readable
+table.all	implemented	fresh array of live tables in creation order
+table.cell	implemented	get-or-creates cell; (column,row); na args skipped
+table.cell_get_text	implemented	stored text; missing cell -> ""
+table.cell_set_text	implemented	stores raw value; returns na
+table.cell_set_text_color	implemented	raw color; returns na
+table.cell_set_bgcolor	implemented	raw color; default white; returns na
+table.cell_set_border_color	implemented	raw color; returns na
+table.cell_set_border_width	implemented	raw width; returns na
+table.cell_set_width	implemented	raw value; returns na
+table.cell_set_height	implemented	raw value; returns na
+table.cell_set_text_halign	implemented	str() coercion; returns na
+table.cell_set_text_valign	implemented	str() coercion; returns na
+table.cell_set_text_size	implemented	raw value; returns na
+table.cell_set_text_font_family	implemented	str() coercion; returns na
+table.cell_set_text_formatting	implemented	str() coercion; returns na
+table.cell_set_tooltip	implemented	str() coercion; returns na
+table.clear	implemented	no coords clears all; else clears rectangle
+table.merge_cells	implemented	records rectangle; overlaps dropped silently
+table.set_position	implemented	str() coercion; returns na
+table.set_bgcolor	implemented	raw value; returns na
+table.set_border_color	implemented	raw value; returns na
+table.set_border_width	implemented	int coercion; non-int diagnostic; returns na
+table.set_frame_color	implemented	raw value; returns na
+table.set_frame_width	implemented	int coercion; non-int diagnostic; returns na
+ticker.heikinashi	implemented	pure string builder; HA(symbol); TickerInfo metadata dropped
+ticker.inherit	implemented	symbol-string builder; two-arg target wins unless na; metadata dropped
+ticker.kagi	implemented	KAGI(symbol,short); default short=3.0; style accepted/dropped
+ticker.linebreak	implemented	LB(symbol,reversal); default reversal=3
+ticker.modify	implemented	symbol-string builder; na keeps original; session/adjust dropped
+ticker.new	implemented	prefix:ticker with strip; one-arg full-symbol shorthand; session/adjust dropped
+ticker.pointfigure	implemented	PF(symbol,boxsize[,source][,style][,reversal]); legacy/full forms; metadata dropped
+ticker.renko	implemented	RENKO(symbol,boxsize); default boxsize=1.0; style dropped
+ticker.standard	implemented	symbol identity; zero-arg/na empty; no trimming
+alert	implemented	record-only triggered alerts; PYNE freq gating; no delivery
+alert.freq_all	implemented	value "all"
+alert.freq_once_per_bar	implemented	value "once_per_bar"
+alert.freq_once_per_bar_close	implemented	value "once_per_bar_close"; no barstate -> confirmed
+log	implemented	bare math-log alias (PYNE numeric map), not a logger
+log.error	implemented	record-only ERROR log; PYNE format_log_message; no I/O
+log.info	implemented	record-only INFO log; PYNE format_log_message; no I/O
+log.warning	implemented	record-only WARNING log; PYNE format_log_message; no I/O
+footprint.rows	implemented	fresh array of .volume_row values aliasing the footprint's rows; na on wrong receiver
+footprint.get_row_by_price	implemented	first row whose [down,up] contains price (inclusive); numeric strings coerced float()-style; non-numeric -> na; na on wrong receiver
+footprint.buy_volume	implemented	aggregate buy volume (sum of rows); na on wrong receiver
+footprint.sell_volume	implemented	aggregate sell volume (sum of rows); na on wrong receiver
+footprint.delta	implemented	aggregate buy - sell; na on wrong receiver
+footprint.total_volume	implemented	aggregate buy + sell; na on wrong receiver
+footprint.poc	implemented	row with max total volume; ties break to lowest-priced row; na on wrong receiver
+footprint.vah	implemented	highest up_price among VA rows (>=va_percentage% of total volume, ties keep provider order, >=1 row selected); na on wrong receiver
+footprint.val	implemented	lowest down_price among VA rows (same selection as vah); na on wrong receiver
+volume_row.up_price	implemented	row up_price; na on wrong receiver
+volume_row.down_price	implemented	row down_price; na on wrong receiver
+volume_row.buy_volume	implemented	row aggressive buy volume; na on wrong receiver
+volume_row.sell_volume	implemented	row aggressive sell volume; na on wrong receiver
+volume_row.delta	implemented	buy - sell; na on wrong receiver
+volume_row.total_volume	implemented	buy + sell; na on wrong receiver
+volume_row.has_buy_imbalance	implemented	strict buy > sell (engine-derived; PYNE also requires feed is_imbalance); na on wrong receiver
+volume_row.has_sell_imbalance	implemented	strict sell > buy (engine-derived; PYNE also requires feed is_imbalance); na on wrong receiver
+# E9c1 — bare v3/v4 aliases (190): dispatch aliases onto the implemented
+# namespaced target; bare call site keeps its own series state, like PYNE.
+abs	implemented	alias of math.abs
+accdist	implemented	alias of ta.accdist
+acceleration_factor	implemented	alias of ta.acceleration_factor
+acos	implemented	alias of math.acos
+ad	implemented	alias of ta.accdist
+advanced_breakout_detector	implemented	alias of ta.advanced_breakout_detector
+adx	implemented	alias of ta.adx
+alma	implemented	alias of ta.alma
+ao	implemented	alias of ta.ao
+apo	implemented	alias of ta.apo
+aroon	implemented	alias of ta.aroon
+asin	implemented	alias of math.asin
+atan	implemented	alias of math.atan
+atr	implemented	alias of ta.atr
+atr_normalized	implemented	alias of ta.atr_normalized
+atr_stop	implemented	alias of ta.atr_stop
+avg	implemented	alias of math.avg
+barssince	implemented	alias of ta.barssince
+bb	implemented	alias of ta.bb
+bb_pct	implemented	alias of ta.bb_pct
+bbw	implemented	alias of ta.bbw
+beta	implemented	alias of ta.beta
+bid_ask_imbalance	implemented	alias of ta.bid_ask_imbalance
+breakeven_level	implemented	alias of ta.breakeven_level
+breakout_detection	implemented	alias of ta.breakout_detection
+cci	implemented	alias of ta.cci
+ceil	implemented	alias of math.ceil
+change	implemented	alias of ta.change
+cmf	implemented	alias of ta.cmf
+cmo	implemented	alias of ta.cmo
+cog	implemented	alias of ta.cog
+comovement	implemented	alias of ta.comovement
+contrarian_signal	implemented	alias of ta.contrarian_signal
+correlation	implemented	alias of ta.correlation
+correlation_filter	implemented	alias of ta.correlation_filter
+cos	implemented	alias of math.cos
+cross	implemented	alias of ta.cross
+crossover	implemented	alias of ta.crossover
+crossunder	implemented	alias of ta.crossunder
+crowd_sentiment	implemented	alias of ta.crowd_sentiment
+cum	implemented	alias of ta.cum
+cumulative_delta	implemented	alias of ta.cumulative_delta
+dema	implemented	alias of ta.dema
+dev	implemented	alias of ta.dev
+divergence_detector	implemented	alias of ta.divergence_detector
+dmi	implemented	alias of ta.dmi
+donchian	implemented	alias of ta.donchian
+double_top_bottom	implemented	alias of ta.double_top_bottom
+dpo	implemented	alias of ta.dpo
+drawdown_recovery_level	implemented	alias of ta.drawdown_recovery_level
+economic_impact_score	implemented	alias of ta.economic_impact_score
+ema	implemented	alias of ta.ema
+ema_cross_signal	implemented	alias of ta.ema_cross_signal
+employment_cycle_indicator	implemented	alias of ta.employment_cycle_indicator
+emv	implemented	alias of ta.emv
+engulfing	implemented	alias of ta.engulfing
+exp	implemented	alias of math.exp
+expected_value	implemented	alias of ta.expected_value
+falling	implemented	alias of ta.falling
+fear_greed_index	implemented	alias of ta.fear_greed_index
+floor	implemented	alias of math.floor
+fractal	implemented	alias of ta.fractal
+gamma_levels	implemented	alias of ta.gamma_levels
+gap_detector	implemented	alias of ta.gap_detector
+garman_klass	implemented	alias of ta.garman_klass
+gdp_growth_proxy	implemented	alias of ta.gdp_growth_proxy
+hammer	implemented	alias of ta.hammer
+heikinashi	implemented	alias of ticker.heikinashi
+highest	implemented	alias of ta.highest
+highestbars	implemented	alias of ta.highestbars
+hma	implemented	alias of ta.hma
+ichimoku	implemented	alias of ta.ichimoku
+iii	implemented	alias of ta.iii
+inflation_proxy_indicator	implemented	alias of ta.inflation_proxy_indicator
+inside_bar_pattern	implemented	alias of ta.inside_bar_pattern
+intelligent_strategy_synthesizer	implemented	alias of ta.intelligent_strategy_synthesizer
+kagi	implemented	alias of ticker.kagi
+kama	implemented	alias of ta.kama
+kc	implemented	alias of ta.kc
+kcw	implemented	alias of ta.kcw
+kelly_criterion	implemented	alias of ta.kelly_criterion
+klinger	implemented	alias of ta.klinger
+kst	implemented	alias of ta.kst
+kurtosis	implemented	alias of ta.kurtosis
+linebreak	implemented	alias of ticker.linebreak
+linreg	implemented	alias of ta.linreg
+liquidity_score	implemented	alias of ta.liquidity_score
+log10	implemented	alias of math.log10
+lowest	implemented	alias of ta.lowest
+lowestbars	implemented	alias of ta.lowestbars
+macd	implemented	alias of ta.macd
+macd_signal	implemented	alias of ta.macd_signal
+market_condition	implemented	alias of ta.market_condition
+market_structure_pivot	implemented	alias of ta.market_structure_pivot
+market_timing_index	implemented	alias of ta.market_timing_index
+max	implemented	alias of math.max
+max_loss_level	implemented	alias of ta.max_loss_level
+mean_reversion_entry	implemented	alias of ta.mean_reversion_entry
+mean_reversion_score	implemented	alias of ta.mean_reversion_score
+median	implemented	alias of ta.median
+mfi	implemented	alias of ta.mfi
+min	implemented	alias of math.min
+mode	implemented	alias of ta.mode
+mom	implemented	alias of ta.mom
+momentum_divergence	implemented	alias of ta.momentum_divergence
+momentum_filter	implemented	alias of ta.momentum_filter
+multi_timeframe_signal	implemented	alias of ta.multi_timeframe_signal
+nvi	implemented	alias of ta.nvi
+obv	implemented	alias of ta.obv
+optimal_entry_zone	implemented	alias of ta.optimal_entry_zone
+order_flow_imbalance	implemented	alias of ta.order_flow_imbalance
+parkinson	implemented	alias of ta.parkinson
+percentile_linear_interpolation	implemented	alias of ta.percentile_linear_interpolation
+percentile_nearest_rank	implemented	alias of ta.percentile_nearest_rank
+percentrank	implemented	alias of ta.percentrank
+pivot_point_levels	implemented	alias of ta.pivot_point_levels
+pivothigh	implemented	alias of ta.pivothigh
+pivotlow	implemented	alias of ta.pivotlow
+pointfigure	implemented	alias of ticker.pointfigure
+position_sizing	implemented	alias of ta.position_sizing
+position_sizing_score	implemented	alias of ta.position_sizing_score
+pow	implemented	alias of math.pow
+probability_of_movement	implemented	alias of ta.probability_of_movement
+profit_lock_level	implemented	alias of ta.profit_lock_level
+pullback_bounce_level	implemented	alias of ta.pullback_bounce_level
+pvi	implemented	alias of ta.pvi
+pvt	implemented	alias of ta.pvt
+r_squared	implemented	alias of ta.r_squared
+random	implemented	alias of math.random
+rci	implemented	alias of ta.rci
+regime_adaptive_signal	implemented	alias of ta.regime_adaptive_signal
+renko	implemented	alias of ticker.renko
+rising	implemented	alias of ta.rising
+risk_reward_asymmetry	implemented	alias of ta.risk_reward_asymmetry
+risk_reward_ratio	implemented	alias of ta.risk_reward_ratio
+rma	implemented	alias of ta.rma
+roc	implemented	alias of ta.roc
+round	implemented	alias of math.round
+round_to_mintick	implemented	alias of math.round_to_mintick
+rsi	implemented	alias of ta.rsi
+rsi_divergence	implemented	alias of ta.rsi_divergence
+rsi_oversold_overbought	implemented	alias of ta.rsi_oversold_overbought
+sar	implemented	alias of ta.sar
+security	implemented	alias of request.security
+security_lower_tf	implemented	alias of request.security_lower_tf
+sign	implemented	alias of math.sign
+signal_confluence	implemented	alias of ta.signal_confluence
+sin	implemented	alias of math.sin
+skewness	implemented	alias of ta.skewness
+sma	implemented	alias of ta.sma
+sma_weighted	implemented	alias of ta.sma_weighted
+smart_money_flow	implemented	alias of ta.smart_money_flow
+spread_analysis	implemented	alias of ta.spread_analysis
+sqrt	implemented	alias of math.sqrt
+stdev	implemented	alias of ta.stdev
+stoch	implemented	alias of ta.stoch
+stoch_smooth	implemented	alias of ta.stoch_smooth
+stochrsi	implemented	alias of ta.stochrsi
+strategy_score	implemented	alias of ta.strategy_score
+sum	implemented	alias of math.sum
+supertrend	implemented	alias of ta.supertrend
+swma	implemented	alias of ta.swma
+tan	implemented	alias of math.tan
+tema	implemented	alias of ta.tema
+tonumber	implemented	alias of str.tonumber
+tostring	implemented	alias of str.tostring
+trailing_exit_level	implemented	alias of ta.trailing_exit_level
+trend_confirmation_score	implemented	alias of ta.trend_confirmation_score
+trend_strength	implemented	alias of ta.trend_strength
+tsi	implemented	alias of ta.tsi
+uo	implemented	alias of ta.uo
+valuewhen	implemented	alias of ta.valuewhen
+variance	implemented	alias of ta.variance
+voi	implemented	alias of ta.voi
+volatility_regime	implemented	alias of ta.volatility_regime
+volatility_regime_score	implemented	alias of ta.volatility_regime_score
+volume_momentum	implemented	alias of ta.volume_momentum
+volume_profile_high	implemented	alias of ta.volume_profile_high
+volume_profile_low	implemented	alias of ta.volume_profile_low
+volume_thrust	implemented	alias of ta.volume_thrust
+volume_weighted_momentum	implemented	alias of ta.volume_weighted_momentum
+vpt	implemented	alias of ta.pvt
+vwap	implemented	alias of ta.vwap
+vwma	implemented	alias of ta.vwma
+wad	implemented	alias of ta.wad
+willr	implemented	alias of ta.wpr
+wma	implemented	alias of ta.wma
+wpr	implemented	alias of ta.wpr
+wvad	implemented	alias of ta.wvad
+zigzag	implemented	alias of ta.zigzag
+# E9c2 — bare casts / legacy / time (10): PYNE port, both surfaces pinned by tests/declarations_test.zig.
+bool	implemented	string truthiness is exact (no trim): true/yes/1 case-insensitive, else false
+box	implemented	identity cast; box(na) -> na
+fixnan	implemented	carries last non-na per call site; no zero seed (na until first sample)
+float	implemented	string parse (trimmed); int/bool widen; bad string -> diagnostic + na
+int	implemented	truncate toward zero; out-of-range or infinite -> diagnostic + na; nan -> na
+label	implemented	identity cast; label(na) -> na
+line	implemented	identity cast; line(na) -> na
+table	implemented	identity cast; table(na) -> na
+tickerid	implemented	prefix:ticker; ticker > symbol > positional; na components omitted
+time	implemented	bar open; time('D') chart-equivalent; coarser frames bucket to fixed-width UTC starts
+# E9c2 — plot/alert family (8): record-only, no rendering; PYNE port, both surfaces pinned by tests/declarations_test.zig.
+alertcondition	implemented	condition/title/message; fires once per bar per title+message key; returns na
+barcolor	implemented	records a color band; title is keyword-only (2nd positional is offset); returns na
+bgcolor	implemented	records a color band; title kwarg or 2nd positional string; returns na
+fill	implemented	records plot1/plot2 handles + color/title; missing handles -> diagnostic; returns na
+hline	implemented	records a horizontal line; price defaults to 0.0; returns the plot-column int handle
+plot	implemented	records a series; title kwarg or 2nd positional string; returns the plot-column int handle
+plotshape	implemented	records a series (shape style not rendered); default title "shape"; returns the plot-column int handle
+plotchar	implemented	records a series (char not rendered); default title "char"; returns the plot-column int handle
+# E9c2 — declarations third batch (8): declaration forms, bare strategy/timestamp and the OHLC plots; both surfaces pinned by tests/declarations_test.zig.
+indicator	implemented	accepts any args (kwargs ignored); returns na; records nothing
+library	implemented	accepts any args (kwargs ignored); returns na; records nothing
+strategy	implemented	applies the declaration to the strategy ledger (initial_capital/leverage/commission/etc.); returns na
+study	implemented	v4 spelling of indicator; accepts any args; returns na; records nothing
+timestamp	implemented	epoch seconds (PYNE returns milliseconds — documented divergence); component and date-string forms; fixed-offset tz only
+plotarrow	implemented	records a series; default title "arrow"; returns the plot-column int handle
+plotbar	implemented	records open/high/low/close as a 4-tuple (na per absent OHLC slot, no error); default title "bars"; returns the plot-column int handle
+plotcandle	implemented	records open/high/low/close as a 4-tuple (na per absent OHLC slot, no error); default title "candles"; returns the plot-column int handle
+# E9c2 tail — 25 non-bare names completing the PYNE 0.7.6 registry.
+plot.style_cross	implemented	PYNE dispatch-map string "style_cross" (value and call forms)
+plot.style_histogram	implemented	PYNE dispatch-map string "style_histogram" (value and call forms)
+plot.style_line	implemented	PYNE dispatch-map string "style_line" (value and call forms)
+plot.style_linebr	implemented	PYNE dispatch-map string "style_linebr" (value and call forms)
+plot.style_stepline	implemented	PYNE dispatch-map string "style_stepline" (value and call forms)
+plot.style_stepline_diamond	implemented	PYNE dispatch-map string "style_stepline_diamond" (value and call forms)
+plot.style_steplinebr	implemented	PYNE dispatch-map string "style_steplinebr" (value and call forms)
+timeframe.change	implemented	true on the first bar of a new period; D/W/M on the UTC calendar, other frames fixed buckets
+timeframe.from_seconds	implemented	PYNE timeframe_from_seconds: seconds/minutes/hours/days/weeks boundaries
+timeframe.in_seconds	implemented	PYNE timeframe_in_seconds; no argument or empty string defaults to the chart period
+timeframe.isdaily	implemented	PYNE _period_flags daily flag (D/1D/ND)
+timeframe.isdwm	implemented	PYNE _period_flags daily-or-weekly-or-monthly flag
+timeframe.ishours	implemented	PYNE _period_flags hours flag (60 and 1H forms)
+timeframe.isinseconds	implemented	PYNE _period_flags seconds alias (15S -> true)
+timeframe.isintraday	implemented	PYNE _period_flags intraday flag (seconds/minutes/hours)
+timeframe.isminutes	implemented	PYNE _period_flags minutes flag (numeric under 60)
+timeframe.ismonthly	implemented	PYNE _period_flags monthly flag (M/1M/MO/NM)
+timeframe.isseconds	implemented	PYNE _period_flags seconds flag (15S -> true)
+timeframe.isweekly	implemented	PYNE _period_flags weekly flag (W/1W/NW)
+timeframe.main_period	implemented	chart main period from Options.chart_timeframe ("D" when empty)
+timeframe.multiplier	implemented	PYNE _period_flags numeric prefix (60 -> 60, 3D -> 3)
+timeframe.period	implemented	chart period from Options.chart_timeframe ("D" when empty)
+syminfo.prefix	implemented	chart exchange prefix; explicit tickerid splits on the first colon
+syminfo.ticker	implemented	chart ticker; explicit tickerid splits on the first colon
+strategy.opentrades.capital_held	implemented	open notional / leverage (leverage <= 0 -> 1)

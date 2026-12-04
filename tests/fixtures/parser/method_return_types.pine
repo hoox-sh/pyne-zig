@@ -1,0 +1,8 @@
+//@version=5
+type Vec
+    float x
+method area(self, scale) => self.x * scale * 2
+method series float twice(self) => self.x * 2
+v = Vec()
+plot(area(v, 3.0))
+plot(twice(v))

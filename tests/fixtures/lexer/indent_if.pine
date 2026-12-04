@@ -1,0 +1,8 @@
+//@version=6
+indicator("indent_if")
+x = close > open
+if x
+    plot(close, title="up")
+else
+    plot(open, title="down")
+plot(x ? close : open)

@@ -1,0 +1,6 @@
+//@version=5
+indicator("templates")
+x = array.new<int>(3)
+y = map.new<string, float>()
+z = array.new<array<int>>()
+w = array.new<float>(na)

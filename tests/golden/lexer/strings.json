@@ -1,0 +1,359 @@
+[
+  {
+    "type": "COMMENT",
+    "text": "//@version=6",
+    "line": 1,
+    "column": 0,
+    "channel": 2
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 1,
+    "column": 12,
+    "channel": 1
+  },
+  {
+    "type": "NAME",
+    "text": "indicator",
+    "line": 2,
+    "column": 0,
+    "channel": 0
+  },
+  {
+    "type": "LPAR",
+    "text": "(",
+    "line": 2,
+    "column": 9,
+    "channel": 0
+  },
+  {
+    "type": "STRING",
+    "text": "\"strings\"",
+    "line": 2,
+    "column": 10,
+    "channel": 0
+  },
+  {
+    "type": "RPAR",
+    "text": ")",
+    "line": 2,
+    "column": 19,
+    "channel": 0
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 2,
+    "column": 20,
+    "channel": 0
+  },
+  {
+    "type": "NAME",
+    "text": "a",
+    "line": 3,
+    "column": 0,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 3,
+    "column": 1,
+    "channel": 1
+  },
+  {
+    "type": "EQUAL",
+    "text": "=",
+    "line": 3,
+    "column": 2,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 3,
+    "column": 3,
+    "channel": 1
+  },
+  {
+    "type": "STRING",
+    "text": "\"double quoted\"",
+    "line": 3,
+    "column": 4,
+    "channel": 0
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 3,
+    "column": 19,
+    "channel": 0
+  },
+  {
+    "type": "NAME",
+    "text": "b",
+    "line": 4,
+    "column": 0,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 4,
+    "column": 1,
+    "channel": 1
+  },
+  {
+    "type": "EQUAL",
+    "text": "=",
+    "line": 4,
+    "column": 2,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 4,
+    "column": 3,
+    "channel": 1
+  },
+  {
+    "type": "STRING",
+    "text": "'single quoted'",
+    "line": 4,
+    "column": 4,
+    "channel": 0
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 4,
+    "column": 19,
+    "channel": 0
+  },
+  {
+    "type": "NAME",
+    "text": "c",
+    "line": 5,
+    "column": 0,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 5,
+    "column": 1,
+    "channel": 1
+  },
+  {
+    "type": "EQUAL",
+    "text": "=",
+    "line": 5,
+    "column": 2,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 5,
+    "column": 3,
+    "channel": 1
+  },
+  {
+    "type": "STRING",
+    "text": "\"with \\\"escaped\\\" quotes\"",
+    "line": 5,
+    "column": 4,
+    "channel": 0
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 5,
+    "column": 29,
+    "channel": 0
+  },
+  {
+    "type": "NAME",
+    "text": "d",
+    "line": 6,
+    "column": 0,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 6,
+    "column": 1,
+    "channel": 1
+  },
+  {
+    "type": "EQUAL",
+    "text": "=",
+    "line": 6,
+    "column": 2,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 6,
+    "column": 3,
+    "channel": 1
+  },
+  {
+    "type": "STRING",
+    "text": "\"escapes: \\\\n \\\\t \\\\\\\\\"",
+    "line": 6,
+    "column": 4,
+    "channel": 0
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 6,
+    "column": 27,
+    "channel": 0
+  },
+  {
+    "type": "NAME",
+    "text": "e",
+    "line": 7,
+    "column": 0,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 7,
+    "column": 1,
+    "channel": 1
+  },
+  {
+    "type": "EQUAL",
+    "text": "=",
+    "line": 7,
+    "column": 2,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 7,
+    "column": 3,
+    "channel": 1
+  },
+  {
+    "type": "STRING",
+    "text": "\"\"",
+    "line": 7,
+    "column": 4,
+    "channel": 0
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 7,
+    "column": 6,
+    "channel": 0
+  },
+  {
+    "type": "NAME",
+    "text": "f",
+    "line": 8,
+    "column": 0,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 8,
+    "column": 1,
+    "channel": 1
+  },
+  {
+    "type": "EQUAL",
+    "text": "=",
+    "line": 8,
+    "column": 2,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 8,
+    "column": 3,
+    "channel": 1
+  },
+  {
+    "type": "STRING",
+    "text": "'it\\'s'",
+    "line": 8,
+    "column": 4,
+    "channel": 0
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 8,
+    "column": 11,
+    "channel": 0
+  },
+  {
+    "type": "NAME",
+    "text": "g",
+    "line": 9,
+    "column": 0,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 9,
+    "column": 1,
+    "channel": 1
+  },
+  {
+    "type": "EQUAL",
+    "text": "=",
+    "line": 9,
+    "column": 2,
+    "channel": 0
+  },
+  {
+    "type": "WS",
+    "text": " ",
+    "line": 9,
+    "column": 3,
+    "channel": 1
+  },
+  {
+    "type": "STRING",
+    "text": "\"line-wrapped-string\"",
+    "line": 9,
+    "column": 4,
+    "channel": 0
+  },
+  {
+    "type": "STRING",
+    "text": "\"line-wrapped-\n    string\"",
+    "line": 9,
+    "column": 4,
+    "channel": 1
+  },
+  {
+    "type": "NEWLINE",
+    "text": "\n",
+    "line": 10,
+    "column": 11,
+    "channel": 0
+  },
+  {
+    "type": "EOF",
+    "text": "<EOF>",
+    "line": 11,
+    "column": 0,
+    "channel": 0
+  }
+]

@@ -1,0 +1,32 @@
+//@version=6
+indicator("keywords")
+var a = 1
+varip b = 2
+const c = 3
+simple d = 4
+series e = close
+input int f = 5
+if f
+    g = true
+else
+    g = false
+for i = 0 to 10 by 2
+    g := g + i
+while g < 100
+    break
+    continue
+once
+import "lib" as lib
+export g
+method grow(x) => x * 2
+type T
+    field = 1
+enum E
+    A
+    B
+switch g
+    1 => d
+    => e
+h = not d and true or false
+i = g in [1, 2]
+j = g once

@@ -1,0 +1,7 @@
+//@version=5
+indicator("parentheses")
+x = (a + b) * (c - d)
+y = (-x) * 2
+z = ((x + y)) * 1
+w = -(x + y)
+q = (a and b) or (c and d)

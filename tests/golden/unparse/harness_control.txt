@@ -1,0 +1,58 @@
+//@version=5
+indicator(title="OPS golden control", shorttitle="OPS control", overlay=false)
+src = close
+fast = ta.sma(src, 10)
+slow = ta.sma(src, 30)
+trend = 0
+if fast > slow
+    trend := 1
+else
+    trend := -1
+_v0 = trend
+flag = 0
+if close > open
+    flag := 1
+_v1 = flag
+grade = if fast > slow
+    2
+else
+    -2
+_v2 = grade
+zone = 0
+if fast > slow
+    if close > fast
+        zone := 2
+    else
+        zone := 1
+else if close < fast
+    zone := -2
+else
+    zone := -1
+_v3 = zone
+band = close > fast ? (close > slow ? 3 : 2) : close < slow ? -3 : -2
+_v4 = band
+_v5 = close > open ? ta.sma(close, 5) : ta.sma(close, 50)
+condSma = 0.0
+if close > open
+    condSma := ta.sma(close, 5)
+_v6 = condSma
+_v7 = close > open and fast > slow ? 1 : 0
+_v8 = close > open or fast > slow ? 1 : 0
+_v9 = not (close > open) ? 1 : 0
+_v10 = close > open and ta.sma(close, 7) > ta.sma(close, 21) ? 1 : 0
+streak = 0
+streak := close > close[1] ? nz(streak[1]) + 1 : 0
+_v11 = streak
+state = 0
+state := nz(state[1])
+if fast > slow and nz(state[1]) <= 0
+    state := 1
+if fast < slow and nz(state[1]) >= 0
+    state := -1
+_v12 = state
+_v13 = ta.barssince(fast > slow)
+_v14 = ta.valuewhen(fast > slow, close, 0)
+if barstate.isfirst
+    log.info("OPSHEAD|time,open,high,low,close,volume,if_else_stmt,if_no_else,if_expr,nested_if,ternary_chain,probe_ternary_both_arms,probe_call_inside_if,and_gate,or_gate,not_gate,probe_and_shortcircuit,up_streak,state_machine,barssince_cross_up,valuewhen_cross_up")
+_row = str.tostring(time, "#") + "," + str.tostring(open, "#.##########") + "," + str.tostring(high, "#.##########") + "," + str.tostring(low, "#.##########") + "," + str.tostring(close, "#.##########") + "," + str.tostring(volume, "#.##########") + "," + str.tostring(_v0, "#.##########") + "," + str.tostring(_v1, "#.##########") + "," + str.tostring(_v2, "#.##########") + "," + str.tostring(_v3, "#.##########") + "," + str.tostring(_v4, "#.##########") + "," + str.tostring(_v5, "#.##########") + "," + str.tostring(_v6, "#.##########") + "," + str.tostring(_v7, "#.##########") + "," + str.tostring(_v8, "#.##########") + "," + str.tostring(_v9, "#.##########") + "," + str.tostring(_v10, "#.##########") + "," + str.tostring(_v11, "#.##########") + "," + str.tostring(_v12, "#.##########") + "," + str.tostring(_v13, "#.##########") + "," + str.tostring(_v14, "#.##########")
+log.info("OPS|" + _row)

@@ -1,0 +1,330 @@
+{
+  "schemaVersion": 2,
+  "project": {
+    "id": "pyne-zig",
+    "name": "pyne-zig",
+    "description": "pyne-zig project",
+    "kind": "project",
+    "languages": [],
+    "git": false,
+    "parentId": "hoox-open-trading-stack"
+  },
+  "owner": {
+    "role": "the person running this project"
+  },
+  "seats": [
+    {
+      "id": "oo-chief",
+      "name": "Chief",
+      "title": "Chief of Staff",
+      "role": "chief",
+      "agentFile": ".opencode/agents/oo-chief.md",
+      "grokAgentFile": ".grok/agents/oo-chief.md"
+    },
+    {
+      "id": "oo-ops",
+      "name": "Ops",
+      "title": "Head of Operations",
+      "role": "ops",
+      "agentFile": ".opencode/agents/oo-ops.md",
+      "grokAgentFile": ".grok/agents/oo-ops.md"
+    },
+    {
+      "id": "oo-checker",
+      "name": "Checker",
+      "title": "Quality Gate",
+      "role": "checker",
+      "agentFile": ".opencode/agents/oo-checker.md",
+      "grokAgentFile": ".grok/agents/oo-checker.md"
+    },
+    {
+      "id": "oo-spec-1",
+      "name": "Product",
+      "title": "Head of Product",
+      "role": "specialist",
+      "domain": "product",
+      "owns": "product work and decisions",
+      "agentFile": ".opencode/agents/oo-spec-1.md",
+      "grokAgentFile": ".grok/agents/oo-spec-1.md"
+    },
+    {
+      "id": "oo-spec-2",
+      "name": "Engineering",
+      "title": "Head of Engineering",
+      "role": "specialist",
+      "domain": "engineering",
+      "owns": "engineering work and decisions",
+      "agentFile": ".opencode/agents/oo-spec-2.md",
+      "grokAgentFile": ".grok/agents/oo-spec-2.md",
+      "model": "openrouter/nvidia/nemotron-3.5-super-vl:free",
+      "variant": "thinking"
+    },
+    {
+      "id": "oo-misc",
+      "name": "Misc",
+      "title": "General Desk",
+      "role": "misc",
+      "agentFile": ".opencode/agents/oo-misc.md",
+      "grokAgentFile": ".grok/agents/oo-misc.md"
+    },
+    {
+      "id": "oo-zig",
+      "name": "Zig",
+      "title": "Head of Zig",
+      "role": "specialist",
+      "domain": "zig",
+      "owns": "Zig port of the Pine v6 engine: lexer, parser, AST, evaluator, IR/VM — 100% parity with the Python pynescript engine and the pyne-rust reference implementation",
+      "agentFile": ".opencode/agents/oo-zig.md",
+      "grokAgentFile": ".grok/agents/oo-zig.md",
+      "model": "cloudflare-workers-ai/@cf/deepseek-ai/deepseek-v4.1-flash-1017",
+      "variant": "max"
+    },
+    {
+      "id": "oo-zig-2",
+      "name": "Zig Engineer II",
+      "title": "Second Zig Engineer",
+      "role": "specialist",
+      "domain": "zig",
+      "owns": "Second Zig engineer for the PYNE Pine v6 engine port: lexer, parser, AST, evaluator, IR/VM parity; shares slice ownership with oo-zig",
+      "agentFile": ".opencode/agents/oo-zig-2.md",
+      "grokAgentFile": ".grok/agents/oo-zig-2.md",
+      "model": "cloudflare-workers-ai/@cf/thinkingmachines/inkling-2-small",
+      "variant": "max"
+    }
+  ],
+  "departments": [],
+  "autonomy": "autopilot",
+  "chiefAutonomy": "full",
+  "gates": [
+    "Ask first before spending money or buying anything.",
+    "Ask first before changing permissions or logins.",
+    "Ask first before running database migrations or destructive commands.",
+    "Ask first before deploying to production.",
+    "Ask first before deleting data.",
+    "Ask first before messaging people outside my team."
+  ],
+  "board": {
+    "file": "board.md",
+    "statuses": ["Todo", "Working", "Blocked", "Ready for Review", "Done"],
+    "fields": [
+      "task",
+      "owner",
+      "status",
+      "priority",
+      "proof",
+      "blockedReason",
+      "source",
+      "updated",
+      "delegatedTo"
+    ]
+  },
+  "routines": {
+    "enabled": true,
+    "items": [
+      {
+        "id": "board-sweep",
+        "name": "Board sweep",
+        "owner": "oo-ops",
+        "schedule": "daily at 09:00",
+        "job": "Sweep the board once: failing CI, review comments, conflicts, and stale cards. Use a content-hash / state-file pre-check and exit silent if nothing changed. Send each problem back to its owner with the exact gap. Move nothing that is not yours.",
+        "file": "routines/board-sweep.md",
+        "enabled": true,
+        "silentOnNoChange": true
+      },
+      {
+        "id": "nightly-audit",
+        "name": "Nightly audit",
+        "owner": "oo-spec-2",
+        "schedule": "weekly on monday at 03:00",
+        "job": "Run cheap project checks first (test/typecheck/lint). Stay silent if green. Only then inspect dead code, load time, or bundle size deltas. Open small PRs with proof. Never merge.",
+        "file": "routines/nightly-audit.md",
+        "enabled": false,
+        "silentOnNoChange": true
+      },
+      {
+        "id": "standup",
+        "name": "Standup",
+        "owner": "oo-ops",
+        "schedule": "daily at 05:00",
+        "job": "One Ops pass: read the board and routine outputs once. Message only owners of Blocked or stale cards with the exact gap. Never spawn a 1:1 and never re-paste the playbook.",
+        "file": "routines/standup.md",
+        "enabled": true,
+        "silentOnNoChange": true
+      },
+      {
+        "id": "morning-brief",
+        "name": "Morning brief",
+        "owner": "oo-chief",
+        "schedule": "daily at 08:30",
+        "job": "Send one morning message: calendar, overdue work, and what is waiting on me. Stay silent if all three are empty.",
+        "file": "routines/morning-brief.md",
+        "enabled": true,
+        "silentOnNoChange": true
+      }
+    ]
+  },
+  "memory": {
+    "playbook": "playbook.md",
+    "store": "sqlite",
+    "path": ".oo/state.db",
+    "defaultTtlDays": 90,
+    "requireSourceForFacts": true
+  },
+  "runtime": {
+    "scheduler": "manual",
+    "timezone": "UTC",
+    "statePath": ".oo/state.db",
+    "minIntervalMinutes": 5,
+    "maxRunsPerHour": 300,
+    "maxRunsPerRoutinePerHour": 200,
+    "runHistoryLimit": 20
+  },
+  "approvals": {
+    "backgroundExpiryMinutes": 30,
+    "maxAllowRules": 20,
+    "maxAskRules": 20,
+    "rules": [
+      {
+        "action": "send",
+        "resource": "external/*",
+        "effect": "ask"
+      },
+      {
+        "action": "push",
+        "resource": "push/*",
+        "effect": "ask"
+      },
+      {
+        "action": "deploy",
+        "resource": "production/*",
+        "effect": "ask"
+      },
+      {
+        "action": "deploy",
+        "resource": "deploy/*",
+        "effect": "ask"
+      },
+      {
+        "action": "delete",
+        "resource": "*",
+        "effect": "deny"
+      },
+      {
+        "action": "release",
+        "resource": "*",
+        "effect": "ask"
+      },
+      {
+        "action": "release/*",
+        "resource": "*",
+        "effect": "ask"
+      },
+      {
+        "action": "tag",
+        "resource": "*",
+        "effect": "ask"
+      },
+      {
+        "action": "tag/*",
+        "resource": "*",
+        "effect": "ask"
+      },
+      {
+        "action": "package-install",
+        "resource": "*",
+        "effect": "ask"
+      },
+      {
+        "action": "package-install/*",
+        "resource": "*",
+        "effect": "ask"
+      },
+      {
+        "action": "state.migrate",
+        "resource": "state.db",
+        "effect": "ask"
+      }
+    ]
+  },
+  "cost": {
+    "budgetUsdPerWeek": 25,
+    "warnAtPercent": 80,
+    "denyAtPercent": 100,
+    "ledgerPath": ".oo/state.db"
+  },
+  "projects": {
+    "registryPath": "~/.oo/projects.json"
+  },
+  "templates": {
+    "dir": ".oo/templates",
+    "includeSecrets": false
+  },
+  "optionalSkills": {
+    "enabledPacks": ["catalog/cathrynlavery-diagram-design"]
+  },
+  "providers": {
+    "providers": [
+      {
+        "id": "cloudflare-workers-ai",
+        "name": "Cloudflare Workers AI",
+        "kind": "free",
+        "enabled": true,
+        "priority": 1,
+        "models": [
+          "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+          "@cf/meta/llama-3.1-8b-instruct",
+          "@cf/mistral/mistral-7b-instruct-v0.1"
+        ]
+      },
+      {
+        "id": "ollama",
+        "name": "Ollama (local)",
+        "kind": "free",
+        "enabled": true,
+        "priority": 2,
+        "models": [
+          "llama3.1:8b",
+          "llama3.1:70b",
+          "codellama:7b",
+          "deepseek-coder:6.7b"
+        ]
+      },
+      {
+        "id": "openai",
+        "name": "OpenAI",
+        "kind": "paid",
+        "enabled": true,
+        "priority": 10,
+        "apiKeyEnv": "OPENAI_API_KEY",
+        "models": ["gpt-4o", "gpt-4o-mini", "o1-preview", "o1-mini"]
+      },
+      {
+        "id": "anthropic",
+        "name": "Anthropic",
+        "kind": "paid",
+        "enabled": true,
+        "priority": 11,
+        "apiKeyEnv": "ANTHROPIC_API_KEY",
+        "models": ["claude-3-5-sonnet", "claude-3-opus", "claude-3-haiku"]
+      },
+      {
+        "id": "google",
+        "name": "Google",
+        "kind": "paid",
+        "enabled": true,
+        "priority": 12,
+        "apiKeyEnv": "GOOGLE_API_KEY",
+        "models": ["gemini-1.5-pro", "gemini-1.5-flash", "gemini-2.0-flash"]
+      }
+    ],
+    "autoRefresh": true,
+    "refreshIntervalMinutes": 60,
+    "maxAgentsPerTaskDefault": 3
+  },
+  "setup": {
+    "createdAt": "2026-12-02T17:35:29.314Z",
+    "updatedAt": "2026-12-02T17:35:29.314Z",
+    "generator": "openorchestrate",
+    "version": "0.2.0"
+  }
+}

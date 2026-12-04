@@ -1,0 +1,19 @@
+//@version=6
+indicator("numbers")
+a = 0
+b = 42
+c = 1_000_000
+d = 3.14
+e = .5
+f = 2.
+g = 1e10
+h = 1.5e-3
+i = 2E+10
+j = 0x10
+k = 0XFF
+l = 0b1010
+m = 0o777
+n = 1j
+o = 2.5j
+p = 1_000.500
+q = .25e2

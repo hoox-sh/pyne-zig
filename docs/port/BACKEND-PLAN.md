@@ -382,19 +382,33 @@ clocks are injected fakes. A socket-level smoke test, if needed, uses
 
 ### Phase 0 — Contract freeze and parity harness (no Zig endpoints)
 
-- **Endpoints:** none.
-- **Schemas:** every schema in §1.4 encoded as a machine-readable contract
-  (JSON Schema or the project's own fixture format), plus the shared envelope
-  and error codes.
-- **Parity tests:** capture the Python oracle for every route with deterministic
-  fixtures: fixed bars, fixed scripts, fixed clock, fixed keys. Two Python runs
-  must match after normalization. Capture WS transcripts for `/ws/run`,
-  `/ws/live`, `/datafeed/watch` (subscribe → status → full → delta → close;
-  auth failure; ping/pong; malformed frame).
-- **Gate:** corpus covers all 49 rules + the gateway root; 100% Python
-  self-parity; `./scripts/verify.sh` green; no engine/source edits (fixtures
-  only); the contract corpus is committed under `tests/contract/` (or the
-  repo's chosen fixture root).
+No Zig endpoints. One card: capture and freeze the contract, then wire the
+harness every later phase reuses.
+
+#### Phase 0 — kickoff deliverables
+
+1. **Contract corpus** — capture the Python oracle through Flask's in-process
+   `app.test_client()` for all 49 main-app rules (46 HTTP + 3 WS) plus the
+   standalone datafeed root. Deterministic fixtures only: fixed bars, fixed
+   scripts, fixed clock, fixed keys; normalize only the volatile fields listed
+   in §3. Capture WS transcripts for `/ws/run`, `/ws/live`, `/datafeed/watch`
+   (subscribe → status → full → delta → close; auth failure; ping/pong;
+   malformed frame).
+2. **Frozen request/response schemas** — every schema in §1.4 plus the shared
+   envelope and error codes, encoded machine-readably (JSON Schema or the
+   repo's fixture format).
+3. **Route/method table** — the §1.2 inventory as data: method, path, auth
+   class, request schema, response shape, and owning service (Zig or Python
+   sidecar).
+4. **Auth/session fixtures** — Python-created keys (`pyn_v2_` and legacy), the
+   SQLite key store, session create/tick/append/tail transcripts, and the admin
+   fail-closed cases.
+5. **No-network harness skeleton** — the corpus runner: no sockets, injected
+   clock/keys/bars, semantic JSON diff and WS frame-sequence diff; a
+   socket-level smoke test, if any, uses `socketpair` only.
+6. **Gate** — the corpus runs green against the Python oracle (two consecutive
+   runs match after normalization) and is checked in under `tests/contract/`;
+   `./scripts/verify.sh` is green; no Zig endpoints and no source/build edits.
 
 ### Phase 1 — Zig HTTP/WS skeleton and shared middleware
 
@@ -435,9 +449,10 @@ clocks are injected fakes. A socket-level smoke test, if needed, uses
   Engine values are already pinned by the 942/942 engine parity; this phase
   pins the envelope and validation behavior. WS `run` frames must equal the
   REST result envelope.
-- **Gate:** all ported routes parity green; timeout path matches (see §5);
-  `/run` p95 within an agreed factor of Python on the fixed corpus; no network
-  (mock data only); no alert delivery in tests.
+- **Gate:** all ported routes parity green; the cooperative fuel/check budget is
+  enforced in the bar loop and IR VM, and an exhausted budget returns `504`
+  (the 504 parity test); `/run` p95 within an agreed factor of Python on the
+  fixed corpus; no network (mock data only); no alert delivery in tests.
 
 ### Phase 4 — Sessions and live subscription plane
 
@@ -469,8 +484,10 @@ clocks are injected fakes. A socket-level smoke test, if needed, uses
   compare status/bars/provide/fetch/purge and bounds; upsert/duplicate/out-of-
   order/NaN/oversize cases; retention trim; gap healer with a fake clock and
   provider; external-feed snapshot/delta/resync with a fake HTTP client.
-- **Gate:** store parity green; existing SQLite file opens and round-trips (or a
-  documented migration exists); caps enforced; no network; no unbounded growth.
+- **Gate:** store parity green; the vendored SQLite amalgamation is compiled
+  into the Zig binary (no system `libsqlite3`, no third-party package); an
+  existing Python-written SQLite file opens with WAL intact and round-trips
+  under the same schema; caps enforced; no network; no unbounded growth.
 
 ### Phase 6 — Sidecars and cutover
 
@@ -502,12 +519,12 @@ clocks are injected fakes. A socket-level smoke test, if needed, uses
 |---|---|---|---|
 | HTTP server | HTTP/1.1 request parsing, keep-alive, chunked bodies, 5 MB cap | `std.http.Server` exists (`lib/std/http/Server.zig`); no TLS **server** in std (`std.crypto.tls` has `Client` only) | Terminate TLS at the reverse proxy (nginx/caddy), as today. No blocker for HTTP/1.1. |
 | WebSocket | Upgrade handshake, text frames, ping/pong, close, backpressure | `std.http.Server.respondWebSocket` + `writeMessage` exist; no permessage-deflate | Implement the frame loop and close/ping handling; clients must accept no compression. Test with an in-memory pipe. |
-| JSON | Parse/serialize, strict unknown-field rejection, Python-compatible numbers | `std.json` exists | **Blocker:** Python/Flask emits bare `NaN`/`Infinity` and `sort_keys=True`; Zig's writer differs. Define semantic parity (parsed equality) and a non-finite policy (reject, null, or match Python). Add float formatting fixtures (`1.0`, `-0.0`, `1e+20`, large ints). |
-| SQLite | Series, session journal, API keys, runner | No SQLite in std | **Owner decision:** link system `libsqlite3` (C, needs libc), vendor the SQLite amalgamation (public domain), or use a pinned Zig package. Must keep WAL and the existing schemas for a compatible cutover. |
+| JSON | Parse/serialize, strict unknown-field rejection, Python-compatible numbers | `std.json` exists | **Resolved — semantic JSON parity** (owner decision 2026-12-04): compare parsed JSON, keep `status`/`code` exact, treat `message` as best-effort, and reject/normalize non-finite `NaN`/`Infinity` at the boundary. Add float formatting fixtures (`1.0`, `-0.0`, `1e+20`, large ints). |
+| SQLite | Series, session journal, API keys, runner | No SQLite in std | **Resolved — vendored amalgamation** (owner decision 2026-12-04): compile the public-domain SQLite amalgamation (`sqlite3.c`) into the Zig binary; std-only for everything else, libc allowed. Keep WAL and the existing §1.7 schemas for a compatible cutover. |
 | Redis | Optional key store and runner store | No Redis in std | Defer; implement a minimal RESP client (GET/SET/HSET/HGETALL/INCR/LPUSH/LTRIM/EXPIRE/SET NX) only if multi-replica is required. |
 | Auth crypto | PBKDF2-HMAC-SHA256, HMAC, SHA-256, constant-time compare | `std.crypto.pbkdf2`, `std.crypto.hmac`, `std.crypto.hash.sha2` exist | No blocker. **Must preserve** the static salt `b"pynescript-api-key-store"`, 100k iterations, `pyn_v2_` prefix, and fingerprint lookup, or existing keys break. |
 | Time / clock | TTL, idle, backoff, `next_due_at`, timestamps | `std.time` | Inject a clock interface so tests are deterministic; no wall-clock sleeps in tests. |
-| Concurrency | One process, many sessions, CPU-bound runs, WS fan-out | `std.Thread`, `std.Thread.Mutex`, `std.Thread.Condition` | **Blocker:** the engine has no preemption. `/run` timeout needs a cooperative fuel/check hook or process isolation; a watchdog cannot safely kill a running evaluation. Define the timeout semantics before phase 3. |
+| Concurrency | One process, many sessions, CPU-bound runs, WS fan-out | `std.Thread`, `std.Thread.Mutex`, `std.Thread.Condition` | **Resolved — cooperative fuel/check hook; process isolation deferred** (owner decision 2026-12-04): the bar loop and IR VM check a fuel budget; the HTTP layer returns `504` when it is exhausted. Single Zig process with a thread pool, single writer; no watchdog or process kill. |
 | Memory | Per-run arena, 5 MB bodies, 200k-bar series, N sessions | `std.heap.ArenaAllocator` | Cap concurrent runs and bars (same free-tier caps); leak-check every test. |
 | matplotlib | PNG preview/backtest charts | No Zig equivalent | **Blocker for preview/backtest in Zig.** Keep the Python renderer sidecar, or replace it with a Zig rasterizer (large, separate project), or drop the endpoints with product sign-off. |
 | LSP | completion/hover/diagnostics/convert | pyne-zig LSP is out of scope (`PLAN.md` §1) | Keep the Python LSP bridge; do not port in this plan. |
@@ -515,7 +532,7 @@ clocks are injected fakes. A socket-level smoke test, if needed, uses
 | OAuth | GitHub/GitLab device flow | `std.http.Client` exists | Keep Python initially; port later behind an injectable HTTP client (no network in tests). |
 | Alerts | Outbound webhook + SSRF policy | `std.http.Client` exists | Keep Python initially or port with the same SSRF rules; tests use a fake poster. |
 | Deployment | Image, proxy, health, graceful shutdown, logs | Zig binary; no gunicorn | One Zig process (or a small process group) behind the proxy; single-writer session model; define restart/rollback. |
-| Contract quirks | Flask JSON key order, non-finite floats, error text | — | Freeze with fixtures; decide semantic vs byte parity; keep `status`/`code` stable and treat `message` text as best-effort unless clients depend on it. |
+| Contract quirks | Flask JSON key order, non-finite floats, error text | — | **Resolved — semantic parity** (owner decision 2026-12-04): freeze with fixtures; compare parsed JSON; keep `status`/`code` exact and treat `message` text as best-effort. Non-finite values are rejected/normalized at the boundary. |
 | Multi-replica | Sessions are in-process | — | Keep the single-writer constraint or add sticky routing/shared session state; do not silently run multiple Zig replicas with local sessions. |
 
 ## 6. Definition of done
@@ -548,41 +565,27 @@ The backend phase is done only when **all** of these hold:
    runbook, `okf/` per repo rules, and a `GLOSSARY.md` entry for any new term.
 10. No public claim of "backend ported" until the owner signs the release.
 
-## 7. Open questions for the owner
+## 7. Owner decisions (2026-12-04)
 
-1. **Scope:** approve Option B (thin Zig engine + Python sidecars), or choose A
-   (full port), C (engine behind Python), or D (core only)? Recommendation: B.
-2. **Sidecar lifetime:** which surfaces may stay Python indefinitely —
-   preview/backtest (matplotlib), LSP bridge (pygls), Git OAuth, CCXT datafeed,
-   runner? Recommendation: all five initially; revisit the runner after phase 5.
-3. **Dependency policy:** may the backend link/vendor SQLite? May it use a
-   pinned third-party Zig package for SQLite or Redis, or is std-only still the
-   rule? This blocks phase 2/5.
-4. **Key compatibility:** must existing API keys and series databases keep
-   working across the cutover? Recommendation: yes; preserve the PBKDF2 salt,
-   iterations, `pyn_v2_` prefix, and SQLite schemas.
-5. **Contract strictness:** is semantic JSON parity enough, or must bytes/key
-   order match? What is the policy for Flask's non-finite `NaN`/`Infinity`
-   tokens? Recommendation: semantic parity + reject/normalize non-finite values
-   at the boundary; keep `status`/`code` exact, treat `message` as best-effort.
-6. **Timeout semantics:** should `/run` enforce a cooperative fuel/check budget
-   in the engine, or isolate runs in a killable process? A watchdog alone is
-   not safe. This blocks phase 3.
-7. **Process model:** single Zig process with a thread pool (sessions local), or
-   multiple replicas with sticky routing/shared sessions? Recommendation:
-   single writer first, matching today's gunicorn constraint.
-8. **TLS/deployment:** confirm TLS terminates at the reverse proxy and the Zig
-   service speaks HTTP/1.1 on a private port.
-9. **Cutover:** reverse-proxy path split with shadow traffic, or a hard DNS
-   switch? Recommendation: path split + shadow, with a rehearsed rollback.
-10. **Runner:** keep it on the Python engine during transition, or require it to
-    call the Zig `/run` from day one? Recommendation: keep Python until phase 6.
-11. **Versioning:** does the Zig service keep the same `api_version`/`version`
-    fields and `/health` shape, or does it introduce a backend version? The
-    contract says keep them stable.
-12. **Release vehicle:** a separate `pyne-backend` binary/image, or embedded in
-    the existing `hoox-pyne` image? This affects packaging and the backend
-    release notes.
+The owner approved this plan for implementation on 2026-12-04. Phase 0 may
+start on the owner's go; phases 1–7 remain gated by the phase gates below.
+These twelve decisions are binding for the backend phase; changing one needs a
+new recorded owner decision.
+
+| # | Question | Owner decision | Effect on the plan |
+|---|---|---|---|
+| 1 | Scope | **Option B — thin Zig engine service + Python sidecars.** Zig owns 25 route rules (core/health/run 8, sessions 8, `/ws/live` 1, auth 3, series 5); Python keeps 24 (datafeed 6, preview/backtest 3, LSP 5, Git OAuth 2, runner 8); one origin via reverse-proxy path split. | §2 is the plan of record. No full port (A), engine-behind-Python (C), or core-only (D). |
+| 2 | Sidecar lifetime | **All five Python sidecars initially** — datafeed (CCXT), preview/backtest (matplotlib), LSP (pygls), Git OAuth, runner. Revisit the runner after phase 5. | Phase 6 keeps all five; only the runner is a port candidate, and only after phase 5 data is in. |
+| 3 | Dependency policy | **Vendor the SQLite amalgamation** (public-domain `sqlite3.c`) and compile it into the Zig binary; std-only for everything else; libc allowed. Keep WAL and the existing schemas. | No system `libsqlite3`, no third-party Zig SQLite/Redis package. Phase 5 vendors the amalgamation and keeps the §1.7 schemas. |
+| 4 | Key compatibility | **Yes** — preserve the PBKDF2 salt `b"pynescript-api-key-store"`, 100,000 iterations, the `pyn_v2_` prefix, and the SQLite schemas, so existing keys and series files keep working. | Phase 2 is a compatibility gate, not a migration. Legacy and `pyn_v2_` keys both validate. |
+| 5 | Contract strictness | **Semantic JSON parity.** Keep `status`/`code` exact; `message` is best-effort; reject/normalize non-finite `NaN`/`Infinity` at the boundary. | The corpus compares parsed JSON, not bytes or key order. Non-finite values never cross the Zig boundary. |
+| 6 | Timeout | **Cooperative fuel/check hook** in the bar loop and IR VM; the HTTP layer returns `504` when the budget is exhausted; process isolation deferred. | Phase 3 adds the budget hook and the `504` parity test; no watchdog or process-kill design. |
+| 7 | Process model | **Single Zig process with a thread pool**, single writer, matching today's gunicorn constraint. | Sessions stay in-process; no multi-replica or sticky-routing work. The single-writer rule is documented and enforced. |
+| 8 | TLS | **Terminates at the reverse proxy**; the Zig service speaks HTTP/1.1 on a private port. | No TLS server in Zig; the proxy owns certificates. |
+| 9 | Cutover | **Reverse-proxy path split + shadow traffic**, with a rehearsed rollback. | Phase 6 flips paths, not DNS; the rollback drill is a gate. |
+| 10 | Runner | **Stays Python until phase 6.** | No runner port in phases 0–5; the runner may call the Zig `/run` over loopback. |
+| 11 | Versioning | **Keep** the existing `api_version`/`version` fields and `/health` shape. | Phase 1 health/stats parity includes those fields; no separate backend version. |
+| 12 | Release vehicle | **Separate `pyne-backend` binary/image.** | Packaging and release notes target a distinct artifact; `hoox-pyne` keeps the engine image. |
 
 ## 8. References
 

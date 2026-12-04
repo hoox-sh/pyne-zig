@@ -75,10 +75,13 @@ Terms coined by `docs/port/PLAN.md` and `docs/port/PARITY.md`; read it before to
 
 Terms coined by `docs/port/BACKEND-PLAN.md`; read it before touching the backend phase.
 
-- **Backend phase** — the post-0.1.0 port of the Python Pro API to a Zig-backed service; planned in `docs/port/BACKEND-PLAN.md`; not started. _Avoid:_ server rewrite, API v2.
+- **Backend phase** — the post-0.1.0 port of the Python Pro API to a Zig-backed service; planned in `docs/port/BACKEND-PLAN.md` and approved for implementation 2026-12-04; phase 0 may start on the owner's go, no backend code yet. _Avoid:_ server rewrite, API v2.
 - **Thin Zig engine service** — the recommended backend shape: a Zig HTTP/WS service that owns the execution plane (run, sessions, auth, series data) and preserves the Python API contract, with Python sidecars for non-engine surfaces. _Avoid:_ full port (Option A), rewrite.
 - **Python sidecar** — a non-engine HTTP surface kept on the Python service behind the same origin during the backend port: datafeed, preview/backtest, LSP bridge, Git OAuth, runner. _Avoid:_ microservice, proxy.
 - **Contract corpus** — the checked-in request/response/WebSocket fixtures captured from the Python service in-process (no sockets) that define the backend parity gate. _Avoid:_ snapshot suite; golden tests are reserved for engine goldens.
+- **Semantic JSON parity** — the backend contract rule: compare parsed JSON values, not bytes or key order; keep `status`/`code` exact, treat `message` as best-effort, and reject/normalize non-finite `NaN`/`Infinity` at the boundary. _Avoid:_ byte parity, key-order parity.
+- **Cooperative fuel/check hook** — the per-run budget checked in the bar loop and IR VM; exhausting it makes the HTTP layer return `504`; process isolation is deferred, so a watchdog never kills a running evaluation. _Avoid:_ watchdog, hard timeout, preemption.
+- **Vendored SQLite amalgamation** — the public-domain `sqlite3.c`/`sqlite3.h` compiled into the Zig binary; libc allowed, std-only otherwise, and WAL plus the existing schemas are kept. _Avoid:_ system libsqlite3, SQLite package.
 
 <!-- oo:glossary:begin -->
 ## Engineering vocabulary

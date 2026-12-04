@@ -1,18 +1,20 @@
 # pyne-zig — Port Plan (Zig Pine Script v6 from PYNE)
 
-Status: **implemented through Phase 5b — 0.1.0 release bar open.** Drafted
-2026-12-02. Seat: oo-spec-2 (Engineering). Inputs: `pyne-rust` (reference
-implementation), `pynescript` (Python SoT, 0.7.6), this repo's scaffold
-(README/GLOSSARY/`.oo`/`scripts/verify.sh` — no engine code existed at draft
-time).
+Status: **implemented through Phase 5b — 0.1.0 tagged (`v0.1.0`, 2026-12-04).**
+Drafted 2026-12-02. Seat: oo-spec-2 (Engineering). Inputs: `pyne-rust`
+(reference implementation), `pynescript` (Python SoT, 0.7.6), this repo's
+scaffold (README/GLOSSARY/`.oo`/`scripts/verify.sh` — no engine code existed at
+draft time).
 
 This document is the plan of record, not the progress report. The slice gates
 below are the acceptance criteria; the current parity state is in
 `docs/port/PARITY.md` (**942 of 942 implemented, 0 missing**). The 0.1.0
-release bar is **not fully met**: the smoke corpus is not re-materialized,
-clean-clone verification is running separately, and the JIT memo's owner
-sign-off is pending. No tag or publish has happened. Where a fact could not be
-verified, it is listed under **Open questions** rather than asserted.
+release bar is met except for the smoke corpus, which the owner **explicitly
+waived for 0.1.0** (not met; post-0.1.0 item); clean-clone verification passed
+on the tagged tree. The JIT memo's owner sign-off landed 2026-12-04, and the
+release is tagged `v0.1.0`.
+Where a fact could not be verified, it is listed under **Open questions** rather
+than asserted.
 
 ## 1. Goal and definition of parity
 
@@ -318,7 +320,8 @@ green tests alone:
    `python3 scripts/parity_manifest.py --check` inside `verify.sh`.
 3. Smoke corpus re-run green on **≥ 2 machines or in CI** (corpus location is
    an open question — pyne-rust could not re-materialize `/tmp/pyne-libs`;
-   see §9).
+   see §9). **Waived by the owner for 0.1.0 on 2026-12-04** (recorded in
+   `docs/port/PARITY.md`); not met, and it stays a post-0.1.0 item.
 4. `PARITY.md` counts match the manifest exactly (942/942), with **no `stub`
    entries** outside an explicit, documented, owner-approved stub list — and
    the target is zero.
@@ -326,7 +329,8 @@ green tests alone:
    equivalent of `--all-features` if/when any build-time option exists (if
    none ever exists, this line collapses into (2)+(7)).
 6. Docs updated in the same release: `README.md`, `PARITY.md`, `CHANGELOG.md`,
-   `okf/` per repo rules; this plan marked **implemented** with the release tag.
+   `okf/` per repo rules; this plan marked **implemented** with the tagged
+   `v0.1.0` release.
 7. **No public claim of "Pine v6 compatible"** — README and docs say
    "partial, see PARITY.md" until this bar is met. pyne-rust holds the same line.
 
@@ -350,8 +354,9 @@ green tests alone:
    if the seat is approved, ownership and this plan transfer in the same change.
 4. **Zig toolchain**: **resolved locally (2026-12-02)** — 0.17.1 installed at
    `/home/jango/.local/bin/zig` (symlink to `~/.local/zig/zig-0.17.1/`), on
-   PATH. Remaining sub-question: which CI image/pinning for other machines;
-   pyne-zig remains unverified on a clean machine.
+   PATH. Remaining sub-question: which CI image/pinning for other machines; a
+   fresh `git clone` on this host is verified (release card log), while
+   verification on other machines remains open.
 5. **Smoke corpus**: where the corpus lives and who re-materializes it
    (pyne-rust's last run recorded 19/20, durable set 19/19, but the corpus was
    not re-runnable there). Needed for release-bar line 3.

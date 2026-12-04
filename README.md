@@ -5,10 +5,11 @@ unparser → evaluator → IR/VM.
 
 ## Status
 
-- **0.1.0 (untagged).** Registry complete: **942 / 942** PYNE 0.7.6 registered
-  builtins implemented, **0** missing, **0** stubs, **0** out-of-scope. The
-  release bar is not fully met: the smoke corpus is not re-materialized (open)
-  and clean-clone verification is running separately.
+- **0.1.0 (tagged v0.1.0, 2026-12-04).** Registry complete: **942 / 942** PYNE
+  0.7.6 registered builtins implemented, **0** missing, **0** stubs, **0**
+  out-of-scope. The smoke corpus was **waived by the owner for 0.1.0**
+  (explicit waiver, not re-materialized, not claimed as met); the clean-clone
+  verification passed on the tagged tree (log attached to the release card).
   [`docs/port/PARITY.md`](docs/port/PARITY.md) is the report of record.
 - **Tests:** **291 / 291** green in debug and ReleaseSafe (`51 / 51` build
   steps), with every builtin wave run through both execution surfaces — the

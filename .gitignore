@@ -15,9 +15,5 @@ tmp/
 cache/
 .DS_Store
 
-# Local agent context & config
-# Kept off GitHub, but force-exposed to agents via the paired .ignore file.
-AGENTS.md
-DESIGN.md
-okf/
-opencode.jsonc
+# Agent context & project docs (AGENTS.md, DESIGN.md, okf/, opencode.jsonc)
+# are tracked in git. The paired .ignore file only widens agent search.

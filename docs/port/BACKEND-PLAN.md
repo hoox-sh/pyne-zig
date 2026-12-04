@@ -1,0 +1,611 @@
+# pyne-zig — Backend Port Plan (Python Pro API → Zig-backed service)
+
+Status: **draft for owner review — planning only, no code written.**
+Drafted 2026-12-04. Seat: oo-spec-2 (Engineering).
+Inputs: the `pynescript/backend` tree at the workspace root (working tree,
+2026-12-04), `docs/port/PLAN.md` §9 open question 1,
+`docs/port/JIT-DECISION.md` (owner-signed 2026-12-04).
+
+This is the plan of record for the backend phase. It does **not** authorize
+code, source edits, new dependencies, or a deployment. It records the inventory,
+the scope options, the recommended split, and the gates a later implementation
+card must pass.
+
+Sequencing: planning starts now (owner approval 2026-12-04). Implementation
+starts **after the 0.1.0 engine bar** unless the owner explicitly reorders it —
+the engine gate does not depend on the backend, and the backend must not delay
+the engine release. The IR/VM is the execution engine; this plan assumes no JIT
+tier (see `JIT-DECISION.md`).
+
+## 0. Source correction (read this first)
+
+The brief and `PLAN.md` call this a **FastAPI/uvicorn** backend. The current
+tree is not. Verified 2026-12-04:
+
+| Claim | Actual source | Evidence |
+|---|---|---|
+| FastAPI/uvicorn | **Flask 3.x + flask-cors + flask-sock/simple-websocket** (3.1.3 in the local venv; `requirements.txt` floor 3.0), served by **gunicorn** (`gthread` default; gevent optional) | `backend/app.py:165`, `backend/requirements.txt`, `docker/entrypoint-api.sh` |
+| One service | **Two Flask apps**: the Pro API (`backend.app:app`) and a standalone datafeed gateway (`backend.datafeed_app:app`, same image, `GUNICORN_APP`) | `backend/datafeed_app.py:1-74`, `AGENTS.md` "Datafeed" |
+| ASGI middleware | WSGI `before_request` / `after_request` hooks; no ASGI middleware stack | `backend/app.py:320-460` |
+| HTTP + WS in one server | HTTP via gunicorn; WS via flask-sock hijacking the gunicorn socket; `/datafeed/watch` runs on the datafeed process | `backend/app.py:403-425`, `backend/api/datafeed.py:590-648` |
+
+Consequences for the port: the contract is Flask/Werkzeug HTTP semantics
+(status codes, JSON provider, CORS headers, 5 MB body cap), not FastAPI. The
+WebSocket upgrade is server-level, not an ASGI route. `PLAN.md` §1/§9 still
+carries the stale FastAPI/uvicorn label; this document is the correction and
+`PLAN.md` should be updated in a one-line follow-up doc change (not part of
+this card).
+
+## 1. Inventory
+
+### 1.1 Size and shape
+
+| Metric | Value (2026-12-04) |
+|---|---|
+| Backend Python files | 42 |
+| Backend Python lines | 15,474 |
+| `app.py` | 2,600 lines |
+| Main-app route rules | **49** = **46 HTTP + 3 WebSocket** |
+| Distinct handlers | **47** (two alias pairs: `GET /`+`GET /health`; `POST /lsp/diagnostics`+`POST /lsp/preevaluate`) |
+| Standalone datafeed app | 1 extra route: `GET /` (same payload as `GET /datafeed/health`) |
+| Named request schemas | 19 (see §1.4) |
+| Persistence | SQLite (series, session journal, API keys, runner) + optional Redis (keys, runner); JSON key store legacy |
+| External I/O | CCXT REST/Pro, external CF feed, alert webhooks, GitHub/GitLab OAuth |
+
+Count method: AST scan of every `@*.route/get/post/put/delete/websocket`
+decorator in `backend/` (42 files), prefixes applied from the `Blueprint`
+definitions (`/data`, `/datafeed`, `/preview`, `/backtest`; the rest are
+unprefixed). The standalone datafeed root is excluded from the 49 because it is
+a second process.
+
+### 1.2 Route inventory — 49 main-app rules
+
+Auth column: **public** = no key; **optional key** = key used when present;
+**key** = valid API key; **admin** = `ADMIN_TOKEN`; **runner** = runner enabled
+(writes also require admin when `ADMIN_TOKEN` is set).
+
+#### Core, health, and execution — 8 rules (7 HTTP + 1 WS)
+
+| Method | Path | Auth | Request | Response |
+|---|---|---|---|---|
+| GET | `/` | public | — | Health envelope: `status`, `service`, `version`, `api_version`, `git_sha`, `timestamp`, `websocket`, `features{}`, `compile{}`, `endpoints{}` |
+| GET | `/health` | public | — | Alias of `/` (same handler) |
+| GET | `/stats` | public | — | `status`, `service`, `version`, `api_version`, `git_sha`, `timestamp`, `debug`, `counters`, `latencies`, `gauges`, `compile_cache`, `sessions`, `gap_healer`, `notes` |
+| POST | `/run` | public (free gates optional) | `RUN_SCHEMA` | Success: `status`, `plots[]`, `series{}`, `plot_meta{}`, `events[]`, `drawings[]`, `alerts[]`, `inputs[]`, `script_id`, `run_id`, `count`, `mode`, `data_source`, `overlay`, `script_name`, `logs[]`, `profile`, `meta{}`; optional `alert_conditions`, `timed_out`, `window`, `auto_backend`, `compile_*`, `alert_forward`. Error: `status:"error"`, `code`, `message`, optional `error_kind`/`error_type`/`error_bar`/`timed_out`/`logs`/`profile`/`meta` |
+| POST | `/run/batch` | public (free gates optional) | `RUN_BATCH_SCHEMA` | `status:"success"|"partial"`, `results[]`, `count`, `ok`, `data_source`; max 8 scripts |
+| POST | `/optimize` | public (free gates optional) | `OPTIMIZE_SCHEMA` | `StudyResult.to_dict()` + `code`/`message` on error; 400 for user-input codes (`NOT_A_STRATEGY`, `TOO_MANY_RUNS`, `GRID_TOO_LARGE`, `EMPTY_SPACE`, `NO_DATA`, `INVALID_*`), 500 `OPTIMIZE_ERROR` |
+| POST | `/compile/prewarm` | public (free gates optional) | `{scripts?: [str|{script}], force?: bool}` (manual, not schema-validated; cap 16) | `status:"success"`, `prewarm_ms`, prewarm counters; 500 `PREWARM_ERROR` |
+| WS | `/ws/run` | public | Frames `{type:"run", id?, script, data, ...RUN optional fields}`; `{type:"ping"}` | `{type:"result", id?, ...run success envelope}`; `{type:"error", id?, message, code?, status}`; `{type:"pong", id?}`. JSON text frames |
+
+#### Live evaluation sessions — 8 rules (HTTP)
+
+| Method | Path | Auth | Request | Response |
+|---|---|---|---|---|
+| POST | `/session` | public (free gates optional) | `SESSION_CREATE_SCHEMA`; `mode` must be `interpret` | Session envelope (§1.3) + `sessions` stats; 400 `NO_SCRIPT`/`NO_DATA`/`MODE_UNSUPPORTED`/`SESSION_CREATE_FAILED`; 503 `SESSIONS_FULL` |
+| GET | `/session/<id>` | public | — | `status:"success"`, `session_id`, `bars`, `idle_seconds`, `ttl_seconds`; 404 `NO_SESSION` |
+| GET | `/session/<id>/tail?since_count=N` | public | query `since_count` (default 0) | `status:"success"`, `count`, `closed_upto`, `tail[]` (max 5,000 bars); 404 |
+| POST | `/session/<id>/tick` | public (free rate limit) | `SESSION_TICK_SCHEMA` | Session or delta envelope + `session_id`; 400 `NO_BAR`/`SESSION_TICK_FAILED`; 404 |
+| POST | `/session/<id>/append` | public (free rate limit) | `SESSION_APPEND_SCHEMA` | Session or delta envelope + `session_id`, `appended`; 400 `NO_BARS`/`SESSION_APPEND_FAILED`; 404 |
+| DELETE | `/session/<id>` | public | — | `status:"success"`, `session_id`, `released:true`; 404 |
+| POST | `/data/session` | key | `DATA_SESSION_CREATE_SCHEMA` | Session envelope + `cache:"hit"`, `data{key,count,newest}`; 409 `DATA_MISS` `{status:"miss", code, key, have, need}`; 400/503 |
+| POST | `/data/session/<id>/tick` | key | `DATA_SESSION_TICK_SCHEMA` | Session/delta envelope + `appended`, `forming`, `unchanged`, `stale`; 409 `SESSION_KEY_MISMATCH` |
+
+#### Live subscription plane — 1 rule (WS)
+
+| Method | Path | Auth | Request | Response |
+|---|---|---|---|---|
+| WS | `/ws/live` | key (handshake `Bearer`/`ApiKey`/`?api_key=` or first `auth` frame) | `{type:"auth", payload:{token}}`; `{type:"subscribe", id, payload:{kind:"series"|"script", meta{exchange,market,symbol,interval,history_bars?}, script?, inputs?, libraries?, mode?}}`; `{type:"resume"|"repair", id}`; `{type:"unsubscribe", id}`; `{type:"ping"}` | `auth.ok`; `status` (`datafeed-loading`, `idle`); `full`; `delta`; `close`; `pong`; `error` (`UNAUTHORIZED`, `RATE_LIMITED`, `BAD_JSON`, `BAD_SUBSCRIBE`, `SESSION_GONE`, …). One socket multiplexes N subscriptions; optional AXB1 binary encoding when `PYNE_AXB1_ENABLED=1` |
+
+#### Auth — 3 rules (HTTP)
+
+| Method | Path | Auth | Request | Response |
+|---|---|---|---|---|
+| POST | `/auth/create_key` | admin | `CREATE_KEY_SCHEMA` | `status:"success"`, `api_key` (shown once), `key_id`, `tier`, `message`; 403 `FORBIDDEN`; 400 `INVALID_TIER` |
+| GET | `/auth/usage` | key | — | `status:"success"`, `key_id`, `tier`, `usage{calls_used, calls_limit, calls_remaining, last_used, created_at}` |
+| POST | `/auth/validate` | public + auth rate limit | `VALIDATE_KEY_SCHEMA` | `status:"success"`, `key_id`, `tier`, `active`, `rate_limited`, `tier_info{tier,calls_used,calls_limit,calls_remaining,reset_at}`; 401 `INVALID_KEY`; 429 |
+
+#### Engine-owned series data plane — 5 rules (HTTP)
+
+| Method | Path | Auth | Request | Response |
+|---|---|---|---|---|
+| GET | `/data/series?exchange&market&symbol&interval` | key | query key fields | `status:"success"`, `key`, `count`, `oldest`, `newest`, `updated_at`; unknown series → count 0, null bounds |
+| DELETE | `/data/series?...` | key | query key fields | `status:"success"`, `key`, `removed`, `sessions_dropped` |
+| GET | `/data/series/bars?...&limit` | key | `limit` 1..100000 (default 10000) | `status:"success"`, `key`, `count`, `bars[]` ascending |
+| POST | `/data/series/provide` | key | `DATA_SERIES_PROVIDE_SCHEMA` | `status:"success"`, `key`, `added`, `updated`, `count`, `newest`; 413 `BATCH_TOO_LARGE` (>5000) |
+| POST | `/data/series/fetch` | key | `DATA_SERIES_FETCH_SCHEMA` | `status:"success"`, `key`, `fetched`, `count`, `oldest`, `newest`; 502/503 provider errors |
+
+#### Datafeed gateway — 6 rules (5 HTTP + 1 WS)
+
+| Method | Path | Auth | Request | Response |
+|---|---|---|---|---|
+| GET | `/datafeed/ohlcv?exchange&symbol&timeframe&since&limit&period&cred` | optional key | query | Array of bars `{time,open,high,low,close,volume}` (unix seconds); 400 missing exchange/symbol; 502 fetch failed; 503 CCXT missing |
+| GET | `/datafeed/markets?exchange&cred` | optional key | query | Array `{symbol,base,quote,active}`; 400/502/503 |
+| POST | `/datafeed/session` | key | `{exchange, credentialId?, apiKey?, secret?, password?, uid?}` | `204` empty; 400 missing exchange; 404 no credentials |
+| DELETE | `/datafeed/session?exchange|cred` | key | query | `204` empty; 400 missing |
+| GET | `/datafeed/health` | public | — | `status:"ok"`, `ccxt`, `exchanges[]`, `active_sessions[]`, optional `ccxt_exchanges[]` |
+| WS | `/datafeed/watch?exchange&symbol&timeframe&cred` | none (anonymous; env credentials) | no client frames | Server pushes one JSON bar per message; REST poll fallback when CCXT Pro is unavailable. Bound credentials require the REST `POST /datafeed/session` with a key; this WS route does not apply `optional_api_key` |
+
+#### Preview and quick backtest — 3 rules (HTTP)
+
+| Method | Path | Auth | Request | Response |
+|---|---|---|---|---|
+| POST | `/preview/chart` | key + usage | `PREVIEW_CHART_SCHEMA` | `status:"success"`, `chart` (base64 PNG), `meta{type,bars,last_value,first_value,change,change_pct,rendered_at}`, `tier_info`; 400 `NO_DATA`/`NO_CLOSE_DATA`; 500 `RENDER_ERROR` |
+| POST | `/preview/indicator` | key + usage | `PREVIEW_INDICATOR_SCHEMA` | `status:"success"`, `chart`, `meta{expression,…}`, `tier_info` |
+| POST | `/backtest/quick` | key + usage | `BACKTEST_QUICK_SCHEMA` | `status:"success"`, `result{equity_curve,trades,summary,equity_chart}`, `tier_info`, `meta{bars,initial_capital,completed_at}`; 400 `NO_SCRIPT`/`NO_DATA`; 500 `BACKTEST_ERROR` |
+
+#### LSP HTTP bridge — 5 rules (4 handlers)
+
+| Method | Path | Auth | Request | Response |
+|---|---|---|---|---|
+| POST | `/lsp/completion` | public + LSP rate limit + 256 KiB cap | `{source|text, line, character}` | `status:"success"`, `items[{label,detail,documentation,insertText,insertTextFormat,kind}]` (max 120), `isIncomplete`, `source:"lsp"` |
+| POST | `/lsp/hover` | same | `{source|text, line, character}` | `status:"success"`, `hover{contents,range?}|null`, `source:"lsp"` |
+| POST | `/lsp/diagnostics` | same | `{source|text}` | `status:"success"`, `ok`, `diagnostics[{line,character,endLine,endCharacter,message,severity,code,source}]`, `source:"lsp"` |
+| POST | `/lsp/preevaluate` | same | same as diagnostics | Alias of `/lsp/diagnostics` |
+| POST | `/lsp/convert` | same | `{source|text}` | `status:"success"`, `source`, `from_version`, `to_version`, `changed` |
+
+#### Git OAuth device flow — 2 rules (HTTP)
+
+| Method | Path | Auth | Request | Response |
+|---|---|---|---|---|
+| POST | `/api/git/oauth/device/start` | public | `{provider?: "github"|"gitlab", clientId?, scope?}` | `status:"success"` + device-flow fields; 400 `NO_CLIENT_ID`; 502 `OAUTH_UPSTREAM` |
+| POST | `/api/git/oauth/device/poll` | public | `{provider?, clientId?, device_code|deviceCode}` | Poll result (`status`, token/error fields); 400 `BAD_REQUEST`/`NO_CLIENT_ID`; 502 `OAUTH_UPSTREAM` |
+
+#### Hosted runner — 8 rules (HTTP; off unless `PYNE_RUNNER`)
+
+| Method | Path | Auth | Request | Response |
+|---|---|---|---|---|
+| GET | `/scripts` | runner | — | `status:"success"`, `scripts[]`, `count`; `webhook_url` redacted unless admin |
+| POST | `/scripts` | runner + admin if configured | `SCRIPT_PUT_SCHEMA` | `201`, `status:"success"`, `script`; 400 `INVALID_SCRIPT`/`WEBHOOK_URL_BLOCKED` |
+| GET | `/scripts/<id>` | runner | — | `status:"success"`, `script{…,cron}`; 404 |
+| DELETE | `/scripts/<id>` | runner + admin if configured | — | `status:"success"`, `deleted`; 404 |
+| GET | `/cron/jobs` | runner | — | `status:"success"`, `jobs[{script, cron}]`, `count` |
+| PUT | `/cron/jobs` | runner + admin if configured | `CRON_JOBS_SCHEMA` | `status:"success"`, `updated[{script_id,enabled}]`, `count` |
+| POST | `/cron/run` | runner + admin if configured | `CRON_RUN_SCHEMA` | Tick result `{status, jobs[], ok, count}` or `{status:"skipped", reason:"lock_held", jobs:[]}` |
+| GET | `/cron/history?script_id&limit` | runner | query | `status:"success"`, `runs[]`, `count`; 400 `INVALID_SCRIPT` |
+
+### 1.3 Shared HTTP contract
+
+- **JSON only.** `Content-Type: application/json`; request bodies parsed with
+  `get_json(silent=True)`; a non-object body is rejected by the schema
+  validator with `400 INVALID_BODY`.
+- **Body cap:** 5 MB (`MAX_CONTENT_LENGTH`), JSON `413 PAYLOAD_TOO_LARGE`.
+- **JSON provider:** Flask 3.x `DefaultJSONProvider` (3.1.3 locally),
+  `sort_keys=True`.
+  Non-finite floats are emitted as bare `NaN`/`Infinity` (not strict JSON).
+  This is a parity trap — see §5.
+- **Error envelope:** `{"status":"error","code":"…","message":"…"}` for
+  validation, auth, 404, 413, 500. Success envelopes vary by route and always
+  include `status:"success"` (or `"partial"`/`"miss"` where noted).
+- **CORS:** `flask-cors` with an allowlist from `ALLOWED_ORIGINS`; free AXIS
+  paths (`/`, `/health`, `/run`, `/session`, `/data`, `/optimize`, `/compile`,
+  `/lsp/`, `/ws/`, `/datafeed`) echo any Origin; `OPTIONS` answers `204` with
+  `Access-Control-Allow-*` headers. Headers include `X-Api-Key`,
+  `X-Admin-Token`, `X-AXIS-Client`, `X-AXIS-Token`.
+- **Status codes used:** 200, 201, 204, 400, 401, 403, 404, 409, 413, 429,
+  500, 502, 503.
+- **Session envelope** (`_session_envelope`): `status`, `session_id`, `plots`,
+  `series`, `plot_meta`, `events`, `drawings`, `alerts`, `inputs`, `count`,
+  `mode`, `overlay`, `script_name`, `logs`, `times`, `meta{…,inputs,plot_meta}`;
+  optional `alert_conditions`, `window`, `delta{base_index,count,tail_len}`.
+  Delta envelopes carry only the tail cells; unchanged ticks carry no
+  plots/series.
+
+### 1.4 Named request schemas
+
+All are strict: unknown fields are rejected (`400 UNKNOWN_FIELDS`), optional
+`null` is treated as the default, and types are checked (`400 INVALID_FIELD`).
+`(type, required, default)` as declared in `backend/middleware/schemas.py` and
+`backend/api/runner.py`.
+
+| Schema | Fields |
+|---|---|
+| `RUN_SCHEMA` | `script:str!`, `data:list!`, `symbol:str="CHART"`, `data_source:str=""`, `data_options:dict={}`, `mode:str="auto"`, `inputs:dict={}`, `profiler:bool=false`, `webhook_url:str=""`, `forward_alerts:bool=true`, `alert_last_bar:bool=true`, `alert_batch:bool=true`, `libraries:list=[]`, `timeout_seconds:float|null`, `from_bar:int|null`, `to_bar:int|null`, `timeframe:str=""` |
+| `SESSION_CREATE_SCHEMA` | `script:str!`, `data:list!`, `symbol:str="CHART"`, `inputs:dict={}`, `profiler:bool=false`, `libraries:list=[]`, `mode:str="interpret"` |
+| `SESSION_TICK_SCHEMA` | `bar:dict!`, `from_bar:int|null`, `to_bar:int|null`, `delta:bool=false` |
+| `SESSION_APPEND_SCHEMA` | `bars:list!`, `realtime_ticks:int=1`, `from_bar:int|null`, `to_bar:int|null`, `delta:bool=false` |
+| `DATA_SERIES_KEY_FIELDS` | `exchange:str!`, `market:str="spot"`, `symbol:str!`, `interval:str!` |
+| `DATA_SERIES_PROVIDE_SCHEMA` | key fields + `bars:list!`, `source:str="axis-local"` |
+| `DATA_SERIES_FETCH_SCHEMA` | key fields + `history_bars:int=5000` |
+| `DATA_SESSION_CREATE_SCHEMA` | key fields + `history_bars:int=5000`, `script:str!`, `inputs:dict={}`, `libraries:list=[]`, `profiler:bool=false`, `mode:str="interpret"` |
+| `DATA_SESSION_TICK_SCHEMA` | `exchange:str!`, `symbol:str!`, `delta:bool=false` |
+| `RUN_BATCH_SCHEMA` | `scripts:list!`, `data:list!`, `symbol:str="CHART"`, `data_source:str=""`, `data_options:dict={}`, `mode:str="auto"`, `profiler:bool=false`, `webhook_url:str=""`, `forward_alerts:bool=true`, `alert_last_bar:bool=true`, `alert_batch:bool=true`, `libraries:list=[]`, `timeout_seconds:float|null`; max 8 scripts |
+| `OPTIMIZE_SCHEMA` | `script:str!`, `data:list!`, `space:dict!`, `n_trials:int=30`, `sampler:str="auto"`, `objective:str="composite"`, `validation:dict={}`, `min_trades:int=5`, `seed:int|null`, `symbol:str="CHART"`, `oos_every_trial:bool=true`, `libraries:list=[]`, `fixed_inputs:dict={}` |
+| `PREVIEW_CHART_SCHEMA` | `script:str=""`, `data:dict={}`, `options:dict={}` |
+| `PREVIEW_INDICATOR_SCHEMA` | `expression:str=""`, `data:dict={}`, `options:dict={}` |
+| `BACKTEST_QUICK_SCHEMA` | `script:str=""`, `data:dict={}`, `initial_capital:float=10000.0`, `mock_data:bool=false`, `mock_bars:int=252` |
+| `CREATE_KEY_SCHEMA` | `tier:str="hobby"` |
+| `VALIDATE_KEY_SCHEMA` | `api_key:str!` |
+| `SCRIPT_PUT_SCHEMA` | `id:str!`, `script:str!`, `name:str=""`, `symbol:str="BTCUSDT"`, `timeframe:str="1d"`, `mode:str="auto"`, `enabled:bool=true`, `data_source:str="mock"`, `data_options:dict={}`, `period:str="6mo"`, `max_bars:int=5000`, `webhook_url:str=""`, `forward_alerts:bool=true`, `alert_last_bar:bool=true`, `alert_batch:bool=true`, `inputs:dict={}`, `libraries:list=[]` |
+| `CRON_JOBS_SCHEMA` | `jobs:list!` |
+| `CRON_RUN_SCHEMA` | `force:bool=false`, `script_id:str=""` |
+
+Manual (not in the schema validator): datafeed session body, LSP bodies
+(`source|text`, `line`, `character`), OAuth bodies, and `/compile/prewarm`.
+
+### 1.5 Auth and session middleware
+
+**API keys** (`backend/middleware/auth.py`):
+
+- Extraction: `Authorization: Bearer <key>` or `ApiKey <key>`; query
+  `?api_key=` only when `ALLOW_API_KEY_QUERY=1`.
+- Hashing: PBKDF2-HMAC-SHA256, 100,000 iterations, static salt
+  `b"pynescript-api-key-store"`; new keys use a `pyn_v2_` prefix and a SHA-256
+  fingerprint for fast invalid-key rejection; raw keys are never stored.
+- Tiers: `free` (0 = unlimited), `hobby` 5,000/month, `pro` 50,000,
+  `team` 200,000, `enterprise` unlimited. `calls_limit=0` means unlimited.
+- Backends via `STORE_BACKEND`: `json` (default), `sqlite` (WAL; prod default on
+  `/data/api_keys.db`), `redis` (multi-replica).
+- Decorators: `require_api_key` (401 `UNAUTHORIZED`, 429 `RATE_LIMITED`),
+  `optional_api_key`, `track_usage` (increments after success),
+  `require_admin_token` (fail-closed: unset `ADMIN_TOKEN` → 403; constant-time
+  compare).
+- Free-tier guards (`FREE_TIER_LIMITS=1`; off by default): 5,000 bars, 256 KiB
+  script, 4 concurrent runs, 60 req/60 s per IP, chart/mock/none data sources
+  only; advisory AXIS trusted-client bypass via `Origin`/`X-AXIS-Client`
+  (optionally gated by `AXIS_TRUST_TOKEN`). Not authentication.
+- LSP has its own rate limit; auth validation has its own rate limit.
+
+**Sessions** (`backend/middleware/sessions.py`):
+
+- In-process registry, **single gunicorn worker by design**; TTL 900 s, max 64,
+  sweep every 30 s; 503 `SESSIONS_FULL` at capacity.
+- Journal: best-effort SQLite (`PYNE_SESSION_DB`; else `/data/sessions.db` when
+  `/data` exists; else memory-only) records create/tick/append/binding; a
+  restart rebuilds by replaying the same bars. Rebuild is a **rebase**, not a
+  byte-identical resume: stateful strategy fills may differ exactly as if the
+  client recreated the session.
+- Shared-session pooling by content fingerprint (tabs attach/detach); refcount
+  per pooled id; idle TTL still applies.
+- Data sessions bind a session to a stored `SeriesKey` and advance via
+  `sync_session` (re-tick the tail in place, append closed bars, then the
+  forming bar); `delta` responses carry only the changed tail.
+
+### 1.6 Runner and scheduler
+
+`backend/runner/`; off by default.
+
+- Switches: `PYNE_RUNNER=1` enables the HTTP registry; `PYNE_RUNNER_SCHEDULER=1`
+  enables the in-process poll loop. Poll default 60 s (floor 5 s); worker pool
+  default 2 (1..16).
+- Store: `PYNE_RUNNER_STORE_BACKEND=sqlite` (default, `PYNE_RUNNER_DB`, usually
+  `/data/runner.db`) or `redis` (`REDIS_URL`). Tables: `scripts`, `cron_state`,
+  `run_history`.
+- Tick: one global lock (SQLite flock or Redis `SET NX`), so multi-worker/
+  multi-replica ticks do not double-run. Per job: timeframe due gate
+  (`last_bar_time + interval`), exponential backoff 60 s → 30 min on fetch/run
+  failure, run history append, alert forwarding.
+- Evaluation: `Runtime.run(..., timeout_seconds=25.0)`; fetch via
+  `pynescript.util.data.get_provider` (`mock`, `ccxt`, `alphavantage`, …).
+- API: 8 rules in §1.2; writes require admin when `ADMIN_TOKEN` is set;
+  unauthenticated reads redact `webhook_url`.
+
+### 1.7 Datastore
+
+| Store | Path / backend | Schema / notes |
+|---|---|---|
+| Series | `PYNE_DATA_DIR` (default `data/`) + `ohlcv.sqlite3`; WAL, `synchronous=NORMAL` | `series(key PK, exchange, market, symbol, interval, count, oldest, newest, updated_at, source)`; `bars(key, time, open, high, low, close, volume, PK(key,time)) WITHOUT ROWID` |
+| Series key | canonical `exchange|market|SYMBOL|interval` | market aliases: `linear/usdt-m/usdm/futures` → `swap`; `inverse/coin-m/coinm/delivery` → `future`; interval `^([1-9][0-9]{0,4})([smhdwM])$` |
+| Series caps | — | provide ≤5,000/request; history ≤100,000; window ≤100,000 (default 10,000); retention ≤200,000/series |
+| Session journal | `PYNE_SESSION_DB`; else `/data/sessions.db` when `/data` exists; else memory-only | `sessions(id PK, script, symbol, inputs, libraries, profiler, binding, bar_count, updated_at)`; `session_bars(session_id, seq, bar)` |
+| API keys | `STORE_BACKEND=json|sqlite|redis` | hash-only; SQLite WAL; Redis hashes |
+| Runner | SQLite or Redis | `scripts`, `cron_state`, `run_history` |
+| Gap healer | in-process | sweeps recent series every 60 s, fills up to 1 page into the widest hole, max 4 series/sweep; env knobs `PYNE_GAP_HEAL`, `PYNE_GAP_SWEEP_S`, `PYNE_GAP_HEAL_MAX_SERIES`, `PYNE_GAP_HEAL_MAX_PAGES`, `PYNE_GAP_ACTIVE_S` |
+
+### 1.8 Datafeed and external feed
+
+- **Gateway** (`backend/api/datafeed.py`, `backend/datafeed_app.py`): a separate
+  Flask process (`GUNICORN_APP=backend.datafeed_app:app`, host port 5004 →
+  container 8080). RAM-only credential sessions keyed by `(api_key owner,
+  exchange|credentialId)`; anonymous reads may use operator env credentials but
+  never another caller's bound session. CCXT REST (`fetch_ohlcv`,
+  `fetch_markets`) and CCXT Pro WS (`watch_ohlcv`) with a REST poll fallback
+  every 1 s. Health reports whether `ccxt` is importable.
+- **External feed** (`backend/data/external_feed.py`): when
+  `PYNE_FEED_SOURCE=external`, the engine is fed by the AXIS CF Worker
+  (`PYNE_FEED_URL`, optional `PYNE_FEED_API_KEY`, poll `PYNE_FEED_POLL_S=1.0`).
+  Wire: `GET /api/feed?feed=<key>` snapshot and
+  `GET /api/feed/delta?feed=<key>&after=<seq>`; `delta_gone`/410 → resync.
+  Bars land in the same `SeriesStore`; `swap`/`future` map to `linear`,
+  `inverse` passes through. A broken feed falls back to CCXT for fetches, never
+  silently mixes sources.
+
+### 1.9 Non-engine surfaces
+
+- **Preview/backtest** (`backend/services/`): matplotlib `Agg` renders PNG →
+  base64; quick backtest parses the script and runs a simplified engine over
+  supplied or mock OHLCV. No Zig equivalent for matplotlib.
+- **LSP bridge** (`backend/api/lsp_http.py`): wraps `pygls`/`lsprotocol`
+  completion, hover, lint diagnostics, and v6 conversion; 256 KiB source cap.
+- **Git OAuth** (`backend/api/git_oauth.py`): GitHub/GitLab device flow proxy;
+  outbound HTTPS; no local state.
+- **Alerts** (`backend/alert_forwarder.py`): outbound webhook POSTs with SSRF
+  policy (http/https only; loopback/private/link-local/metadata blocked unless
+  `ALERT_WEBHOOK_ALLOW_PRIVATE=1`); per-request or `ALERT_WEBHOOK_URL`.
+- **Stats/health**: in-process counters/latencies/gauges; reset on worker
+  restart; `/stats` is explicitly non-durable.
+
+## 2. Scope options
+
+| Option | What it means | Pros | Cons | Verdict |
+|---|---|---|---|---|
+| **A. Full port** | All 49 rules + gateway root + runner + datafeed + preview/backtest + LSP + OAuth in Zig | One runtime, one deploy, no Python in serving path | matplotlib, pygls, CCXT have no Zig equivalents; large dependency/port surface; delays the execution plane; LSP is explicitly out of scope in `PLAN.md`; high parity risk | Not first |
+| **B. Thin Zig engine service** | Zig owns the execution plane and preserves the Python API contract; Python keeps non-engine surfaces as sidecars behind one origin | Contract preserved (AXIS unchanged); smallest dependency surface; Python remains oracle and rollback; engine gets Zig's runtime; can grow into A | Two runtimes during transition; reverse-proxy path split; shared key/series DB; runner stays Python until phase 6 | **Recommended** |
+| **C. Zig engine behind Python** | Python remains the only HTTP service; Zig engine is linked (C ABI) or spawned per run | Lowest contract risk; fastest to first value; no HTTP/WS port | Python stays in the serving path; FFI/ownership and process overhead; does not satisfy "Zig-backed service" fully | Fallback if B's HTTP parity stalls |
+| **D. Zig core only** | Port core + sessions; drop preview/backtest/LSP/OAuth/datafeed/runner or move them elsewhere | Smallest scope | Breaks AXIS features; needs product/owner sign-off; not a port | Only with explicit product decision |
+
+**Recommended split (Option B):**
+
+- **Zig service — 25 rules:** core/health/run 8, sessions 8, `/ws/live` 1,
+  auth 3, data series 5.
+- **Python sidecars — 24 rules:** datafeed 6 (already a separate process),
+  preview/backtest 3, LSP 5, Git OAuth 2, runner 8.
+- **One public origin:** reverse proxy routes `/datafeed/*` to the datafeed
+  process, `/preview/*`, `/backtest/*`, `/lsp/*`, `/api/git/*`, `/scripts`,
+  `/cron/*` to the Python API, everything else to the Zig service. The public
+  paths and payloads do not change.
+- **Shared stores:** API keys and series data are shared SQLite files with the
+  same schema and PBKDF2 parameters, so existing keys and series survive the
+  cutover. The session journal stays Zig-owned after phase 4.
+- **Runner:** stays on the Python engine until phase 6; it can call the Zig
+  `/run` over loopback (or keep the Python `Runtime`) while both are live. This
+  is a documented transition state, not a silent divergence.
+
+## 3. Recommended approach
+
+**Contract-first, engine-second, sidecars-last.**
+
+1. Freeze the wire contract as data before writing a server: one golden corpus
+   per route, captured from the Python app via Flask's in-process test client
+   (no sockets). Normalize only volatile fields (timestamps, ids, latencies,
+   `git_sha`, idle seconds).
+2. Build the Zig service as a deep module: a small `handleRequest`/`handleFrame`
+   interface with the HTTP/WS socket loop as a thin adapter. This lets the
+   parity harness call the service in-process, with no network in tests.
+3. Port the execution plane first (auth → run → sessions → data), because that
+   is where the Zig engine already has value and where the Python service is
+   most constrained (single worker, in-process sessions).
+4. Keep the Python service running as the oracle and rollback. Cut over by
+   reverse-proxy path split, then shadow traffic, then flip.
+5. Port a sidecar only when its Zig replacement is cheaper than keeping Python:
+   runner is a candidate; matplotlib, pygls, and CCXT are not near-term.
+
+## 4. Phases and gates
+
+Every phase ends with the repo gate (`./scripts/verify.sh`, `zig fmt --check .`,
+`zig build test`, ReleaseSafe test where the phase adds Zig code) and the
+contract gate below. **No phase may add a dependency without an owner decision.**
+Tests never open a network socket: the Python oracle uses Flask's
+`app.test_client()`; the Zig service exposes an in-process `handleRequest`
+entry point; WS tests use an in-memory frame pipe; external feeds/CCXT/Redis/
+clocks are injected fakes. A socket-level smoke test, if needed, uses
+`socketpair` (local IPC), not a network address.
+
+### Phase 0 — Contract freeze and parity harness (no Zig endpoints)
+
+- **Endpoints:** none.
+- **Schemas:** every schema in §1.4 encoded as a machine-readable contract
+  (JSON Schema or the project's own fixture format), plus the shared envelope
+  and error codes.
+- **Parity tests:** capture the Python oracle for every route with deterministic
+  fixtures: fixed bars, fixed scripts, fixed clock, fixed keys. Two Python runs
+  must match after normalization. Capture WS transcripts for `/ws/run`,
+  `/ws/live`, `/datafeed/watch` (subscribe → status → full → delta → close;
+  auth failure; ping/pong; malformed frame).
+- **Gate:** corpus covers all 49 rules + the gateway root; 100% Python
+  self-parity; `./scripts/verify.sh` green; no engine/source edits (fixtures
+  only); the contract corpus is committed under `tests/contract/` (or the
+  repo's chosen fixture root).
+
+### Phase 1 — Zig HTTP/WS skeleton and shared middleware
+
+- **Endpoints:** `GET /`, `GET /health`, `GET /stats` (shape only),
+  `404`/`413`/`500` handlers, `OPTIONS`/CORS, and a WS upgrade handshake smoke.
+- **Schemas:** health/stats/error envelopes; CORS header matrix.
+- **Parity tests:** status, headers, and semantic JSON equality against the
+  Python oracle; 5 MB body cap; unknown path → JSON 404; unsupported method;
+  CORS allowlist and free-path echo.
+- **Gate:** parity green for the above; WS handshake accepted/rejected with the
+  same status/headers; no network; no new dependencies.
+
+### Phase 2 — Auth and key store
+
+- **Endpoints:** `POST /auth/create_key`, `GET /auth/usage`,
+  `POST /auth/validate`; auth guards on every protected route (401/403/429).
+- **Schemas:** `CREATE_KEY_SCHEMA`, `VALIDATE_KEY_SCHEMA`, `tier_info`; error
+  envelopes for `UNAUTHORIZED`, `FORBIDDEN`, `RATE_LIMITED`, `INVALID_KEY`,
+  `INVALID_TIER`.
+- **Parity tests:** validate existing Python-created keys from the same SQLite
+  store; PBKDF2 vectors (100k, static salt, `pyn_v2_`/legacy paths); create →
+  validate → usage round-trip; admin fail-closed (unset token, wrong token,
+  constant-time path); monthly quota; auth rate limit; key redaction in logs.
+- **Gate:** existing keys keep working; new keys are readable by the Python
+  sidecars; no secret appears in a response or log; no network.
+
+### Phase 3 — Core run plane
+
+- **Endpoints:** `POST /run`, `POST /run/batch`, `POST /optimize`,
+  `POST /compile/prewarm`, `WS /ws/run`.
+- **Schemas:** `RUN_SCHEMA`, `RUN_BATCH_SCHEMA`, `OPTIMIZE_SCHEMA`; windowing
+  (`from_bar`/`to_bar`); error-code mapping (`NO_SCRIPT`, `NO_DATA`,
+  `INVALID_BODY`, `UNKNOWN_FIELDS`, `EXECUTION_ERROR`, `OPTIMIZE_ERROR`,
+  `WEBHOOK_URL_BLOCKED`, `INLINE_KEYS_NOT_ALLOWED`, `DATA_SOURCE_ERROR`).
+- **Parity tests:** the golden corpus across modes (`interpret`, `compile`,
+  `auto`), script sizes, bar counts, inputs, libraries, profiler on/off,
+  windows, and error scripts; compare status, code, and every stable field.
+  Engine values are already pinned by the 942/942 engine parity; this phase
+  pins the envelope and validation behavior. WS `run` frames must equal the
+  REST result envelope.
+- **Gate:** all ported routes parity green; timeout path matches (see §5);
+  `/run` p95 within an agreed factor of Python on the fixed corpus; no network
+  (mock data only); no alert delivery in tests.
+
+### Phase 4 — Sessions and live subscription plane
+
+- **Endpoints:** `POST /session`, `GET /session/<id>`, `GET /session/<id>/tail`,
+  `POST /session/<id>/tick`, `POST /session/<id>/append`,
+  `DELETE /session/<id>`, `POST /data/session`,
+  `POST /data/session/<id>/tick`, `WS /ws/live`.
+- **Schemas:** `SESSION_*`, `DATA_SESSION_*`; full vs delta envelopes;
+  `SESSION_GONE`, `NO_SESSION`, `SESSIONS_FULL`, `MODE_UNSUPPORTED`,
+  `SESSION_KEY_MISMATCH`.
+- **Parity tests:** scripted state machines (create → tick ×N → append ×N →
+  tail → delete) compared frame-for-frame and envelope-for-envelope; TTL and
+  capacity; journal/rebuild after restart (same bars → same plots, documented
+  rebase caveat for strategy fills); shared-session pooling; WS multiplexing,
+  unsubscribe, resume/repair, auth failure, ping/pong, AXB1 on/off (if in
+  scope). No network: fake feed and injected clock.
+- **Gate:** state parity green; no session leaks (create/delete loop under
+  `std.testing.allocator`); tick remains O(1) on a fixed 20k-bar series;
+  rebuild test green.
+
+### Phase 5 — Engine-owned data plane
+
+- **Endpoints:** `GET/DELETE /data/series`, `GET /data/series/bars`,
+  `POST /data/series/provide`, `POST /data/series/fetch`; series store, gap
+  healer, external feed.
+- **Schemas:** `DATA_SERIES_*`; the SQLite schema in §1.7; key
+  canonicalization and caps.
+- **Parity tests:** feed the same bar fixtures into the Python and Zig stores;
+  compare status/bars/provide/fetch/purge and bounds; upsert/duplicate/out-of-
+  order/NaN/oversize cases; retention trim; gap healer with a fake clock and
+  provider; external-feed snapshot/delta/resync with a fake HTTP client.
+- **Gate:** store parity green; existing SQLite file opens and round-trips (or a
+  documented migration exists); caps enforced; no network; no unbounded growth.
+
+### Phase 6 — Sidecars and cutover
+
+- **Endpoints:** decide and document each remaining route: runner 8, datafeed 6,
+  preview/backtest 3, LSP 5, OAuth 2. Default: keep Python; port only the runner
+  if it pays.
+- **Schemas:** runner schemas and datafeed/LSP/OAuth bodies; sidecar contract
+  fixtures.
+- **Parity tests:** proxy-level smoke for every public path; sidecar ↔ Zig auth
+  and series sharing; runner tick against the Zig `/run`; shadow traffic
+  comparison on a recorded corpus.
+- **Gate:** every route classified (Zig / Python sidecar / deferred); reverse
+  proxy routes correctly; rollback drill (flip back to Python) passes; load/soak
+  with sessions and WS; runbook and dashboards updated.
+
+### Phase 7 — Decommission Python (optional, owner decision)
+
+- **Endpoints:** all 49 rules in Zig, including preview/backtest, LSP, OAuth,
+  datafeed, runner; the gateway root.
+- **Schemas:** the full contract, no sidecar exceptions.
+- **Parity tests:** the entire corpus against the final Zig service; no Python
+  oracle in the serving path.
+- **Gate:** full contract suite green; Python removed from the deploy; owner
+  sign-off; release notes.
+
+## 5. Dependencies and blockers
+
+| Area | Need | Zig 0.17.1 status (verified 2026-12-04) | Decision / blocker |
+|---|---|---|---|
+| HTTP server | HTTP/1.1 request parsing, keep-alive, chunked bodies, 5 MB cap | `std.http.Server` exists (`lib/std/http/Server.zig`); no TLS **server** in std (`std.crypto.tls` has `Client` only) | Terminate TLS at the reverse proxy (nginx/caddy), as today. No blocker for HTTP/1.1. |
+| WebSocket | Upgrade handshake, text frames, ping/pong, close, backpressure | `std.http.Server.respondWebSocket` + `writeMessage` exist; no permessage-deflate | Implement the frame loop and close/ping handling; clients must accept no compression. Test with an in-memory pipe. |
+| JSON | Parse/serialize, strict unknown-field rejection, Python-compatible numbers | `std.json` exists | **Blocker:** Python/Flask emits bare `NaN`/`Infinity` and `sort_keys=True`; Zig's writer differs. Define semantic parity (parsed equality) and a non-finite policy (reject, null, or match Python). Add float formatting fixtures (`1.0`, `-0.0`, `1e+20`, large ints). |
+| SQLite | Series, session journal, API keys, runner | No SQLite in std | **Owner decision:** link system `libsqlite3` (C, needs libc), vendor the SQLite amalgamation (public domain), or use a pinned Zig package. Must keep WAL and the existing schemas for a compatible cutover. |
+| Redis | Optional key store and runner store | No Redis in std | Defer; implement a minimal RESP client (GET/SET/HSET/HGETALL/INCR/LPUSH/LTRIM/EXPIRE/SET NX) only if multi-replica is required. |
+| Auth crypto | PBKDF2-HMAC-SHA256, HMAC, SHA-256, constant-time compare | `std.crypto.pbkdf2`, `std.crypto.hmac`, `std.crypto.hash.sha2` exist | No blocker. **Must preserve** the static salt `b"pynescript-api-key-store"`, 100k iterations, `pyn_v2_` prefix, and fingerprint lookup, or existing keys break. |
+| Time / clock | TTL, idle, backoff, `next_due_at`, timestamps | `std.time` | Inject a clock interface so tests are deterministic; no wall-clock sleeps in tests. |
+| Concurrency | One process, many sessions, CPU-bound runs, WS fan-out | `std.Thread`, `std.Thread.Mutex`, `std.Thread.Condition` | **Blocker:** the engine has no preemption. `/run` timeout needs a cooperative fuel/check hook or process isolation; a watchdog cannot safely kill a running evaluation. Define the timeout semantics before phase 3. |
+| Memory | Per-run arena, 5 MB bodies, 200k-bar series, N sessions | `std.heap.ArenaAllocator` | Cap concurrent runs and bars (same free-tier caps); leak-check every test. |
+| matplotlib | PNG preview/backtest charts | No Zig equivalent | **Blocker for preview/backtest in Zig.** Keep the Python renderer sidecar, or replace it with a Zig rasterizer (large, separate project), or drop the endpoints with product sign-off. |
+| LSP | completion/hover/diagnostics/convert | pyne-zig LSP is out of scope (`PLAN.md` §1) | Keep the Python LSP bridge; do not port in this plan. |
+| CCXT | REST/Pro exchange datafeed | No Zig CCXT | Keep the existing Python datafeed sidecar (already a separate process); Zig consumes the series store/external feed. Porting per-exchange clients is a separate project. |
+| OAuth | GitHub/GitLab device flow | `std.http.Client` exists | Keep Python initially; port later behind an injectable HTTP client (no network in tests). |
+| Alerts | Outbound webhook + SSRF policy | `std.http.Client` exists | Keep Python initially or port with the same SSRF rules; tests use a fake poster. |
+| Deployment | Image, proxy, health, graceful shutdown, logs | Zig binary; no gunicorn | One Zig process (or a small process group) behind the proxy; single-writer session model; define restart/rollback. |
+| Contract quirks | Flask JSON key order, non-finite floats, error text | — | Freeze with fixtures; decide semantic vs byte parity; keep `status`/`code` stable and treat `message` text as best-effort unless clients depend on it. |
+| Multi-replica | Sessions are in-process | — | Keep the single-writer constraint or add sticky routing/shared session state; do not silently run multiple Zig replicas with local sessions. |
+
+## 6. Definition of done
+
+The backend phase is done only when **all** of these hold:
+
+1. Every one of the 49 main-app rules (46 HTTP + 3 WS) plus the standalone
+   datafeed root is **classified**: ported to Zig, kept as a Python sidecar, or
+   explicitly deferred with owner sign-off. No unclassified route.
+2. For every ported route, the contract corpus passes against the Python oracle
+   with no network: status, headers, stable JSON fields, error codes, and WS
+   frame sequences.
+3. Existing API keys validate against the Zig service with the same PBKDF2
+   parameters and store; create/validate/usage/admin paths are parity-tested.
+4. Session parity: create/tick/append/tail/delete, delta envelopes, TTL,
+   capacity, journal/rebuild, and data-session binding all pass the scripted
+   scenarios; the single-writer constraint is documented and enforced.
+5. Data parity: series status/bars/provide/fetch/purge, key canonicalization,
+   caps, retention, and gap healer pass; the existing SQLite file either opens
+   directly or has a tested migration.
+6. Performance: `/run` p95 on the fixed corpus is within the agreed factor of
+   Python; session tick remains O(1) on a 20k-bar series; no memory growth over
+   a soak run.
+7. Ops: `/health` and `/stats` are truthful; graceful shutdown; structured logs
+   with no secrets; the reverse proxy path split is documented; a rollback to
+   the Python service is rehearsed.
+8. `./scripts/verify.sh` is green; `zig fmt --check .`; `zig build test`;
+   ReleaseSafe test; no new dependency without an owner decision.
+9. Docs updated in the same change: this plan's status, the API contract, a
+   runbook, `okf/` per repo rules, and a `GLOSSARY.md` entry for any new term.
+10. No public claim of "backend ported" until the owner signs the release.
+
+## 7. Open questions for the owner
+
+1. **Scope:** approve Option B (thin Zig engine + Python sidecars), or choose A
+   (full port), C (engine behind Python), or D (core only)? Recommendation: B.
+2. **Sidecar lifetime:** which surfaces may stay Python indefinitely —
+   preview/backtest (matplotlib), LSP bridge (pygls), Git OAuth, CCXT datafeed,
+   runner? Recommendation: all five initially; revisit the runner after phase 5.
+3. **Dependency policy:** may the backend link/vendor SQLite? May it use a
+   pinned third-party Zig package for SQLite or Redis, or is std-only still the
+   rule? This blocks phase 2/5.
+4. **Key compatibility:** must existing API keys and series databases keep
+   working across the cutover? Recommendation: yes; preserve the PBKDF2 salt,
+   iterations, `pyn_v2_` prefix, and SQLite schemas.
+5. **Contract strictness:** is semantic JSON parity enough, or must bytes/key
+   order match? What is the policy for Flask's non-finite `NaN`/`Infinity`
+   tokens? Recommendation: semantic parity + reject/normalize non-finite values
+   at the boundary; keep `status`/`code` exact, treat `message` as best-effort.
+6. **Timeout semantics:** should `/run` enforce a cooperative fuel/check budget
+   in the engine, or isolate runs in a killable process? A watchdog alone is
+   not safe. This blocks phase 3.
+7. **Process model:** single Zig process with a thread pool (sessions local), or
+   multiple replicas with sticky routing/shared sessions? Recommendation:
+   single writer first, matching today's gunicorn constraint.
+8. **TLS/deployment:** confirm TLS terminates at the reverse proxy and the Zig
+   service speaks HTTP/1.1 on a private port.
+9. **Cutover:** reverse-proxy path split with shadow traffic, or a hard DNS
+   switch? Recommendation: path split + shadow, with a rehearsed rollback.
+10. **Runner:** keep it on the Python engine during transition, or require it to
+    call the Zig `/run` from day one? Recommendation: keep Python until phase 6.
+11. **Versioning:** does the Zig service keep the same `api_version`/`version`
+    fields and `/health` shape, or does it introduce a backend version? The
+    contract says keep them stable.
+12. **Release vehicle:** a separate `pyne-backend` binary/image, or embedded in
+    the existing `hoox-pyne` image? This affects packaging and the backend
+    release notes.
+
+## 8. References
+
+- `pynescript/backend/app.py` — Flask app, route table, health/stats, run,
+  sessions, data sessions, optimize, prewarm, batch, auth, WS `/ws/run`.
+- `pynescript/backend/api/` — `data_series.py`, `datafeed.py`, `preview.py`,
+  `runner.py`, `lsp_http.py`, `git_oauth.py`, `live_ws.py`, `live_push.py`,
+  `live_ensure.py`, `feed_manager.py`, `gap_healer.py`.
+- `pynescript/backend/middleware/` — `auth.py`, `schemas.py`, `sessions.py`,
+  `free_limits.py`, `window.py`, `key_store_sqlite.py`, `key_store_redis.py`.
+- `pynescript/backend/runner/` — `scheduler.py`, `store.py`, `store_redis.py`.
+- `pynescript/backend/datastore/` — `series.py`, `live.py`, `session_log.py`.
+- `pynescript/backend/data/external_feed.py`, `backend/alert_forwarder.py`,
+  `backend/services/backtest.py`, `backend/services/chart_renderer.py`,
+  `backend/datafeed_app.py`, `backend/runtime.py`.
+- `docs/port/PLAN.md` §9 open question 1 (backend deferred after Phase 6);
+  `docs/port/JIT-DECISION.md` (IR/VM is the execution engine);
+  `docs/port/PARITY.md` (engine parity is the oracle for the run plane).
+- `GLOSSARY.md` — **IR/VM**, **Slice**, **Parity manifest**, **Host provider**.
+
+## Changelog
+
+- **2026-12-04** — drafted from the working tree: 49 main-app rules (46 HTTP +
+  3 WS), 47 distinct handlers, 19 named schemas, Flask/gunicorn correction,
+  Option B recommendation, phases 0–7 with no-network parity gates, dependency
+  blockers, DoD, and open questions. No code or source edits.

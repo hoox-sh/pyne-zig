@@ -8,11 +8,12 @@ All notable changes to pyne-zig are documented here.
 
 - Initialized the OpenOrchestrate team, hooks, and knowledge bundle.
 
-## [0.1.0] — 2026-12-04 (untagged)
+## [0.1.0] — 2026-12-04 (tagged v0.1.0)
 
 The 0.1.0 engine port: a Zig implementation of the PYNE Pine Script v6
-toolchain. The release bar is not fully met — the smoke corpus is not
-re-materialized (open) and clean-clone verification is running separately.
+toolchain. The annotated **`v0.1.0`** tag marks the release commit. The smoke
+corpus was **waived by the owner for 0.1.0** — it was not re-materialized and
+is not claimed as met; clean-clone verification passed on the tagged tree.
 
 ### Added
 

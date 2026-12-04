@@ -24,6 +24,7 @@ Terms coined by `docs/port/PLAN.md` and `docs/port/PARITY.md`; read it before to
 - **gaps.json** — the manifest file (`parity/gaps.json`) mapping every registered name to its class (`implemented`/`missing`/`stub`/…); the artifact `--check` reads. _Avoid:_ status file.
 - **engine_supported.txt** — the row-per-name list of builtins the engine supports (`parity/engine_supported.txt`); starts empty in pyne-zig and flips row-by-row as slices land. _Avoid:_ allowlist.
 - **Release bar** — the PLAN.md §8 definition of done for 0.1.0 (phases complete, 942/942 implemented, zero stubs, docs synced); the only legitimate "done" for the port. _Avoid:_ RC, GA.
+- **Owner waiver** — an explicit, recorded owner decision to accept an unmet release-bar item for a named release; a waiver is not a Met and does not remove the item. _Avoid:_ exception, pass.
 - **IR/VM** — the intermediate representation and its interpreter backend that execute lowered Pine; the IR seam lands with the evaluator skeleton and is the execution engine (no JIT in 0.1.0). _Avoid:_ bytecode, JIT.
 - **JIT tier** — a compiled machine-code backend (pyne-rust's optional Cranelift `jit` feature); pyne-zig does not build one for 0.1.0 — the IR/VM is the execution engine and a JIT is deferred to a post-0.1.0 plan (`docs/port/JIT-DECISION.md`). _Avoid:_ compiled backend (use only as the general category), native path.
 - **CallDyn** — the IR's shared dynamic-dispatch seam for calling builtins, used by both engines so interpreter and IR stay behavior-identical. _Avoid:_ builtin dispatch.
@@ -69,6 +70,15 @@ Terms coined by `docs/port/PLAN.md` and `docs/port/PARITY.md`; read it before to
 - **Ticker symbol builder** — one of the nine `ticker.*` registry names (`new`, `modify`, `inherit`, `standard`, `heikinashi`, `kagi`, `linebreak`, `pointfigure`, `renko`) that binds PYNE's `TickerInfo` parameters but returns only the symbol string (`str(TickerInfo)`); the engine has no metadata carrier. _Avoid:_ ticker object, symbol parser.
 - **Alert record** — one entry in `EvalOutput.alerts` (`eval.AlertRecord`: kind, bar index, message, frequency) produced by `alert()` after PYNE's frequency gating; record-only, the engine never delivers. _Avoid:_ notification, webhook.
 - **Log record** — one entry in `EvalOutput.logs` (`eval.LogRecord`: level, bar index, `format_log_message` text) produced by `log.info` / `log.warning` / `log.error`; record-only, the engine never writes I/O. _Avoid:_ log line, console output.
+
+## Backend vocabulary
+
+Terms coined by `docs/port/BACKEND-PLAN.md`; read it before touching the backend phase.
+
+- **Backend phase** — the post-0.1.0 port of the Python Pro API to a Zig-backed service; planned in `docs/port/BACKEND-PLAN.md`; not started. _Avoid:_ server rewrite, API v2.
+- **Thin Zig engine service** — the recommended backend shape: a Zig HTTP/WS service that owns the execution plane (run, sessions, auth, series data) and preserves the Python API contract, with Python sidecars for non-engine surfaces. _Avoid:_ full port (Option A), rewrite.
+- **Python sidecar** — a non-engine HTTP surface kept on the Python service behind the same origin during the backend port: datafeed, preview/backtest, LSP bridge, Git OAuth, runner. _Avoid:_ microservice, proxy.
+- **Contract corpus** — the checked-in request/response/WebSocket fixtures captured from the Python service in-process (no sockets) that define the backend parity gate. _Avoid:_ snapshot suite; golden tests are reserved for engine goldens.
 
 <!-- oo:glossary:begin -->
 ## Engineering vocabulary

@@ -1,11 +1,11 @@
 # pyne-zig parity — parity report of record
 
-**Status (2026-12-04): 0.1.0 release-bar candidate — registry complete at 942
-of 942 implemented (0 missing, 0 stubs, 0 out-of-scope, 0 host-dependent).** The
-engine gate is green on both surfaces (291/291 tests, 51/51 build steps, debug
-+ ReleaseSafe); the release bar itself is **not fully met** — the smoke corpus
-is not re-materialized (open) and clean-clone verification is running
-separately. See **Release-bar checklist**. The lexer,
+**Status (2026-12-04): 0.1.0 tagged — `v0.1.0`; registry complete
+at 942 of 942 implemented (0 missing, 0 stubs, 0 out-of-scope, 0
+host-dependent).** The engine gate is green on both surfaces (291/291 tests,
+51/51 build steps, debug + ReleaseSafe). The smoke corpus was **waived by the
+owner for 0.1.0** (explicit waiver, not met); the clean-clone verification
+passed on the tagged tree. See **Release-bar checklist**. The lexer,
 parser, AST, unparser and evaluator skeleton (E0) are in place; E1a added the
 first production builtin wave (all 25 `math.*` registry names,
 `runtime.error`, bare `iff` / `string`); E1b finishes the scalar core: all 19
@@ -455,7 +455,7 @@ This file is the parity report of record; the machine-checked classification is
 | Golden parity (lexer/AST/unparse) | all checked-in goldens green | 14/14 lexer, 30/30 parser, 36/36 unparse |
 | Builtin eval goldens | all supported rows green on both surfaces | **240/240** PYNE-pinned rows (interp + IR); the Phase 5b differential sweep covers all 244 rows; 4 `unsupported_by_pyne` pinned by unit tests; 0 out of scope |
 | Test suite | green, incl. ReleaseSafe run | green (debug + ReleaseSafe; 291/291 tests, 51/51 build steps; both surfaces) |
-| Smoke corpus | green on ≥ 2 machines or CI | not re-materialized — **open** release-bar item |
+| Smoke corpus | green on ≥ 2 machines or CI | not re-materialized — **waived by the owner for 0.1.0** (explicit, not met) |
 
 Bare math aliases (`abs`, `max`, `sqrt`, …) are separate registry names; E1 did
 not count them, and E9c1 now registers them as dispatch aliases of their
@@ -469,22 +469,22 @@ carries no seeded rows.
 ## Release-bar checklist (0.1.0)
 
 Mapped to `docs/port/PLAN.md` §8. **Met** means the requirement is satisfied in
-this checkout; **Open** means it is not, and 0.1.0 cannot be tagged until it is.
-The checklist is deliberately binary: no partial credit. PLAN.md §8 item 6 is
-split below into docs sync (6) and the release tag (7); the tag is explicitly
-out of scope for this card.
+this checkout; **Open** means it is not and is still being worked; **Waived**
+means the owner explicitly accepted the gap for 0.1.0 in writing — a waiver is
+not a Met. The checklist is otherwise binary: no partial credit. PLAN.md §8 item
+6 is split below into docs sync (6) and the release tag (7).
 
 | # | Requirement (PLAN.md §8) | Status | Evidence / note |
 |---|---|---|---|
 | 1 | Phases 1–5 complete; Phase 4 complete (no wave descoped) | **Met** | Front end, evaluator, all 942 builtins and IR completion (5a/5b) landed. Phase 5c is the JIT memo: `docs/port/JIT-DECISION.md` — deferred, no code; owner sign-off is tracked as row 9. |
 | 2 | Zero unclassified names in `parity/gaps.json` | **Met** | `parity_manifest.py --check`: `total=942 implemented=942 stub=0 missing=0 host_dependent=0 out_of_scope=0`, exit 0. |
-| 3 | Smoke corpus re-run green on ≥ 2 machines or in CI | **Open** | The corpus was not re-materialized; there is no pyne-zig smoke run. This is the remaining release-bar gap. |
+| 3 | Smoke corpus re-run green on ≥ 2 machines or in CI | **Waived by owner for 0.1.0** (explicit, not Met) | The corpus was not re-materialized; there is no pyne-zig smoke run. The owner chose to tag 0.1.0 without it and recorded the waiver on 2026-12-04; it stays a post-0.1.0 item. |
 | 4 | `PARITY.md` counts match the manifest exactly (942/942), no stubs | **Met** | Headline table above: 942 implemented, 0 missing, 0 stubs. |
-| 5 | `./scripts/verify.sh all` green on a clean clone, plus ReleaseSafe | **Open** | Working tree is green (`verify.sh all` exit 0; ReleaseSafe 291/291). The clean-clone run is being verified separately and is not claimed here. |
+| 5 | `./scripts/verify.sh all` green on a clean clone, plus ReleaseSafe | **Met** | `./scripts/verify.sh` and `zig build -Doptimize=ReleaseSafe test` run from a fresh `git clone` of the tagged commit; log attached to the release card. |
 | 6 | Docs updated in the same release: README, PARITY, CHANGELOG, okf | **Met** | README status, this report, CHANGELOG 0.1.0 and `okf/log.md` updated in this change. |
-| 7 | Plan marked implemented with the release tag | **Open** | No tag/publish is authorized in this card; `docs/port/PLAN.md` stays the plan of record. |
+| 7 | Plan marked implemented with the release tag | **Met** | Annotated `v0.1.0` tag at the tagged release commit (2026-12-04); `docs/port/PLAN.md` is marked implemented with that tag. |
 | 8 | No public "Pine v6 compatible" claim | **Met** | README says "Not TradingView certified; partial where documented"; no compatibility claim. |
-| 9 | Phase 5c JIT memo owner sign-off | **Open** | `docs/port/JIT-DECISION.md` records the deferral and the no-code decision; owner sign-off is pending. |
+| 9 | Phase 5c JIT memo owner sign-off | **Met** | `docs/port/JIT-DECISION.md` records the deferral and the no-code decision; owner signed 2026-12-04. |
 
 ## Verification
 
@@ -504,8 +504,8 @@ python3 scripts/unparse_golden.py --check     # exit 0
 ./scripts/verify.sh all                       # exit 0
 ```
 
-These are working-tree runs; the clean-clone `verify.sh all` + ReleaseSafe run
-is being verified separately and is the open item in the release-bar checklist.
+The clean-clone `verify.sh all` + ReleaseSafe run passed on the tagged tree;
+the log is attached to the release card.
 `tests/golden/eval/builtins.tsv` and `scalar.tsv` are byte-identical copies of
 the pyne-rust files (sha256 checked when copied); the Python `--check` scripts
 regenerate them from PYNE and therefore prove they were not hand-edited.
@@ -827,7 +827,7 @@ divergence: flip the `current` column, regenerate `parity/gaps.json`, and keep
 `--check` green. Counts may only move when the implementing slice lands and
 its gate passes — never ahead of code, never in bulk. Do not reintroduce a
 "missing" tally disconnected from `gaps.json`, and do not describe the port as
-complete, compatible, or compatible-with-anything until the 0.1.0 release bar
-(`docs/port/PLAN.md` §8) is met and the owner tags the release. Until then the
-only honest status is the one in the header: **942 of 942 implemented; 0
-missing; release bar open on the smoke corpus and clean-clone verification.**
+complete, compatible, or compatible-with-anything beyond what the 0.1.0
+release bar records (`docs/port/PLAN.md` §8), including its explicit owner
+waiver. The only honest status is the one in the header: **0.1.0 tagged; smoke
+corpus waived; clean clone verified on the tagged tree.**

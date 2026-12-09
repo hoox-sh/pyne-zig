@@ -4,8 +4,12 @@
 //!
 //! Phase 1 implements `GET /`, `GET /health`, `GET /stats`, the shared
 //! middleware (JSON content type, CORS, request id, 5 MB body cap), and the
-//! shared error envelope. There is no socket code here: `main.zig` adapts
-//! `std.http.Server` to this interface and tests call it directly.
+//! shared error envelope. Phase 2c adds `POST /auth/create_key`,
+//! `GET /auth/usage`, and `POST /auth/validate`, backed by an optional
+//! `backend_key_store.KeyStore`. The auth routes are always registered; when
+//! the store is absent they fail closed with 503 SERVICE_UNAVAILABLE.
+//! There is no socket code here: `main.zig` adapts `std.http.Server` to this
+//! interface and tests call it directly.
 //!
 //! Contract notes:
 //!   * `status` and `code` are exact; `message` is best-effort (owner decision
@@ -17,6 +21,8 @@
 //!     contract shims until later phases wire them to real backend features.
 
 const std = @import("std");
+const auth_routes = @import("backend_auth");
+const key_store = @import("backend_key_store");
 
 const Allocator = std.mem.Allocator;
 const Header = std.http.Header;
@@ -52,6 +58,11 @@ pub const Config = struct {
     /// Optional clock for the health/stats `timestamp`; tests pin it.
     io: ?std.Io = null,
     timestamp_seconds: ?i64 = null,
+    /// Phase 2c auth routes. The routes are always registered; without a
+    /// store they fail closed with 503 SERVICE_UNAVAILABLE (a Zig-only
+    /// condition; the Python oracle always has a key store).
+    key_store: ?*key_store.KeyStore = null,
+    auth: auth_routes.Config = .{},
 };
 
 /// Default entry point: deterministic except for the wall-clock timestamp.
@@ -92,27 +103,117 @@ pub fn handleRequestWithConfig(
     }
 
     if (isHealthPath(path)) {
-        if (req.method != .GET) return methodNotAllowed(allocator, request_id, cors);
+        if (req.method != .GET) return methodNotAllowed(allocator, request_id, cors, "GET, OPTIONS");
         const body = try healthBody(allocator, config);
         return jsonResponse(allocator, .ok, body, request_id, cors);
     }
 
     if (std.mem.eql(u8, path, "/stats")) {
-        if (req.method != .GET) return methodNotAllowed(allocator, request_id, cors);
+        if (req.method != .GET) return methodNotAllowed(allocator, request_id, cors, "GET, OPTIONS");
         const body = try statsBody(allocator, config);
         return jsonResponse(allocator, .ok, body, request_id, cors);
     }
 
+    if (std.mem.eql(u8, path, "/auth/create_key")) {
+        if (req.method != .POST) return methodNotAllowed(allocator, request_id, cors, "POST, OPTIONS");
+        const store = config.key_store orelse return storeUnavailable(allocator, request_id, cors);
+        const auth_request: auth_routes.Request = .{
+            .target = req.target,
+            .headers = req.headers,
+            .body = req.body,
+        };
+        const auth_response = auth_routes.createKey(
+            allocator,
+            auth_request,
+            store,
+            config.auth,
+        ) catch |err| return authFailure(allocator, err, request_id, cors);
+        return jsonResponse(allocator, auth_response.status, auth_response.body, request_id, cors);
+    }
+
+    if (std.mem.eql(u8, path, "/auth/usage")) {
+        if (req.method != .GET) return methodNotAllowed(allocator, request_id, cors, "GET, OPTIONS");
+        const store = config.key_store orelse return storeUnavailable(allocator, request_id, cors);
+        const auth_request: auth_routes.Request = .{
+            .target = req.target,
+            .headers = req.headers,
+            .body = req.body,
+        };
+        const auth_response = auth_routes.usage(
+            allocator,
+            auth_request,
+            store,
+            config.auth,
+        ) catch |err| return authFailure(allocator, err, request_id, cors);
+        return jsonResponse(allocator, auth_response.status, auth_response.body, request_id, cors);
+    }
+
+    if (std.mem.eql(u8, path, "/auth/validate")) {
+        if (req.method != .POST) return methodNotAllowed(allocator, request_id, cors, "POST, OPTIONS");
+        const store = config.key_store orelse return storeUnavailable(allocator, request_id, cors);
+        const auth_request: auth_routes.Request = .{
+            .target = req.target,
+            .headers = req.headers,
+            .body = req.body,
+        };
+        const auth_response = auth_routes.validate(
+            allocator,
+            auth_request,
+            store,
+            config.auth,
+        ) catch |err| return authFailure(allocator, err, request_id, cors);
+        return jsonResponse(allocator, auth_response.status, auth_response.body, request_id, cors);
+    }
+
     return errorResponse(allocator, .not_found, "NOT_FOUND", "no such route", request_id, cors);
+}
+
+fn storeUnavailable(
+    allocator: Allocator,
+    request_id: []const u8,
+    cors: []const Header,
+) Error!Response {
+    return errorResponse(
+        allocator,
+        .service_unavailable,
+        "SERVICE_UNAVAILABLE",
+        "API key store is not configured",
+        request_id,
+        cors,
+    );
+}
+
+/// Store/crypto failures are server faults, not auth results. Allocation and
+/// writer failures propagate to the caller's 500 path; everything else is
+/// rendered as the shared INTERNAL envelope.
+fn authFailure(
+    allocator: Allocator,
+    err: auth_routes.Error,
+    request_id: []const u8,
+    cors: []const Header,
+) Error!Response {
+    return switch (err) {
+        error.OutOfMemory => error.OutOfMemory,
+        error.WriteFailed => error.WriteFailed,
+        else => errorResponse(
+            allocator,
+            .internal_server_error,
+            "INTERNAL",
+            "internal server error",
+            request_id,
+            cors,
+        ),
+    };
 }
 
 fn methodNotAllowed(
     allocator: Allocator,
     request_id: []const u8,
     cors: []const Header,
+    allow_methods: []const u8,
 ) Error!Response {
     var headers: std.ArrayList(Header) = .empty;
-    try headers.append(allocator, .{ .name = "allow", .value = "GET, OPTIONS" });
+    try headers.append(allocator, .{ .name = "allow", .value = allow_methods });
     const allow = try headers.toOwnedSlice(allocator);
 
     var response = try errorResponse(
@@ -205,7 +306,11 @@ fn isHealthPath(path: []const u8) bool {
 }
 
 fn isKnownPath(path: []const u8) bool {
-    return isHealthPath(path) or std.mem.eql(u8, path, "/stats");
+    return isHealthPath(path) or
+        std.mem.eql(u8, path, "/stats") or
+        std.mem.eql(u8, path, "/auth/create_key") or
+        std.mem.eql(u8, path, "/auth/usage") or
+        std.mem.eql(u8, path, "/auth/validate");
 }
 
 /// Free AXIS paths echo any Origin (BACKEND-PLAN §1.3).

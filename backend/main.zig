@@ -1,16 +1,21 @@
 // Copyright (C) 2026 jango-blockchained (hoox-sh)
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial
-//! `pyne-backend` phase 1 entry point.
+//! `pyne-backend` entry point (phase 1 HTTP/WS skeleton, phase 2c auth store).
 //!
 //! Binds `PYNE_BACKEND_ADDR` (default `127.0.0.1:8080`), serves HTTP/1.1 with
 //! no TLS, and stops accepting on SIGINT after the in-flight request finishes.
+//! The SQLite key store opens from `API_KEY_STORE_SQLITE` (default
+//! `/data/api_keys.db`); auth reads `ADMIN_TOKEN` and `ALLOW_API_KEY_QUERY`.
 //! Tests never start this server; they call `app.handleRequest` and `ws` over
 //! an in-memory transport.
 
 const std = @import("std");
 const app = @import("app");
+const db = @import("backend_db");
+const key_store = @import("backend_key_store");
 
 const default_addr = "127.0.0.1:8080";
+const default_key_store_path = "/data/api_keys.db";
 const max_head_bytes = 16 * 1024;
 
 var shutdown_requested = std.atomic.Value(bool).init(false);
@@ -41,6 +46,34 @@ pub fn main(init: std.process.Init) !void {
     }
     config.allowed_origins = origins.items;
 
+    // Phase 2c: the SQLite key store. `API_KEY_STORE_SQLITE` defaults to
+    // `/data/api_keys.db`, matching the Python `_default_sqlite_path`.
+    const store_path = init.environ_map.get("API_KEY_STORE_SQLITE") orelse default_key_store_path;
+    try ensureParentDirectory(io, store_path);
+
+    var database = db.Db.open(store_path) catch |err| {
+        std.debug.print("pyne-backend: cannot open key store {s}: {s}\n", .{
+            store_path,
+            @errorName(err),
+        });
+        return err;
+    };
+    defer database.close();
+
+    var store = key_store.KeyStore.init(gpa, &database) catch |err| {
+        std.debug.print("pyne-backend: cannot initialize key store schema: {s}\n", .{
+            @errorName(err),
+        });
+        return err;
+    };
+    defer store.deinit();
+
+    config.key_store = &store;
+    config.auth = .{
+        .admin_token = init.environ_map.get("ADMIN_TOKEN"),
+        .allow_api_key_query = envTruthy(init.environ_map.get("ALLOW_API_KEY_QUERY")),
+    };
+
     installSigint();
 
     var listener = try address.listen(io, .{ .reuse_address = true });
@@ -69,6 +102,25 @@ pub fn main(init: std.process.Init) !void {
     }
 
     std.debug.print("pyne-backend: SIGINT received, shutting down\n", .{});
+}
+
+/// Create the key-store parent directory when the path is a filesystem path.
+/// `:memory:` and bare filenames have no parent.
+fn ensureParentDirectory(io: std.Io, path: []const u8) !void {
+    const parent = std.fs.path.dirname(path) orelse return;
+    if (parent.len == 0) return;
+    try std.Io.Dir.cwd().createDirPath(io, parent);
+}
+
+/// Python `_env_truthy`: "0", "false", "no", "off", and empty are false;
+/// everything else (case-insensitive, whitespace-trimmed) is true.
+fn envTruthy(raw: ?[]const u8) bool {
+    const value = std.mem.trim(u8, raw orelse "0", " \t\n\r\x0b\x0c");
+    if (value.len == 0) return false;
+    return !std.ascii.eqlIgnoreCase(value, "0") and
+        !std.ascii.eqlIgnoreCase(value, "false") and
+        !std.ascii.eqlIgnoreCase(value, "no") and
+        !std.ascii.eqlIgnoreCase(value, "off");
 }
 
 fn installSigint() void {

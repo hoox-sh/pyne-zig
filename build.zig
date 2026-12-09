@@ -378,46 +378,11 @@ pub fn build(b: *std.Build) void {
     sqlite_c.addIncludePath(b.path("backend/vendor/sqlite"));
     const sqlite_c_mod = sqlite_c.createModule();
 
-    const backend_app_mod = b.createModule(.{
-        .root_source_file = b.path("backend/app.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
     const backend_ws_mod = b.createModule(.{
         .root_source_file = b.path("backend/ws.zig"),
         .target = target,
         .optimize = optimize,
     });
-    const backend_main_mod = b.createModule(.{
-        .root_source_file = b.path("backend/main.zig"),
-        .target = target,
-        .optimize = optimize,
-        .imports = &.{
-            .{ .name = "app", .module = backend_app_mod },
-        },
-    });
-    addSqlite(backend_main_mod, b, sqlite_c_mod);
-    const backend_exe = b.addExecutable(.{
-        .name = "pyne-backend",
-        .root_module = backend_main_mod,
-    });
-    const install_backend = b.addInstallArtifact(backend_exe, .{});
-    const backend_step = b.step("backend", "Build the pyne-backend HTTP/WS server");
-    backend_step.dependOn(&install_backend.step);
-    b.getInstallStep().dependOn(&install_backend.step);
-
-    const backend_http_mod = b.createModule(.{
-        .root_source_file = b.path("tests/backend_http_test.zig"),
-        .target = target,
-        .optimize = optimize,
-        .imports = &.{
-            .{ .name = "backend_app", .module = backend_app_mod },
-        },
-    });
-    const backend_http_tests = b.addTest(.{
-        .root_module = backend_http_mod,
-    });
-    const run_backend_http_tests = b.addRunArtifact(backend_http_tests);
 
     const backend_ws_mod_test = b.createModule(.{
         .root_source_file = b.path("tests/backend_ws_test.zig"),
@@ -432,9 +397,9 @@ pub fn build(b: *std.Build) void {
     });
     const run_backend_ws_tests = b.addRunArtifact(backend_ws_tests);
 
-    // Backend phase 2a: vendored SQLite + the thin DB wrapper. Only this
-    // module and the backend executable compile the amalgamation; the engine
-    // module (`pyne`) stays libc-free.
+    // Backend phase 2a: vendored SQLite + the thin DB wrapper. Backend
+    // targets compile the amalgamation through this module; the engine module
+    // (`pyne`) stays libc-free.
     const backend_db_mod = b.createModule(.{
         .root_source_file = b.path("backend/db.zig"),
         .target = target,
@@ -482,6 +447,82 @@ pub fn build(b: *std.Build) void {
         .root_module = backend_key_store_test_mod,
     });
     const run_backend_key_store_tests = b.addRunArtifact(backend_key_store_tests);
+
+    // Backend phase 2c: auth routes. `backend_auth` borrows the key store;
+    // `backend_app` wires the three routes and therefore depends on both.
+    const backend_auth_mod = b.createModule(.{
+        .root_source_file = b.path("backend/auth.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "backend_key_store", .module = backend_key_store_mod },
+        },
+    });
+    backend_auth_mod.link_libc = true;
+
+    const backend_app_mod = b.createModule(.{
+        .root_source_file = b.path("backend/app.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "backend_auth", .module = backend_auth_mod },
+            .{ .name = "backend_key_store", .module = backend_key_store_mod },
+        },
+    });
+    backend_app_mod.link_libc = true;
+
+    const backend_main_mod = b.createModule(.{
+        .root_source_file = b.path("backend/main.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "app", .module = backend_app_mod },
+            .{ .name = "backend_db", .module = backend_db_mod },
+            .{ .name = "backend_key_store", .module = backend_key_store_mod },
+        },
+    });
+    // SQLite (and libc) arrive transitively through `backend_db`; adding the
+    // amalgamation here as well would link two copies.
+    backend_main_mod.link_libc = true;
+    const backend_exe = b.addExecutable(.{
+        .name = "pyne-backend",
+        .root_module = backend_main_mod,
+    });
+    const install_backend = b.addInstallArtifact(backend_exe, .{});
+    const backend_step = b.step("backend", "Build the pyne-backend HTTP/WS server");
+    backend_step.dependOn(&install_backend.step);
+    b.getInstallStep().dependOn(&install_backend.step);
+
+    const backend_http_mod = b.createModule(.{
+        .root_source_file = b.path("tests/backend_http_test.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "backend_app", .module = backend_app_mod },
+        },
+    });
+    backend_http_mod.link_libc = true;
+    const backend_http_tests = b.addTest(.{
+        .root_module = backend_http_mod,
+    });
+    const run_backend_http_tests = b.addRunArtifact(backend_http_tests);
+
+    const backend_auth_test_mod = b.createModule(.{
+        .root_source_file = b.path("tests/backend_auth_test.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "backend_app", .module = backend_app_mod },
+            .{ .name = "backend_auth", .module = backend_auth_mod },
+            .{ .name = "backend_key_store", .module = backend_key_store_mod },
+            .{ .name = "backend_db", .module = backend_db_mod },
+        },
+    });
+    backend_auth_test_mod.link_libc = true;
+    const backend_auth_tests = b.addTest(.{
+        .root_module = backend_auth_test_mod,
+    });
+    const run_backend_auth_tests = b.addRunArtifact(backend_auth_tests);
 
     // Corpus benchmark runner (mirrors the Rust `pyne-bench` surface).
     // `zig build bench` installs `zig-out/bin/pyne-bench`; pass `-Dcorpus=…`
@@ -559,6 +600,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&run_backend_ws_tests.step);
     test_step.dependOn(&run_backend_db_tests.step);
     test_step.dependOn(&run_backend_key_store_tests.step);
+    test_step.dependOn(&run_backend_auth_tests.step);
     // Compile the server entry point on every `zig build test`; it is never
     // started by the test step.
     test_step.dependOn(&install_backend.step);

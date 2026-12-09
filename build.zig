@@ -455,6 +455,34 @@ pub fn build(b: *std.Build) void {
     });
     const run_backend_db_tests = b.addRunArtifact(backend_db_tests);
 
+    // Backend phase 2b: SQLite-backed API key store. It borrows `backend_db`
+    // (and therefore the vendored amalgamation) instead of compiling its own
+    // copy; libc is already required by SQLite and supplies getrandom/clock.
+    const backend_key_store_mod = b.createModule(.{
+        .root_source_file = b.path("backend/key_store.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "backend_db", .module = backend_db_mod },
+        },
+    });
+    backend_key_store_mod.link_libc = true;
+
+    const backend_key_store_test_mod = b.createModule(.{
+        .root_source_file = b.path("tests/backend_key_store_test.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "backend_key_store", .module = backend_key_store_mod },
+            .{ .name = "backend_db", .module = backend_db_mod },
+        },
+    });
+    backend_key_store_test_mod.link_libc = true;
+    const backend_key_store_tests = b.addTest(.{
+        .root_module = backend_key_store_test_mod,
+    });
+    const run_backend_key_store_tests = b.addRunArtifact(backend_key_store_tests);
+
     // Corpus benchmark runner (mirrors the Rust `pyne-bench` surface).
     // `zig build bench` installs `zig-out/bin/pyne-bench`; pass `-Dcorpus=…`
     // and `-Dbars=…` to run it in the same step. The binary takes the full
@@ -530,6 +558,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&run_backend_http_tests.step);
     test_step.dependOn(&run_backend_ws_tests.step);
     test_step.dependOn(&run_backend_db_tests.step);
+    test_step.dependOn(&run_backend_key_store_tests.step);
     // Compile the server entry point on every `zig build test`; it is never
     // started by the test step.
     test_step.dependOn(&install_backend.step);

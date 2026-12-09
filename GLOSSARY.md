@@ -87,6 +87,7 @@ Terms coined by `docs/port/BACKEND-PLAN.md`; read it before touching the backend
 - **Semantic JSON parity** — the backend contract rule: compare parsed JSON values, not bytes or key order; keep `status`/`code` exact, treat `message` as best-effort, and reject/normalize non-finite `NaN`/`Infinity` at the boundary. _Avoid:_ byte parity, key-order parity.
 - **Cooperative fuel/check hook** — the per-run budget checked in the bar loop and IR VM; exhausting it makes the HTTP layer return `504`; process isolation is deferred, so a watchdog never kills a running evaluation. _Avoid:_ watchdog, hard timeout, preemption.
 - **Vendored SQLite amalgamation** — the public-domain `sqlite3.c`/`sqlite3.h` compiled into the Zig binary; libc allowed, std-only otherwise, and WAL plus the existing schemas are kept. _Avoid:_ system libsqlite3, SQLite package.
+- **API key store** — the SQLite-backed `backend/key_store.zig` mirroring Python `APIKeyStore`/`SQLiteKeyStore`: stores only `v2:` PBKDF2-HMAC-SHA256 verifiers (100k iterations, static salt) plus a SHA-256 fingerprint, mints `pyn_v2_` raw keys with 12-hex `key_id`s, validates fingerprint-first for v2 and PBKDF2-only for legacy `pyn_`, and applies the `free`/`hobby`/`pro`/`team`/`enterprise` limits where `0` means unlimited. _Avoid:_ auth store, key database.
 
 <!-- oo:glossary:begin -->
 ## Engineering vocabulary

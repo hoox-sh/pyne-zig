@@ -445,6 +445,9 @@ harness every later phase reuses.
 
 ### Phase 2 — Auth and key store
 
+**Status: Complete (2026-12-10).** Phase 2a–2d are Done; HEAD is `2ec454b`
+(signed). Phases 3–7 remain pending owner go.
+
 - **Endpoints:** `POST /auth/create_key`, `GET /auth/usage`,
   `POST /auth/validate`; auth guards on every protected route (401/403/429).
 - **Schemas:** `CREATE_KEY_SCHEMA`, `VALIDATE_KEY_SCHEMA`, `tier_info`; error
@@ -456,6 +459,39 @@ harness every later phase reuses.
   constant-time path); monthly quota; auth rate limit; key redaction in logs.
 - **Gate:** existing keys keep working; new keys are readable by the Python
   sidecars; no secret appears in a response or log; no network.
+
+**Evidence:**
+
+- **SQLite:** 3.55.0 vendored (`backend/vendor/sqlite/`); the published
+  SHA3-256 and the computed SHA-256 are recorded in
+  `backend/vendor/sqlite/README.md`; compiled into `pyne-backend` and the DB
+  tests only; the engine stays libc-free.
+- **DB layer:** `backend/db.zig` wraps open/exec/prepare/bind/step/column/
+  finalize with WAL + `synchronous=NORMAL` and code+message diagnostics; the
+  `api_keys` schema is Python-exact.
+- **Key store:** `backend/key_store.zig` uses PBKDF2-HMAC-SHA256 (salt
+  `pynescript-api-key-store`, 100k iterations, `v2:` hex), a SHA-256
+  fingerprint fast path, `pyn_v2_` keys (URL-safe base64 of 32 bytes), a
+  12-hex `key_id`, tiers free 0 / hobby 5,000 / pro 50,000 / team 200,000 /
+  enterprise 0, and a legacy `pyn_` fallback; a Python-created SQLite fixture
+  validates in Zig.
+- **Auth routes:** `backend/auth.zig` serves `POST /auth/create_key`
+  (constant-time admin, 403 fail-closed, `INVALID_TIER`), `GET /auth/usage`
+  (Bearer/ApiKey, 401, 429 + `tier_info`), and `POST /auth/validate`
+  (401 `INVALID_KEY`, `active`/`rate_limited`/`tier_info`); 11 auth corpus
+  cases replayed.
+- **Rate limiter:** `backend/rate_limit.zig` is a per-IP sliding window on
+  `/auth/validate` only — 30/60 s default, env overrides, `<= 0` disables,
+  `X-Real-IP` > rightmost `X-Forwarded-For` > peer, exact 429 before body
+  parsing, 10k bound, fail-open on OOM.
+- **Gates:** 370/370 tests in debug and ReleaseSafe; `./scripts/verify.sh`
+  exit 0; commits `6796d339`, `bb62aa4`, `5697da6`, `2ec454b` (all signed).
+- **Deliberate divergences:** unlimited `calls_remaining` is JSON `null`
+  (owner decision 5 boundary normalization; the corpus maps it to `<inf>`);
+  auth routes return `503 SERVICE_UNAVAILABLE` when the key store is absent
+  (fail-closed; Zig-only).
+- **Not in phase 2:** per-IP limiter on `create_key` (matches the oracle:
+  admin-gated only); Redis key store (Python sidecar decision).
 
 ### Phase 3 — Core run plane
 
@@ -630,6 +666,14 @@ new recorded owner decision.
 
 ## Changelog
 
+- **2026-12-10** — **phase 2 complete.** Auth and key store done at
+  `2ec454b` (signed): SQLite 3.55.0 vendored and compiled into the backend
+  only, `backend/db.zig` with the Python-exact `api_keys` schema, the PBKDF2
+  key store with legacy fallback, the three auth routes with 11 corpus cases,
+  and the per-IP sliding-window limiter on `/auth/validate`; 370/370 tests in
+  debug and ReleaseSafe, `./scripts/verify.sh` exit 0. Deliberate divergences:
+  unlimited quota is JSON `null` (corpus `<inf>`) and auth routes return 503
+  when the key store is absent. Phases 3–7 pending owner go.
 - **2026-12-09** — **phase 0 complete.** Contract freeze and parity harness
   done at `efa4cf0` (signed): 126 cases, 50/50 route rules (49 main-app +
   datafeed root), 3/3 WebSocket routes with 40 frames; coverage 23/23

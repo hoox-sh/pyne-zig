@@ -1,0 +1,32 @@
+{
+  "id": "get_data_series_bars_missing_symbol",
+  "description": "GET /data/series/bars without symbol: 400 INVALID_KEY.",
+  "group": "base",
+  "order": 530,
+  "route": "GET /data/series/bars",
+  "request": {
+    "method": "GET",
+    "path": "/data/series/bars",
+    "query": {
+      "exchange": "contractex",
+      "interval": "1h"
+    },
+    "headers": {
+      "Authorization": "Bearer $API_KEY"
+    },
+    "json": null
+  },
+  "expected": {
+    "status": 400,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "code": "INVALID_KEY",
+      "message": "<message>",
+      "status": "error"
+    }
+  },
+  "response_schema": "response/data_series_bars.schema.json",
+  "normalization": "rules-v2"
+}

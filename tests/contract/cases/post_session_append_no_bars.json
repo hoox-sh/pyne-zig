@@ -1,0 +1,29 @@
+{
+  "id": "post_session_append_no_bars",
+  "description": "POST /session/<id>/append without a bars list: 400 NO_BARS.",
+  "group": "base",
+  "order": 260,
+  "route": "POST /session/<session_id>/append",
+  "request": {
+    "method": "POST",
+    "path": "/session/$SESSION_ID/append",
+    "query": {},
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "json": {}
+  },
+  "expected": {
+    "status": 400,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "code": "NO_BARS",
+      "message": "<message>",
+      "status": "error"
+    }
+  },
+  "response_schema": "common/session_envelope.schema.json",
+  "normalization": "rules-v2"
+}

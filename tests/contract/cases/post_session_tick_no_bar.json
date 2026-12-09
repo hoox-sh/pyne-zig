@@ -1,0 +1,29 @@
+{
+  "id": "post_session_tick_no_bar",
+  "description": "POST /session/<id>/tick without a bar object: 400 NO_BAR.",
+  "group": "base",
+  "order": 250,
+  "route": "POST /session/<session_id>/tick",
+  "request": {
+    "method": "POST",
+    "path": "/session/$SESSION_ID/tick",
+    "query": {},
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "json": {}
+  },
+  "expected": {
+    "status": 400,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "code": "NO_BAR",
+      "message": "<message>",
+      "status": "error"
+    }
+  },
+  "response_schema": "common/session_envelope.schema.json",
+  "normalization": "rules-v2"
+}

@@ -1,0 +1,27 @@
+{
+  "id": "delete_session",
+  "description": "DELETE /session/<id> releases the live session.",
+  "group": "base",
+  "order": 290,
+  "route": "DELETE /session/<session_id>",
+  "request": {
+    "method": "DELETE",
+    "path": "/session/$SESSION_ID",
+    "query": {},
+    "headers": {},
+    "json": null
+  },
+  "expected": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "released": true,
+      "session_id": "<session_id>",
+      "status": "success"
+    }
+  },
+  "response_schema": "response/session_delete.schema.json",
+  "normalization": "rules-v2"
+}

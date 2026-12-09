@@ -1,0 +1,114 @@
+{
+  "id": "post_session_append",
+  "description": "POST /session/<id>/append adds one closed bar (count 5 -> 6).",
+  "group": "base",
+  "order": 230,
+  "route": "POST /session/<session_id>/append",
+  "request": {
+    "method": "POST",
+    "path": "/session/$SESSION_ID/append",
+    "query": {},
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "json": {
+      "bars": [
+        {
+          "time": 1700432000,
+          "open": 104.0,
+          "high": 131.0,
+          "low": 103.0,
+          "close": 130.0,
+          "volume": 2000.0
+        }
+      ]
+    }
+  },
+  "expected": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "alerts": [],
+      "appended": 1,
+      "count": 6,
+      "drawings": [],
+      "events": [],
+      "inputs": [],
+      "logs": [],
+      "meta": {
+        "inputs": [],
+        "logs": [],
+        "max_boxes_count": 50,
+        "max_labels_count": 50,
+        "max_lines_count": 50,
+        "max_polylines_count": 50,
+        "overlay": true,
+        "plot_meta": {
+          "plot_0": {
+            "color": null,
+            "index": 0,
+            "kind": "plot",
+            "linewidth": 1,
+            "title": "plot_0"
+          }
+        },
+        "profile": {
+          "bars": 6,
+          "lines": [],
+          "mode": "interpret",
+          "phases": {
+            "eval_ms": "<duration>",
+            "parse_ms": "<duration>"
+          },
+          "total_ms": "<duration>"
+        },
+        "script_name": "plot",
+        "script_type": "indicator"
+      },
+      "mode": "interpret",
+      "overlay": true,
+      "plot_meta": {
+        "plot_0": {
+          "color": null,
+          "index": 0,
+          "kind": "plot",
+          "linewidth": 1,
+          "title": "plot_0"
+        }
+      },
+      "plots": [
+        100.5,
+        101.5,
+        102.5,
+        103.5,
+        123.5,
+        130.0
+      ],
+      "script_name": "plot",
+      "series": {
+        "plot_0": [
+          100.5,
+          101.5,
+          102.5,
+          103.5,
+          123.5,
+          130.0
+        ]
+      },
+      "session_id": "<session_id>",
+      "status": "success",
+      "times": [
+        1700000000,
+        1700086400,
+        1700172800,
+        1700259200,
+        1700345600,
+        1700432000
+      ]
+    }
+  },
+  "response_schema": "common/session_envelope.schema.json",
+  "normalization": "rules-v2"
+}

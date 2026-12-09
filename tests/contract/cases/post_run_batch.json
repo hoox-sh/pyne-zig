@@ -1,0 +1,158 @@
+{
+  "id": "post_run_batch",
+  "description": "POST /run/batch runs two scripts over the same inline bars.",
+  "group": "base",
+  "order": 150,
+  "route": "POST /run/batch",
+  "request": {
+    "method": "POST",
+    "path": "/run/batch",
+    "query": {},
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "json": {
+      "scripts": [
+        {
+          "id": "a",
+          "script": "plot(close)"
+        },
+        {
+          "id": "b",
+          "script": "plot(open)"
+        }
+      ],
+      "data": [
+        {
+          "time": 1700000000,
+          "open": 100.0,
+          "high": 101.0,
+          "low": 99.0,
+          "close": 100.5,
+          "volume": 1000.0
+        },
+        {
+          "time": 1700086400,
+          "open": 101.0,
+          "high": 102.0,
+          "low": 100.0,
+          "close": 101.5,
+          "volume": 1001.0
+        },
+        {
+          "time": 1700172800,
+          "open": 102.0,
+          "high": 103.0,
+          "low": 101.0,
+          "close": 102.5,
+          "volume": 1002.0
+        },
+        {
+          "time": 1700259200,
+          "open": 103.0,
+          "high": 104.0,
+          "low": 102.0,
+          "close": 103.5,
+          "volume": 1003.0
+        },
+        {
+          "time": 1700345600,
+          "open": 104.0,
+          "high": 105.0,
+          "low": 103.0,
+          "close": 104.5,
+          "volume": 1004.0
+        }
+      ],
+      "mode": "interpret"
+    }
+  },
+  "expected": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "count": 2,
+      "data_source": "chart",
+      "ok": 2,
+      "results": [
+        {
+          "alerts": [],
+          "count": 5,
+          "drawings": [],
+          "events": [],
+          "id": "a",
+          "mode": "interpret",
+          "plot_meta": {
+            "plot_0": {
+              "color": null,
+              "index": 0,
+              "kind": "plot",
+              "linewidth": 1,
+              "title": "plot_0"
+            }
+          },
+          "plots": [
+            100.5,
+            101.5,
+            102.5,
+            103.5,
+            104.5
+          ],
+          "run_id": "<run_id>",
+          "script_id": "bbde21169efcad82",
+          "series": {
+            "plot_0": [
+              100.5,
+              101.5,
+              102.5,
+              103.5,
+              104.5
+            ]
+          },
+          "status": "success"
+        },
+        {
+          "alerts": [],
+          "count": 5,
+          "drawings": [],
+          "events": [],
+          "id": "b",
+          "mode": "interpret",
+          "plot_meta": {
+            "plot_0": {
+              "color": null,
+              "index": 0,
+              "kind": "plot",
+              "linewidth": 1,
+              "title": "plot_0"
+            }
+          },
+          "plots": [
+            100.0,
+            101.0,
+            102.0,
+            103.0,
+            104.0
+          ],
+          "run_id": "<run_id>",
+          "script_id": "68ab907900f53e91",
+          "series": {
+            "plot_0": [
+              100.0,
+              101.0,
+              102.0,
+              103.0,
+              104.0
+            ]
+          },
+          "status": "success"
+        }
+      ],
+      "status": "success"
+    }
+  },
+  "response_schema": "response/run_batch.schema.json",
+  "normalization": "rules-v2"
+}

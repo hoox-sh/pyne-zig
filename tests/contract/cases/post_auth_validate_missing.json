@@ -1,0 +1,29 @@
+{
+  "id": "post_auth_validate_missing",
+  "description": "POST /auth/validate without api_key: 400 MISSING_FIELD.",
+  "group": "base",
+  "order": 380,
+  "route": "POST /auth/validate",
+  "request": {
+    "method": "POST",
+    "path": "/auth/validate",
+    "query": {},
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "json": {}
+  },
+  "expected": {
+    "status": 400,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "code": "MISSING_FIELD",
+      "message": "<message>",
+      "status": "error"
+    }
+  },
+  "response_schema": "response/auth_validate.schema.json",
+  "normalization": "rules-v2"
+}

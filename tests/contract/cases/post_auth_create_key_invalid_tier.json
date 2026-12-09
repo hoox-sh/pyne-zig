@@ -1,0 +1,32 @@
+{
+  "id": "post_auth_create_key_invalid_tier",
+  "description": "POST /auth/create_key with an unknown tier: 400 INVALID_TIER.",
+  "group": "admin",
+  "order": 30,
+  "route": "POST /auth/create_key",
+  "request": {
+    "method": "POST",
+    "path": "/auth/create_key",
+    "query": {},
+    "headers": {
+      "Content-Type": "application/json",
+      "X-Admin-Token": "contract-admin-token"
+    },
+    "json": {
+      "tier": "gold"
+    }
+  },
+  "expected": {
+    "status": 400,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "code": "INVALID_TIER",
+      "message": "<message>",
+      "status": "error"
+    }
+  },
+  "response_schema": "response/auth_create.schema.json",
+  "normalization": "rules-v2"
+}

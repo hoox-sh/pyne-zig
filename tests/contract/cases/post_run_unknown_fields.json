@@ -1,6 +1,9 @@
 {
   "id": "post_run_unknown_fields",
   "description": "POST /run validation error: unknown fields are rejected before execution.",
+  "group": "base",
+  "order": 140,
+  "route": "POST /run",
   "request": {
     "method": "POST",
     "path": "/run",
@@ -63,10 +66,10 @@
     },
     "json": {
       "code": "UNKNOWN_FIELDS",
-      "message": "Unexpected field(s): ['bogus'].",
+      "message": "<message>",
       "status": "error"
     }
   },
   "response_schema": "response/run.schema.json",
-  "normalization": "rules-v1"
+  "normalization": "rules-v2"
 }

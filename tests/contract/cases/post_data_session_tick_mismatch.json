@@ -1,0 +1,34 @@
+{
+  "id": "post_data_session_tick_mismatch",
+  "description": "POST /data/session/<id>/tick with another key: 409 SESSION_KEY_MISMATCH.",
+  "group": "base",
+  "order": 450,
+  "route": "POST /data/session/<session_id>/tick",
+  "request": {
+    "method": "POST",
+    "path": "/data/session/$DATA_SESSION_ID/tick",
+    "query": {},
+    "headers": {
+      "Content-Type": "application/json",
+      "Authorization": "Bearer $API_KEY"
+    },
+    "json": {
+      "exchange": "otherex",
+      "symbol": "CONTRACT/USDT"
+    }
+  },
+  "expected": {
+    "status": 409,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "code": "SESSION_KEY_MISMATCH",
+      "message": "<message>",
+      "session_id": "<session_id>",
+      "status": "error"
+    }
+  },
+  "response_schema": "common/session_envelope.schema.json",
+  "normalization": "rules-v2"
+}

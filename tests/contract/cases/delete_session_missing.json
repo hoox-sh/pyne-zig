@@ -1,0 +1,27 @@
+{
+  "id": "delete_session_missing",
+  "description": "DELETE /session/<unknown>: 404 NO_SESSION.",
+  "group": "base",
+  "order": 310,
+  "route": "DELETE /session/<session_id>",
+  "request": {
+    "method": "DELETE",
+    "path": "/session/contract-missing",
+    "query": {},
+    "headers": {},
+    "json": null
+  },
+  "expected": {
+    "status": 404,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "code": "NO_SESSION",
+      "message": "<message>",
+      "status": "error"
+    }
+  },
+  "response_schema": "response/session_delete.schema.json",
+  "normalization": "rules-v2"
+}

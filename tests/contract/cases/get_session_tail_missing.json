@@ -1,0 +1,27 @@
+{
+  "id": "get_session_tail_missing",
+  "description": "GET /session/<unknown>/tail: 404 NO_SESSION.",
+  "group": "base",
+  "order": 270,
+  "route": "GET /session/<session_id>/tail",
+  "request": {
+    "method": "GET",
+    "path": "/session/contract-missing/tail",
+    "query": {},
+    "headers": {},
+    "json": null
+  },
+  "expected": {
+    "status": 404,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "code": "NO_SESSION",
+      "message": "<message>",
+      "status": "error"
+    }
+  },
+  "response_schema": "response/session_tail.schema.json",
+  "normalization": "rules-v2"
+}

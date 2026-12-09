@@ -1,0 +1,39 @@
+{
+  "id": "post_data_session_miss",
+  "description": "POST /data/session asking for more history than stored: 409 DATA_MISS.",
+  "group": "base",
+  "order": 470,
+  "route": "POST /data/session",
+  "request": {
+    "method": "POST",
+    "path": "/data/session",
+    "query": {},
+    "headers": {
+      "Content-Type": "application/json",
+      "Authorization": "Bearer $API_KEY"
+    },
+    "json": {
+      "exchange": "contractex",
+      "symbol": "CONTRACT/USDT",
+      "interval": "1h",
+      "market": "spot",
+      "script": "plot(close)",
+      "history_bars": 5000
+    }
+  },
+  "expected": {
+    "status": 409,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "code": "DATA_MISS",
+      "have": 5,
+      "key": "contractex|spot|CONTRACT/USDT|1h",
+      "need": 5000,
+      "status": "miss"
+    }
+  },
+  "response_schema": "response/data_session.schema.json",
+  "normalization": "rules-v2"
+}

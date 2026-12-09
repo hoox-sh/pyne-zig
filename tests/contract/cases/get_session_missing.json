@@ -1,6 +1,9 @@
 {
   "id": "get_session_missing",
   "description": "GET /session/<id> for an unknown id: 404 NO_SESSION.",
+  "group": "base",
+  "order": 280,
+  "route": "GET /session/<session_id>",
   "request": {
     "method": "GET",
     "path": "/session/contract-missing",
@@ -15,10 +18,10 @@
     },
     "json": {
       "code": "NO_SESSION",
-      "message": "Unknown session 'contract-missing'.",
+      "message": "<message>",
       "status": "error"
     }
   },
   "response_schema": "response/session_status.schema.json",
-  "normalization": "rules-v1"
+  "normalization": "rules-v2"
 }

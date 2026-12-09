@@ -1,0 +1,74 @@
+{
+  "id": "get_stats",
+  "description": "GET /stats first in the process: counters and latencies are empty.",
+  "group": "base",
+  "order": 100,
+  "route": "GET /stats",
+  "request": {
+    "method": "GET",
+    "path": "/stats",
+    "query": {},
+    "headers": {},
+    "json": null
+  },
+  "expected": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "api_version": "1.0.0",
+      "compile_cache": {
+        "builtins_warmed": false,
+        "disk_cache_dir": "<path>",
+        "disk_cache_enabled": true,
+        "has_numba": true,
+        "ir_entries": "<count>",
+        "ir_max": 64,
+        "library_key_entries": 0,
+        "library_key_hits": 0,
+        "library_key_max": 32,
+        "library_key_misses": 0,
+        "prewarm_enabled": true,
+        "source_entries": "<count>",
+        "source_max": 128
+      },
+      "counters": {},
+      "debug": {
+        "enabled": false,
+        "env": "PYNE_DEBUG",
+        "level": "INFO",
+        "notes": "development only; verbose per-bar-loop/compile/fetch logging",
+        "scope_env": "PYNE_DEBUG_SCOPE",
+        "scopes": []
+      },
+      "gap_healer": {
+        "armed": true,
+        "enabled": true,
+        "filled": 0,
+        "last_sweep_at": null,
+        "sweep_s": 60.0,
+        "sweeps": 0
+      },
+      "gauges": {
+        "http.in_flight": 1
+      },
+      "git_sha": "<git_sha>",
+      "latencies": {},
+      "notes": "in-process counters; reset on worker restart",
+      "service": "pynescript-pro-api",
+      "sessions": {
+        "max_sessions": 64,
+        "persisted": "<count>",
+        "sessions": "<count>",
+        "shared": "<count>",
+        "ttl_seconds": 900.0
+      },
+      "status": "ok",
+      "timestamp": "<timestamp>",
+      "version": "<version>"
+    }
+  },
+  "response_schema": "response/stats.schema.json",
+  "normalization": "rules-v2"
+}

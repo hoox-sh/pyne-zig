@@ -1,0 +1,33 @@
+{
+  "id": "post_data_series_fetch_missing_interval",
+  "description": "POST /data/series/fetch without interval: 400 MISSING_FIELD (offline).",
+  "group": "base",
+  "order": 550,
+  "route": "POST /data/series/fetch",
+  "request": {
+    "method": "POST",
+    "path": "/data/series/fetch",
+    "query": {},
+    "headers": {
+      "Content-Type": "application/json",
+      "Authorization": "Bearer $API_KEY"
+    },
+    "json": {
+      "exchange": "contractex",
+      "symbol": "CONTRACT/USDT"
+    }
+  },
+  "expected": {
+    "status": 400,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "code": "MISSING_FIELD",
+      "message": "<message>",
+      "status": "error"
+    }
+  },
+  "response_schema": "response/data_series_fetch.schema.json",
+  "normalization": "rules-v2"
+}

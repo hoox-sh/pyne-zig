@@ -1,0 +1,34 @@
+{
+  "id": "delete_data_series",
+  "description": "DELETE /data/series purges the key and drops its bound session.",
+  "group": "base",
+  "order": 490,
+  "route": "DELETE /data/series",
+  "request": {
+    "method": "DELETE",
+    "path": "/data/series",
+    "query": {
+      "exchange": "contractex",
+      "symbol": "CONTRACT/USDT",
+      "interval": "1h"
+    },
+    "headers": {
+      "Authorization": "Bearer $API_KEY"
+    },
+    "json": null
+  },
+  "expected": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "key": "contractex|spot|CONTRACT/USDT|1h",
+      "removed": 5,
+      "sessions_dropped": 1,
+      "status": "success"
+    }
+  },
+  "response_schema": "response/data_series_purge.schema.json",
+  "normalization": "rules-v2"
+}

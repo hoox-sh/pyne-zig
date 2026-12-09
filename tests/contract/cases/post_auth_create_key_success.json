@@ -1,0 +1,34 @@
+{
+  "id": "post_auth_create_key_success",
+  "description": "POST /auth/create_key with ADMIN_TOKEN set mints a pyn_v2_ key.",
+  "group": "admin",
+  "order": 10,
+  "route": "POST /auth/create_key",
+  "request": {
+    "method": "POST",
+    "path": "/auth/create_key",
+    "query": {},
+    "headers": {
+      "Content-Type": "application/json",
+      "X-Admin-Token": "contract-admin-token"
+    },
+    "json": {
+      "tier": "hobby"
+    }
+  },
+  "expected": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "api_key": "<api_key>",
+      "key_id": "<key_id>",
+      "message": "<message>",
+      "status": "success",
+      "tier": "hobby"
+    }
+  },
+  "response_schema": "response/auth_create.schema.json",
+  "normalization": "rules-v2"
+}

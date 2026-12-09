@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Replay the phase-0a contract cases against the Python oracle.
+"""Replay the phase-0b contract cases against the Python oracle.
 
-Phase 0a target is ``--oracle``: import the Flask app, drive it with
+Phase 0b target is ``--oracle``: import the Flask app, drive it with
 ``app.test_client()`` (no sockets, no server), validate each response against
 its frozen schema, normalize volatile fields, and semantically diff against
-``tests/contract/cases/``.
+``tests/contract/cases/``.  Cases run in per-environment subprocess groups so
+``ADMIN_TOKEN`` fail-closed and admin success are both exercised honestly.
 
     python3 scripts/contract_check.py --oracle
     python3 scripts/contract_check.py --oracle --twice
@@ -17,7 +18,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -49,10 +49,13 @@ def load_routes() -> dict:
 
 
 def load_cases() -> list[dict]:
+    """Load cases in index order; ignore unlisted stale files."""
+    index = load_json(CASES_DIR / "index.json")
     cases = []
-    for path in sorted(CASES_DIR.glob("*.json")):
-        if path.name == "index.json":
-            continue
+    for entry in index.get("cases", []):
+        path = CASES_DIR / f"{entry['id']}.json"
+        if not path.is_file():
+            raise SystemExit(f"case listed in index but missing: {path.name}")
         cases.append(load_json(path))
     return cases
 
@@ -200,19 +203,65 @@ def check_schemas(routes: dict) -> list[str]:
     return errors
 
 
-def check_cases(cases: list[dict]) -> list[str]:
+def zig_http_routes(routes: dict) -> set[tuple[str, str]]:
+    return {
+        (rule["method"], rule["path"])
+        for rule in routes["rules"]
+        if rule.get("owner") == "zig" and rule.get("method") != "WS"
+    }
+
+
+def check_cases(cases: list[dict], routes: dict) -> list[str]:
     errors: list[str] = []
-    if len(cases) < 3:
-        errors.append(f"expected at least 3 cases, got {len(cases)}")
+    expected_specs = cc.CASE_SPECS
+    if len(cases) != len(expected_specs):
+        errors.append(f"expected {len(expected_specs)} cases, got {len(cases)}")
+
     ids = [case.get("id") for case in cases]
     if len(ids) != len(set(ids)):
         errors.append(f"duplicate case id(s): {sorted({i for i in ids if ids.count(i) > 1})}")
+
+    spec_by_id = {spec["id"]: spec for spec in expected_specs}
+    if ids != [spec["id"] for spec in expected_specs]:
+        errors.append("case index is out of sync with CASE_SPECS; rerun contract_capture.py")
+
+    expected_routes = zig_http_routes(routes)
+    if len(expected_routes) != 23:
+        errors.append(f"routes.json: expected 23 Zig-owned HTTP routes, got {len(expected_routes)}")
+    covered: set[tuple[str, str]] = set()
+
     for case in cases:
-        for key in ("id", "request", "expected"):
+        for key in ("id", "request", "expected", "group", "order", "route"):
             if key not in case:
                 errors.append(f"case missing {key}: {case.get('id', '<unknown>')}")
-        if case.get("normalization") != "rules-v1":
-            errors.append(f"case {case.get('id')}: unknown normalization {case.get('normalization')}")
+        if case.get("normalization") != cc.NORMALIZATION:
+            errors.append(
+                f"case {case.get('id')}: unknown normalization {case.get('normalization')}"
+            )
+        route = case.get("route")
+        if isinstance(route, str) and " " in route:
+            method, path = route.split(" ", 1)
+            covered.add((method, path))
+        else:
+            errors.append(f"case {case.get('id')}: invalid route {route!r}")
+
+        spec = spec_by_id.get(case.get("id"))
+        if spec is None:
+            errors.append(f"case {case.get('id')}: not present in CASE_SPECS")
+            continue
+        for field in ("group", "order", "route"):
+            if case.get(field) != spec.get(field):
+                errors.append(
+                    f"case {case.get('id')}: {field} {case.get(field)!r} != spec {spec.get(field)!r}"
+                )
+
+    missing = sorted(expected_routes - covered)
+    for method, path in missing:
+        errors.append(f"route has no case: {method} {path}")
+    extra = sorted(covered - expected_routes)
+    for method, path in extra:
+        errors.append(f"case route is not Zig-owned HTTP: {method} {path}")
+
     return errors
 
 
@@ -221,16 +270,10 @@ def check_cases(cases: list[dict]) -> list[str]:
 # ---------------------------------------------------------------------------
 
 
-def replay_all(client, cases: list[dict], tmp_root: Path) -> dict[str, dict]:
-    out: dict[str, dict] = {}
-    for case in cases:
-        resp = cc.replay(client, case["request"])
-        raw = resp.get_json(silent=True)
-        ref = case.get("response_schema")
-        if raw is not None and ref:
-            cc.validate_against_schema(raw, ref, case["id"])
-        out[case["id"]] = cc.response_record(resp, tmp_root)
-    return out
+def replay_all(cases: list[dict], oracle_root: Path, tmp_root: Path,
+               reset: bool = True) -> dict[str, dict]:
+    """Replay every case in per-environment subprocess groups."""
+    return cc.replay_groups(cases, oracle_root, tmp_root, reset=reset)
 
 
 def _is_message(key: Any) -> bool:
@@ -306,12 +349,7 @@ def compare_cases(cases: list[dict], actual: dict[str, dict]) -> list[str]:
 
 
 def emit_normalized(cases: list[dict], out_path: Path, oracle_root: Path, tmp_root: Path) -> None:
-    cc.prepare_oracle_env(tmp_root, oracle_root)
-    app = cc.import_oracle(oracle_root)
-    client = app.test_client()
-    actual = replay_all(client, cases, tmp_root)
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(json.dumps(actual, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    cc.emit_normalized(cases, out_path, oracle_root, tmp_root)
 
 
 def run_twice(cases: list[dict], oracle_root: Path, tmp_root: Path) -> list[str]:
@@ -331,7 +369,7 @@ def run_twice(cases: list[dict], oracle_root: Path, tmp_root: Path) -> list[str]
             "--tmp-root", str(run_root),
         ]
         try:
-            proc = subprocess.run(cmd, env=env, text=True, capture_output=True, timeout=300)
+            proc = subprocess.run(cmd, env=env, text=True, capture_output=True, timeout=900)
         except subprocess.TimeoutExpired:
             errors.append(f"twice/{name}: subprocess timed out")
             continue
@@ -361,7 +399,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     oracle_root = cc.resolve_oracle_root(args.oracle_root)
-    tmp_root = Path(args.tmp_root).resolve()
+    tmp_root = cc.ensure_tmp_root(args.tmp_root)
     cases = load_cases()
     routes = load_routes()
 
@@ -370,20 +408,20 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if not args.oracle:
-        print("phase 0a supports --oracle only (no network target)", file=sys.stderr)
+        print("phase 0b supports --oracle only (no network target)", file=sys.stderr)
         return 2
 
     errors: list[str] = []
-    errors.extend(check_cases(cases))
+    errors.extend(check_cases(cases, routes))
     errors.extend(check_schemas(routes))
 
-    cc.prepare_oracle_env(tmp_root, oracle_root)
+    cc.reset_tmp_state(tmp_root)
+    cc.prepare_oracle_env(tmp_root, oracle_root, "base")
     app = cc.import_oracle(oracle_root)
     errors.extend(check_routes(app))
 
-    client = app.test_client()
     try:
-        actual = replay_all(client, cases, tmp_root)
+        actual = replay_all(cases, oracle_root, tmp_root, reset=False)
     except SystemExit as exc:
         errors.append(f"replay/schema failure: {exc}")
         actual = {}
@@ -400,7 +438,13 @@ def main(argv: list[str] | None = None) -> int:
           f"{EXPECTED_SCHEMA_COUNTS['response']} response, "
           f"{EXPECTED_SCHEMA_COUNTS['common']} common, "
           f"{EXPECTED_SCHEMA_COUNTS['ws']} ws)")
+    covered = {
+        tuple(case["route"].split(" ", 1))
+        for case in cases
+        if isinstance(case.get("route"), str) and " " in case["route"]
+    }
     print(f"cases: {len(cases)}")
+    print(f"routes covered: {len(covered)}/23 Zig-owned HTTP")
     print(f"replay: {len(actual)}/{len(cases)}")
     if args.twice:
         print("twice: " + ("identical" if not twice_errors else "DIFF"))

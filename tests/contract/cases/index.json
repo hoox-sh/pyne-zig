@@ -1,34 +1,421 @@
 {
-  "contract": "pyne-zig backend phase 0a cases",
-  "version": 1,
-  "normalization": "rules-v1",
+  "contract": "pyne-zig backend phase 0b cases",
+  "version": 2,
+  "normalization": "rules-v2",
   "no_network": true,
   "oracle": "Flask app.test_client()",
+  "groups": [
+    "admin",
+    "base"
+  ],
   "cases": [
+    {
+      "id": "post_auth_create_key_success",
+      "description": "POST /auth/create_key with ADMIN_TOKEN set mints a pyn_v2_ key.",
+      "group": "admin",
+      "order": 10,
+      "route": "POST /auth/create_key",
+      "response_schema": "response/auth_create.schema.json"
+    },
+    {
+      "id": "post_auth_create_key_wrong_token",
+      "description": "POST /auth/create_key with a wrong admin token: 403 FORBIDDEN.",
+      "group": "admin",
+      "order": 20,
+      "route": "POST /auth/create_key",
+      "response_schema": "response/auth_create.schema.json"
+    },
+    {
+      "id": "post_auth_create_key_invalid_tier",
+      "description": "POST /auth/create_key with an unknown tier: 400 INVALID_TIER.",
+      "group": "admin",
+      "order": 30,
+      "route": "POST /auth/create_key",
+      "response_schema": "response/auth_create.schema.json"
+    },
+    {
+      "id": "post_auth_create_key_unknown_fields",
+      "description": "POST /auth/create_key rejects unknown body fields before minting.",
+      "group": "admin",
+      "order": 40,
+      "route": "POST /auth/create_key",
+      "response_schema": "response/auth_create.schema.json"
+    },
+    {
+      "id": "get_stats",
+      "description": "GET /stats first in the process: counters and latencies are empty.",
+      "group": "base",
+      "order": 100,
+      "route": "GET /stats",
+      "response_schema": "response/stats.schema.json"
+    },
     {
       "id": "get_health",
       "description": "Main health envelope (GET /).",
+      "group": "base",
+      "order": 110,
+      "route": "GET /",
       "response_schema": "response/health.schema.json"
     },
     {
       "id": "get_health_alias",
       "description": "Health alias shares the GET / handler.",
+      "group": "base",
+      "order": 120,
+      "route": "GET /health",
       "response_schema": "response/health.schema.json"
     },
     {
       "id": "post_run_interpret",
       "description": "POST /run, interpret mode, minimal script and inline bars; no feed.",
+      "group": "base",
+      "order": 130,
+      "route": "POST /run",
       "response_schema": "response/run.schema.json"
     },
     {
       "id": "post_run_unknown_fields",
       "description": "POST /run validation error: unknown fields are rejected before execution.",
+      "group": "base",
+      "order": 140,
+      "route": "POST /run",
       "response_schema": "response/run.schema.json"
+    },
+    {
+      "id": "post_run_batch",
+      "description": "POST /run/batch runs two scripts over the same inline bars.",
+      "group": "base",
+      "order": 150,
+      "route": "POST /run/batch",
+      "response_schema": "response/run_batch.schema.json"
+    },
+    {
+      "id": "post_run_batch_no_scripts",
+      "description": "POST /run/batch with an empty scripts array: 400 NO_SCRIPTS.",
+      "group": "base",
+      "order": 160,
+      "route": "POST /run/batch",
+      "response_schema": "response/run_batch.schema.json"
+    },
+    {
+      "id": "post_optimize",
+      "description": "POST /optimize, one int parameter, two seeded in-sample trials.",
+      "group": "base",
+      "order": 170,
+      "route": "POST /optimize",
+      "response_schema": "response/optimize.schema.json"
+    },
+    {
+      "id": "post_optimize_invalid_objective",
+      "description": "POST /optimize with an unknown objective: 400 INVALID_OBJECTIVE.",
+      "group": "base",
+      "order": 180,
+      "route": "POST /optimize",
+      "response_schema": "response/optimize.schema.json"
+    },
+    {
+      "id": "post_compile_prewarm",
+      "description": "POST /compile/prewarm with an empty body warms builtins offline.",
+      "group": "base",
+      "order": 190,
+      "route": "POST /compile/prewarm",
+      "response_schema": "response/prewarm.schema.json"
+    },
+    {
+      "id": "post_session_create",
+      "description": "POST /session interprets the inline bars and returns a session id.",
+      "group": "base",
+      "order": 200,
+      "route": "POST /session",
+      "response_schema": "common/session_envelope.schema.json"
+    },
+    {
+      "id": "get_session_status",
+      "description": "GET /session/<id> reports five bars and the idle TTL.",
+      "group": "base",
+      "order": 210,
+      "route": "GET /session/<session_id>",
+      "response_schema": "response/session_status.schema.json"
+    },
+    {
+      "id": "post_session_tick",
+      "description": "POST /session/<id>/tick revises the forming bar in place.",
+      "group": "base",
+      "order": 220,
+      "route": "POST /session/<session_id>/tick",
+      "response_schema": "common/session_envelope.schema.json"
+    },
+    {
+      "id": "post_session_append",
+      "description": "POST /session/<id>/append adds one closed bar (count 5 -> 6).",
+      "group": "base",
+      "order": 230,
+      "route": "POST /session/<session_id>/append",
+      "response_schema": "common/session_envelope.schema.json"
+    },
+    {
+      "id": "get_session_tail",
+      "description": "GET /session/<id>/tail?since_count=4 returns the last two bars.",
+      "group": "base",
+      "order": 240,
+      "route": "GET /session/<session_id>/tail",
+      "response_schema": "response/session_tail.schema.json"
+    },
+    {
+      "id": "post_session_tick_no_bar",
+      "description": "POST /session/<id>/tick without a bar object: 400 NO_BAR.",
+      "group": "base",
+      "order": 250,
+      "route": "POST /session/<session_id>/tick",
+      "response_schema": "common/session_envelope.schema.json"
+    },
+    {
+      "id": "post_session_append_no_bars",
+      "description": "POST /session/<id>/append without a bars list: 400 NO_BARS.",
+      "group": "base",
+      "order": 260,
+      "route": "POST /session/<session_id>/append",
+      "response_schema": "common/session_envelope.schema.json"
+    },
+    {
+      "id": "get_session_tail_missing",
+      "description": "GET /session/<unknown>/tail: 404 NO_SESSION.",
+      "group": "base",
+      "order": 270,
+      "route": "GET /session/<session_id>/tail",
+      "response_schema": "response/session_tail.schema.json"
     },
     {
       "id": "get_session_missing",
       "description": "GET /session/<id> for an unknown id: 404 NO_SESSION.",
+      "group": "base",
+      "order": 280,
+      "route": "GET /session/<session_id>",
       "response_schema": "response/session_status.schema.json"
+    },
+    {
+      "id": "delete_session",
+      "description": "DELETE /session/<id> releases the live session.",
+      "group": "base",
+      "order": 290,
+      "route": "DELETE /session/<session_id>",
+      "response_schema": "response/session_delete.schema.json"
+    },
+    {
+      "id": "get_session_after_delete",
+      "description": "GET /session/<id> after DELETE: 404 NO_SESSION.",
+      "group": "base",
+      "order": 300,
+      "route": "GET /session/<session_id>",
+      "response_schema": "response/session_status.schema.json"
+    },
+    {
+      "id": "delete_session_missing",
+      "description": "DELETE /session/<unknown>: 404 NO_SESSION.",
+      "group": "base",
+      "order": 310,
+      "route": "DELETE /session/<session_id>",
+      "response_schema": "response/session_delete.schema.json"
+    },
+    {
+      "id": "post_session_create_unknown_fields",
+      "description": "POST /session rejects unknown body fields before creating state.",
+      "group": "base",
+      "order": 320,
+      "route": "POST /session",
+      "response_schema": "common/session_envelope.schema.json"
+    },
+    {
+      "id": "post_auth_create_key_forbidden_unset",
+      "description": "POST /auth/create_key with ADMIN_TOKEN unset: 403 FORBIDDEN.",
+      "group": "base",
+      "order": 330,
+      "route": "POST /auth/create_key",
+      "response_schema": "response/auth_create.schema.json"
+    },
+    {
+      "id": "get_auth_usage",
+      "description": "GET /auth/usage with the minted pyn_v2_ key.",
+      "group": "base",
+      "order": 340,
+      "route": "GET /auth/usage",
+      "response_schema": "response/auth_usage.schema.json"
+    },
+    {
+      "id": "post_auth_validate",
+      "description": "POST /auth/validate accepts the minted pyn_v2_ key.",
+      "group": "base",
+      "order": 350,
+      "route": "POST /auth/validate",
+      "response_schema": "response/auth_validate.schema.json"
+    },
+    {
+      "id": "post_auth_validate_legacy",
+      "description": "POST /auth/validate accepts a legacy pyn_ key (PBKDF2-only lookup).",
+      "group": "base",
+      "order": 360,
+      "route": "POST /auth/validate",
+      "response_schema": "response/auth_validate.schema.json"
+    },
+    {
+      "id": "post_auth_validate_invalid",
+      "description": "POST /auth/validate with an unknown pyn_v2_ key: 401 INVALID_KEY.",
+      "group": "base",
+      "order": 370,
+      "route": "POST /auth/validate",
+      "response_schema": "response/auth_validate.schema.json"
+    },
+    {
+      "id": "post_auth_validate_missing",
+      "description": "POST /auth/validate without api_key: 400 MISSING_FIELD.",
+      "group": "base",
+      "order": 380,
+      "route": "POST /auth/validate",
+      "response_schema": "response/auth_validate.schema.json"
+    },
+    {
+      "id": "get_auth_usage_unauthorized",
+      "description": "GET /auth/usage without a key: 401 UNAUTHORIZED.",
+      "group": "base",
+      "order": 390,
+      "route": "GET /auth/usage",
+      "response_schema": "response/auth_usage.schema.json"
+    },
+    {
+      "id": "post_data_series_provide",
+      "description": "POST /data/series/provide stores five fixed bars for one key.",
+      "group": "base",
+      "order": 400,
+      "route": "POST /data/series/provide",
+      "response_schema": "response/data_series_provide.schema.json"
+    },
+    {
+      "id": "post_data_series_provide_unknown_fields",
+      "description": "POST /data/series/provide rejects unknown body fields.",
+      "group": "base",
+      "order": 410,
+      "route": "POST /data/series/provide",
+      "response_schema": "response/data_series_provide.schema.json"
+    },
+    {
+      "id": "get_data_series_status",
+      "description": "GET /data/series reports the five stored bars.",
+      "group": "base",
+      "order": 420,
+      "route": "GET /data/series",
+      "response_schema": "response/data_series_status.schema.json"
+    },
+    {
+      "id": "get_data_series_bars",
+      "description": "GET /data/series/bars returns the newest stored bars ascending.",
+      "group": "base",
+      "order": 430,
+      "route": "GET /data/series/bars",
+      "response_schema": "response/data_series_bars.schema.json"
+    },
+    {
+      "id": "post_data_session_create",
+      "description": "POST /data/session binds a live session to the stored series.",
+      "group": "base",
+      "order": 440,
+      "route": "POST /data/session",
+      "response_schema": "response/data_session.schema.json"
+    },
+    {
+      "id": "post_data_session_tick_mismatch",
+      "description": "POST /data/session/<id>/tick with another key: 409 SESSION_KEY_MISMATCH.",
+      "group": "base",
+      "order": 450,
+      "route": "POST /data/session/<session_id>/tick",
+      "response_schema": "common/session_envelope.schema.json"
+    },
+    {
+      "id": "post_data_session_tick_unauthorized",
+      "description": "POST /data/session/<id>/tick without a key: 401 UNAUTHORIZED.",
+      "group": "base",
+      "order": 460,
+      "route": "POST /data/session/<session_id>/tick",
+      "response_schema": "common/session_envelope.schema.json"
+    },
+    {
+      "id": "post_data_session_miss",
+      "description": "POST /data/session asking for more history than stored: 409 DATA_MISS.",
+      "group": "base",
+      "order": 470,
+      "route": "POST /data/session",
+      "response_schema": "response/data_session.schema.json"
+    },
+    {
+      "id": "post_data_session_no_script",
+      "description": "POST /data/session with an empty script: 400 NO_SCRIPT.",
+      "group": "base",
+      "order": 480,
+      "route": "POST /data/session",
+      "response_schema": "response/data_session.schema.json"
+    },
+    {
+      "id": "delete_data_series",
+      "description": "DELETE /data/series purges the key and drops its bound session.",
+      "group": "base",
+      "order": 490,
+      "route": "DELETE /data/series",
+      "response_schema": "response/data_series_purge.schema.json"
+    },
+    {
+      "id": "get_session_after_purge",
+      "description": "GET /session/<bound id> after the series purge: 404 NO_SESSION.",
+      "group": "base",
+      "order": 500,
+      "route": "GET /session/<session_id>",
+      "response_schema": "response/session_status.schema.json"
+    },
+    {
+      "id": "get_data_series_status_after_purge",
+      "description": "GET /data/series after purge reports count 0 and null bounds.",
+      "group": "base",
+      "order": 510,
+      "route": "GET /data/series",
+      "response_schema": "response/data_series_status.schema.json"
+    },
+    {
+      "id": "get_data_series_missing_symbol",
+      "description": "GET /data/series without symbol: 400 INVALID_KEY.",
+      "group": "base",
+      "order": 520,
+      "route": "GET /data/series",
+      "response_schema": "response/data_series_status.schema.json"
+    },
+    {
+      "id": "get_data_series_bars_missing_symbol",
+      "description": "GET /data/series/bars without symbol: 400 INVALID_KEY.",
+      "group": "base",
+      "order": 530,
+      "route": "GET /data/series/bars",
+      "response_schema": "response/data_series_bars.schema.json"
+    },
+    {
+      "id": "get_data_series_unauthorized",
+      "description": "GET /data/series without a key: 401 UNAUTHORIZED.",
+      "group": "base",
+      "order": 540,
+      "route": "GET /data/series",
+      "response_schema": "response/data_series_status.schema.json"
+    },
+    {
+      "id": "post_data_series_fetch_missing_interval",
+      "description": "POST /data/series/fetch without interval: 400 MISSING_FIELD (offline).",
+      "group": "base",
+      "order": 550,
+      "route": "POST /data/series/fetch",
+      "response_schema": "response/data_series_fetch.schema.json"
+    },
+    {
+      "id": "post_data_series_fetch_invalid_history",
+      "description": "POST /data/series/fetch with history_bars out of range: 400 INVALID_HISTORY_BARS.",
+      "group": "base",
+      "order": 560,
+      "route": "POST /data/series/fetch",
+      "response_schema": "response/data_series_fetch.schema.json"
     }
   ]
 }

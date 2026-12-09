@@ -1,0 +1,29 @@
+{
+  "id": "get_session_status",
+  "description": "GET /session/<id> reports five bars and the idle TTL.",
+  "group": "base",
+  "order": 210,
+  "route": "GET /session/<session_id>",
+  "request": {
+    "method": "GET",
+    "path": "/session/$SESSION_ID",
+    "query": {},
+    "headers": {},
+    "json": null
+  },
+  "expected": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "bars": 5,
+      "idle_seconds": "<duration>",
+      "session_id": "<session_id>",
+      "status": "success",
+      "ttl_seconds": 900.0
+    }
+  },
+  "response_schema": "response/session_status.schema.json",
+  "normalization": "rules-v2"
+}

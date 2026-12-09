@@ -166,16 +166,19 @@
     },
     {
       "type": "object",
+      "description": "Error variant. The oracle omits session_id for request-shape errors (NO_BAR, NO_BARS, UNKNOWN_FIELDS), so only the shared error envelope is required.",
       "required": [
         "status",
-        "session_id"
+        "code",
+        "message"
       ],
       "properties": {
         "status": {
           "const": "error"
         },
         "code": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         },
         "message": {
           "type": "string"

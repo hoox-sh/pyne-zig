@@ -1,0 +1,74 @@
+{
+  "id": "post_session_create_unknown_fields",
+  "description": "POST /session rejects unknown body fields before creating state.",
+  "group": "base",
+  "order": 320,
+  "route": "POST /session",
+  "request": {
+    "method": "POST",
+    "path": "/session",
+    "query": {},
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "json": {
+      "script": "plot(close)",
+      "data": [
+        {
+          "time": 1700000000,
+          "open": 100.0,
+          "high": 101.0,
+          "low": 99.0,
+          "close": 100.5,
+          "volume": 1000.0
+        },
+        {
+          "time": 1700086400,
+          "open": 101.0,
+          "high": 102.0,
+          "low": 100.0,
+          "close": 101.5,
+          "volume": 1001.0
+        },
+        {
+          "time": 1700172800,
+          "open": 102.0,
+          "high": 103.0,
+          "low": 101.0,
+          "close": 102.5,
+          "volume": 1002.0
+        },
+        {
+          "time": 1700259200,
+          "open": 103.0,
+          "high": 104.0,
+          "low": 102.0,
+          "close": 103.5,
+          "volume": 1003.0
+        },
+        {
+          "time": 1700345600,
+          "open": 104.0,
+          "high": 105.0,
+          "low": 103.0,
+          "close": 104.5,
+          "volume": 1004.0
+        }
+      ],
+      "bogus": 1
+    }
+  },
+  "expected": {
+    "status": 400,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "code": "UNKNOWN_FIELDS",
+      "message": "<message>",
+      "status": "error"
+    }
+  },
+  "response_schema": "common/session_envelope.schema.json",
+  "normalization": "rules-v2"
+}

@@ -1,0 +1,38 @@
+{
+  "id": "post_compile_prewarm",
+  "description": "POST /compile/prewarm with an empty body warms builtins offline.",
+  "group": "base",
+  "order": 190,
+  "route": "POST /compile/prewarm",
+  "request": {
+    "method": "POST",
+    "path": "/compile/prewarm",
+    "query": {},
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "json": {}
+  },
+  "expected": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "builtins_warmed": true,
+      "disk_cache_dir": "<path>",
+      "disk_cache_enabled": true,
+      "errors": [],
+      "has_numba": true,
+      "ir_entries": "<count>",
+      "parser_warmed": true,
+      "prewarm_ms": "<duration>",
+      "scripts_failed": 0,
+      "scripts_ok": 0,
+      "source_entries": "<count>",
+      "status": "success"
+    }
+  },
+  "response_schema": "response/prewarm.schema.json",
+  "normalization": "rules-v2"
+}

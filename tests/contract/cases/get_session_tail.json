@@ -1,0 +1,47 @@
+{
+  "id": "get_session_tail",
+  "description": "GET /session/<id>/tail?since_count=4 returns the last two bars.",
+  "group": "base",
+  "order": 240,
+  "route": "GET /session/<session_id>/tail",
+  "request": {
+    "method": "GET",
+    "path": "/session/$SESSION_ID/tail",
+    "query": {
+      "since_count": "4"
+    },
+    "headers": {},
+    "json": null
+  },
+  "expected": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "closed_upto": null,
+      "count": 6,
+      "status": "success",
+      "tail": [
+        {
+          "close": 123.5,
+          "high": 124.0,
+          "low": 103.0,
+          "open": 104.0,
+          "time": 1700345600,
+          "volume": 1004.0
+        },
+        {
+          "close": 130.0,
+          "high": 131.0,
+          "low": 103.0,
+          "open": 104.0,
+          "time": 1700432000,
+          "volume": 2000.0
+        }
+      ]
+    }
+  },
+  "response_schema": "response/session_tail.schema.json",
+  "normalization": "rules-v2"
+}

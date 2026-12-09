@@ -1,0 +1,76 @@
+{
+  "id": "get_data_series_bars",
+  "description": "GET /data/series/bars returns the newest stored bars ascending.",
+  "group": "base",
+  "order": 430,
+  "route": "GET /data/series/bars",
+  "request": {
+    "method": "GET",
+    "path": "/data/series/bars",
+    "query": {
+      "exchange": "contractex",
+      "symbol": "CONTRACT/USDT",
+      "interval": "1h",
+      "limit": "10"
+    },
+    "headers": {
+      "Authorization": "Bearer $API_KEY"
+    },
+    "json": null
+  },
+  "expected": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "bars": [
+        {
+          "close": 100.5,
+          "high": 101.0,
+          "low": 99.0,
+          "open": 100.0,
+          "time": 1700000000,
+          "volume": 1000.0
+        },
+        {
+          "close": 101.5,
+          "high": 102.0,
+          "low": 100.0,
+          "open": 101.0,
+          "time": 1700086400,
+          "volume": 1001.0
+        },
+        {
+          "close": 102.5,
+          "high": 103.0,
+          "low": 101.0,
+          "open": 102.0,
+          "time": 1700172800,
+          "volume": 1002.0
+        },
+        {
+          "close": 103.5,
+          "high": 104.0,
+          "low": 102.0,
+          "open": 103.0,
+          "time": 1700259200,
+          "volume": 1003.0
+        },
+        {
+          "close": 104.5,
+          "high": 105.0,
+          "low": 103.0,
+          "open": 104.0,
+          "time": 1700345600,
+          "volume": 1004.0
+        }
+      ],
+      "count": 5,
+      "key": "contractex|spot|CONTRACT/USDT|1h",
+      "status": "success"
+    }
+  },
+  "response_schema": "response/data_series_bars.schema.json",
+  "normalization": "rules-v2"
+}

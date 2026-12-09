@@ -1,0 +1,36 @@
+{
+  "id": "post_data_series_fetch_invalid_history",
+  "description": "POST /data/series/fetch with history_bars out of range: 400 INVALID_HISTORY_BARS.",
+  "group": "base",
+  "order": 560,
+  "route": "POST /data/series/fetch",
+  "request": {
+    "method": "POST",
+    "path": "/data/series/fetch",
+    "query": {},
+    "headers": {
+      "Content-Type": "application/json",
+      "Authorization": "Bearer $API_KEY"
+    },
+    "json": {
+      "exchange": "contractex",
+      "symbol": "CONTRACT/USDT",
+      "interval": "1h",
+      "market": "spot",
+      "history_bars": 100001
+    }
+  },
+  "expected": {
+    "status": 400,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "code": "INVALID_HISTORY_BARS",
+      "message": "<message>",
+      "status": "error"
+    }
+  },
+  "response_schema": "response/data_series_fetch.schema.json",
+  "normalization": "rules-v2"
+}

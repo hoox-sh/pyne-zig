@@ -1,0 +1,31 @@
+{
+  "id": "get_data_series_unauthorized",
+  "description": "GET /data/series without a key: 401 UNAUTHORIZED.",
+  "group": "base",
+  "order": 540,
+  "route": "GET /data/series",
+  "request": {
+    "method": "GET",
+    "path": "/data/series",
+    "query": {
+      "exchange": "contractex",
+      "symbol": "CONTRACT/USDT",
+      "interval": "1h"
+    },
+    "headers": {},
+    "json": null
+  },
+  "expected": {
+    "status": 401,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "code": "UNAUTHORIZED",
+      "message": "<message>",
+      "status": "error"
+    }
+  },
+  "response_schema": "response/data_series_status.schema.json",
+  "normalization": "rules-v2"
+}

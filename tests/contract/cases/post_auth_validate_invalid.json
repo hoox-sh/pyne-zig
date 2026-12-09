@@ -1,0 +1,31 @@
+{
+  "id": "post_auth_validate_invalid",
+  "description": "POST /auth/validate with an unknown pyn_v2_ key: 401 INVALID_KEY.",
+  "group": "base",
+  "order": 370,
+  "route": "POST /auth/validate",
+  "request": {
+    "method": "POST",
+    "path": "/auth/validate",
+    "query": {},
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "json": {
+      "api_key": "pyn_v2_contract_invalid_key"
+    }
+  },
+  "expected": {
+    "status": 401,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "code": "INVALID_KEY",
+      "message": "<message>",
+      "status": "error"
+    }
+  },
+  "response_schema": "response/auth_validate.schema.json",
+  "normalization": "rules-v2"
+}

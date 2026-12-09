@@ -1,0 +1,32 @@
+{
+  "id": "post_auth_create_key_wrong_token",
+  "description": "POST /auth/create_key with a wrong admin token: 403 FORBIDDEN.",
+  "group": "admin",
+  "order": 20,
+  "route": "POST /auth/create_key",
+  "request": {
+    "method": "POST",
+    "path": "/auth/create_key",
+    "query": {},
+    "headers": {
+      "Content-Type": "application/json",
+      "X-Admin-Token": "wrong-admin-token"
+    },
+    "json": {
+      "tier": "hobby"
+    }
+  },
+  "expected": {
+    "status": 403,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "code": "FORBIDDEN",
+      "message": "<message>",
+      "status": "error"
+    }
+  },
+  "response_schema": "response/auth_create.schema.json",
+  "normalization": "rules-v2"
+}

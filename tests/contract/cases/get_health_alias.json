@@ -1,6 +1,9 @@
 {
   "id": "get_health_alias",
   "description": "Health alias shares the GET / handler.",
+  "group": "base",
+  "order": 120,
+  "route": "GET /health",
   "request": {
     "method": "GET",
     "path": "/health",
@@ -93,5 +96,5 @@
     }
   },
   "response_schema": "response/health.schema.json",
-  "normalization": "rules-v1"
+  "normalization": "rules-v2"
 }

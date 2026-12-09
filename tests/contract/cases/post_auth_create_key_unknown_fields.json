@@ -1,0 +1,33 @@
+{
+  "id": "post_auth_create_key_unknown_fields",
+  "description": "POST /auth/create_key rejects unknown body fields before minting.",
+  "group": "admin",
+  "order": 40,
+  "route": "POST /auth/create_key",
+  "request": {
+    "method": "POST",
+    "path": "/auth/create_key",
+    "query": {},
+    "headers": {
+      "Content-Type": "application/json",
+      "X-Admin-Token": "contract-admin-token"
+    },
+    "json": {
+      "tier": "hobby",
+      "bogus": 1
+    }
+  },
+  "expected": {
+    "status": 400,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "code": "UNKNOWN_FIELDS",
+      "message": "<message>",
+      "status": "error"
+    }
+  },
+  "response_schema": "response/auth_create.schema.json",
+  "normalization": "rules-v2"
+}

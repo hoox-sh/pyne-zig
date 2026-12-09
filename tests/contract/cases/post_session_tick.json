@@ -1,0 +1,108 @@
+{
+  "id": "post_session_tick",
+  "description": "POST /session/<id>/tick revises the forming bar in place.",
+  "group": "base",
+  "order": 220,
+  "route": "POST /session/<session_id>/tick",
+  "request": {
+    "method": "POST",
+    "path": "/session/$SESSION_ID/tick",
+    "query": {},
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "json": {
+      "bar": {
+        "time": 1700345600,
+        "open": 104.0,
+        "high": 124.0,
+        "low": 103.0,
+        "close": 123.5,
+        "volume": 1004.0
+      }
+    }
+  },
+  "expected": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "alerts": [],
+      "count": 5,
+      "drawings": [],
+      "events": [],
+      "inputs": [],
+      "logs": [],
+      "meta": {
+        "inputs": [],
+        "logs": [],
+        "max_boxes_count": 50,
+        "max_labels_count": 50,
+        "max_lines_count": 50,
+        "max_polylines_count": 50,
+        "overlay": true,
+        "plot_meta": {
+          "plot_0": {
+            "color": null,
+            "index": 0,
+            "kind": "plot",
+            "linewidth": 1,
+            "title": "plot_0"
+          }
+        },
+        "profile": {
+          "bars": 5,
+          "lines": [],
+          "mode": "interpret",
+          "phases": {
+            "eval_ms": "<duration>",
+            "parse_ms": "<duration>"
+          },
+          "total_ms": "<duration>"
+        },
+        "script_name": "plot",
+        "script_type": "indicator"
+      },
+      "mode": "interpret",
+      "overlay": true,
+      "plot_meta": {
+        "plot_0": {
+          "color": null,
+          "index": 0,
+          "kind": "plot",
+          "linewidth": 1,
+          "title": "plot_0"
+        }
+      },
+      "plots": [
+        100.5,
+        101.5,
+        102.5,
+        103.5,
+        123.5
+      ],
+      "script_name": "plot",
+      "series": {
+        "plot_0": [
+          100.5,
+          101.5,
+          102.5,
+          103.5,
+          123.5
+        ]
+      },
+      "session_id": "<session_id>",
+      "status": "success",
+      "times": [
+        1700000000,
+        1700086400,
+        1700172800,
+        1700259200,
+        1700345600
+      ]
+    }
+  },
+  "response_schema": "common/session_envelope.schema.json",
+  "normalization": "rules-v2"
+}

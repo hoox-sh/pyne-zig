@@ -1,0 +1,27 @@
+{
+  "id": "get_session_after_purge",
+  "description": "GET /session/<bound id> after the series purge: 404 NO_SESSION.",
+  "group": "base",
+  "order": 500,
+  "route": "GET /session/<session_id>",
+  "request": {
+    "method": "GET",
+    "path": "/session/$DATA_SESSION_ID",
+    "query": {},
+    "headers": {},
+    "json": null
+  },
+  "expected": {
+    "status": 404,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "code": "NO_SESSION",
+      "message": "<message>",
+      "status": "error"
+    }
+  },
+  "response_schema": "response/session_status.schema.json",
+  "normalization": "rules-v2"
+}

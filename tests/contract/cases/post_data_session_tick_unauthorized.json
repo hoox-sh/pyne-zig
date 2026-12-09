@@ -1,0 +1,32 @@
+{
+  "id": "post_data_session_tick_unauthorized",
+  "description": "POST /data/session/<id>/tick without a key: 401 UNAUTHORIZED.",
+  "group": "base",
+  "order": 460,
+  "route": "POST /data/session/<session_id>/tick",
+  "request": {
+    "method": "POST",
+    "path": "/data/session/$DATA_SESSION_ID/tick",
+    "query": {},
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "json": {
+      "exchange": "contractex",
+      "symbol": "CONTRACT/USDT"
+    }
+  },
+  "expected": {
+    "status": 401,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "code": "UNAUTHORIZED",
+      "message": "<message>",
+      "status": "error"
+    }
+  },
+  "response_schema": "common/session_envelope.schema.json",
+  "normalization": "rules-v2"
+}

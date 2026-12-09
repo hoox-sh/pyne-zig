@@ -1,0 +1,36 @@
+{
+  "id": "get_data_series_status_after_purge",
+  "description": "GET /data/series after purge reports count 0 and null bounds.",
+  "group": "base",
+  "order": 510,
+  "route": "GET /data/series",
+  "request": {
+    "method": "GET",
+    "path": "/data/series",
+    "query": {
+      "exchange": "contractex",
+      "symbol": "CONTRACT/USDT",
+      "interval": "1h"
+    },
+    "headers": {
+      "Authorization": "Bearer $API_KEY"
+    },
+    "json": null
+  },
+  "expected": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "count": 0,
+      "key": "contractex|spot|CONTRACT/USDT|1h",
+      "newest": null,
+      "oldest": null,
+      "status": "success",
+      "updated_at": null
+    }
+  },
+  "response_schema": "response/data_series_status.schema.json",
+  "normalization": "rules-v2"
+}

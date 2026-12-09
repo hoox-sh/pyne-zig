@@ -1,0 +1,40 @@
+{
+  "id": "post_auth_validate",
+  "description": "POST /auth/validate accepts the minted pyn_v2_ key.",
+  "group": "base",
+  "order": 350,
+  "route": "POST /auth/validate",
+  "request": {
+    "method": "POST",
+    "path": "/auth/validate",
+    "query": {},
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "json": {
+      "api_key": "$API_KEY"
+    }
+  },
+  "expected": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "active": true,
+      "key_id": "<key_id>",
+      "rate_limited": false,
+      "status": "success",
+      "tier": "hobby",
+      "tier_info": {
+        "calls_limit": 5000,
+        "calls_remaining": 5000,
+        "calls_used": 0,
+        "reset_at": "<timestamp>",
+        "tier": "hobby"
+      }
+    }
+  },
+  "response_schema": "response/auth_validate.schema.json",
+  "normalization": "rules-v2"
+}

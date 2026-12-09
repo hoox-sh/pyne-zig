@@ -1,6 +1,9 @@
 {
   "id": "post_run_interpret",
   "description": "POST /run, interpret mode, minimal script and inline bars; no feed.",
+  "group": "base",
+  "order": 130,
+  "route": "POST /run",
   "request": {
     "method": "POST",
     "path": "/run",
@@ -142,5 +145,5 @@
     }
   },
   "response_schema": "response/run.schema.json",
-  "normalization": "rules-v1"
+  "normalization": "rules-v2"
 }

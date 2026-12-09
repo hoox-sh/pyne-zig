@@ -1,0 +1,27 @@
+{
+  "id": "get_auth_usage_unauthorized",
+  "description": "GET /auth/usage without a key: 401 UNAUTHORIZED.",
+  "group": "base",
+  "order": 390,
+  "route": "GET /auth/usage",
+  "request": {
+    "method": "GET",
+    "path": "/auth/usage",
+    "query": {},
+    "headers": {},
+    "json": null
+  },
+  "expected": {
+    "status": 401,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "code": "UNAUTHORIZED",
+      "message": "<message>",
+      "status": "error"
+    }
+  },
+  "response_schema": "response/auth_usage.schema.json",
+  "normalization": "rules-v2"
+}

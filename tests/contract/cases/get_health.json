@@ -1,6 +1,9 @@
 {
   "id": "get_health",
   "description": "Main health envelope (GET /).",
+  "group": "base",
+  "order": 110,
+  "route": "GET /",
   "request": {
     "method": "GET",
     "path": "/",
@@ -93,5 +96,5 @@
     }
   },
   "response_schema": "response/health.schema.json",
-  "normalization": "rules-v1"
+  "normalization": "rules-v2"
 }

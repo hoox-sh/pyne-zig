@@ -382,8 +382,30 @@ clocks are injected fakes. A socket-level smoke test, if needed, uses
 
 ### Phase 0 — Contract freeze and parity harness (no Zig endpoints)
 
+**Status: Complete (2026-12-09).** Phase 0a–0e are Done; HEAD is `efa4cf0`
+(signed). Phases 1–7 remain pending owner go.
+
 No Zig endpoints. One card: capture and freeze the contract, then wire the
 harness every later phase reuses.
+
+**Evidence:**
+
+- **Contract corpus:** 126 cases; 50/50 route rules (49 main-app + datafeed
+  root); 3/3 WebSocket routes with 40 frames.
+- **Coverage:** 23/23 Zig-owned HTTP, 13/13 phase-0d sidecar, 11/11 phase-0e
+  (8 runner + 3 preview/backtest).
+- **Determinism:** capture twice byte-identical; `contract_check.py --oracle
+  --twice` exit 0, replay 126/126, twice identical.
+- **Zig gate:** `./scripts/verify.sh` exit 0 (4 passed, 2 skipped); no `src/`
+  or build changes.
+- **Fake upstreams:** in-process WS transport (no sockets), Git OAuth
+  `_post_form`, datafeed `_make_provider`, provider resolver shim; documented
+  in `tests/contract/README.md`.
+- **Normalization:** rules-v5 (counts, PNG, timestamps, ids); `message`
+  best-effort; `status`/`code` exact.
+- **Optional deps:** matplotlib 3.11.0 for preview; runner uses temp SQLite,
+  scheduler off.
+- **Commit:** `efa4cf0` (signed).
 
 #### Phase 0 — kickoff deliverables
 
@@ -608,6 +630,16 @@ new recorded owner decision.
 
 ## Changelog
 
+- **2026-12-09** — **phase 0 complete.** Contract freeze and parity harness
+  done at `efa4cf0` (signed): 126 cases, 50/50 route rules (49 main-app +
+  datafeed root), 3/3 WebSocket routes with 40 frames; coverage 23/23
+  Zig-owned HTTP + 13/13 phase-0d sidecar + 11/11 phase-0e (8 runner + 3
+  preview/backtest); capture twice byte-identical and `contract_check.py
+  --oracle --twice` exit 0 (replay 126/126, twice identical); rules-v5
+  normalization (`message` best-effort, `status`/`code` exact); fake upstreams
+  only (no sockets); `./scripts/verify.sh` exit 0 (4 passed, 2 skipped); no
+  `src/` or build edits. Phases 1–7 pending owner go; phase 1 is the Zig
+  HTTP/WS skeleton.
 - **2026-12-09** — phase 0a landed: `tests/contract/routes.json` (49 main-app
   rules + datafeed root), 62 frozen schemas with a manifest, five offline
   `test_client()` cases, and the no-network capture/check harness

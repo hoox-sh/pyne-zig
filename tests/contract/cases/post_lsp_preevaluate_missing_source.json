@@ -1,0 +1,29 @@
+{
+  "id": "post_lsp_preevaluate_missing_source",
+  "description": "POST /lsp/preevaluate without source: 400 source string required.",
+  "group": "base",
+  "order": 700,
+  "route": "POST /lsp/preevaluate",
+  "app": "main",
+  "request": {
+    "method": "POST",
+    "path": "/lsp/preevaluate",
+    "query": {},
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "json": {}
+  },
+  "expected": {
+    "status": 400,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "message": "<message>",
+      "status": "error"
+    }
+  },
+  "response_schema": "response/lsp_diagnostics.schema.json",
+  "normalization": "rules-v4"
+}

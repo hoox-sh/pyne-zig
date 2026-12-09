@@ -1,0 +1,28 @@
+{
+  "id": "get_datafeed_ohlcv_missing_symbol",
+  "description": "GET /datafeed/ohlcv without symbol: 400 exchange and symbol are required.",
+  "group": "datafeed",
+  "order": 920,
+  "route": "GET /datafeed/ohlcv",
+  "app": "datafeed",
+  "request": {
+    "method": "GET",
+    "path": "/datafeed/ohlcv",
+    "query": {
+      "exchange": "contractex"
+    },
+    "headers": {},
+    "json": null
+  },
+  "expected": {
+    "status": 400,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "error": "exchange and symbol are required"
+    }
+  },
+  "response_schema": null,
+  "normalization": "rules-v4"
+}

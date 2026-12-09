@@ -1,0 +1,39 @@
+{
+  "id": "get_datafeed_markets_success",
+  "description": "GET /datafeed/markets with the fixed provider returns two simplified markets.",
+  "group": "datafeed",
+  "order": 980,
+  "route": "GET /datafeed/markets",
+  "app": "datafeed",
+  "request": {
+    "method": "GET",
+    "path": "/datafeed/markets",
+    "query": {
+      "exchange": "contractex"
+    },
+    "headers": {},
+    "json": null
+  },
+  "expected": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": [
+      {
+        "active": true,
+        "base": "CONTRACT",
+        "quote": "USDT",
+        "symbol": "CONTRACT/USDT"
+      },
+      {
+        "active": false,
+        "base": "CONTRACT",
+        "quote": "BTC",
+        "symbol": "CONTRACT/BTC"
+      }
+    ]
+  },
+  "response_schema": "response/datafeed_markets.schema.json",
+  "normalization": "rules-v4"
+}

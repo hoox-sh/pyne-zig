@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Replay the phase-0b contract cases against the Python oracle.
+"""Replay the phase-0d contract cases against the Python oracle.
 
-Phase 0b target is ``--oracle``: import the Flask app, drive it with
+Target is ``--oracle``: import the Flask app, drive it with
 ``app.test_client()`` (no sockets, no server), validate each response against
 its frozen schema, normalize volatile fields, and semantically diff against
 ``tests/contract/cases/``.  Cases run in per-environment subprocess groups so
-``ADMIN_TOKEN`` fail-closed and admin success are both exercised honestly.
+``ADMIN_TOKEN`` fail-closed and admin success are both exercised honestly, and
+the phase-0d datafeed cases run against the standalone datafeed app.
 
     python3 scripts/contract_check.py --oracle
     python3 scripts/contract_check.py --oracle --twice
@@ -43,6 +44,34 @@ PROVIDER_SUCCESS_CASES = {
     "post_data_series_fetch_success": "POST /data/series/fetch",
     "post_data_session_tick_success": "POST /data/session/<session_id>/tick",
 }
+
+# Phase 0d: twelve sidecar routes on the main app plus the standalone datafeed
+# root.  The root shares "GET /" with the Zig-owned health rule, so coverage
+# for it is proven by the case's ``app: "datafeed"`` field, not the route key.
+PHASE_0D_SIDECAR_ROUTES = {
+    ("POST", "/lsp/completion"),
+    ("POST", "/lsp/hover"),
+    ("POST", "/lsp/diagnostics"),
+    ("POST", "/lsp/preevaluate"),
+    ("POST", "/lsp/convert"),
+    ("POST", "/api/git/oauth/device/start"),
+    ("POST", "/api/git/oauth/device/poll"),
+    ("GET", "/datafeed/ohlcv"),
+    ("GET", "/datafeed/markets"),
+    ("POST", "/datafeed/session"),
+    ("DELETE", "/datafeed/session"),
+    ("GET", "/datafeed/health"),
+}
+PHASE_0D_DATAFEED_ROUTES = {
+    ("GET", "/datafeed/ohlcv"),
+    ("GET", "/datafeed/markets"),
+    ("POST", "/datafeed/session"),
+    ("DELETE", "/datafeed/session"),
+    ("GET", "/datafeed/health"),
+}
+PHASE_0D_MAIN_ROUTES = PHASE_0D_SIDECAR_ROUTES - PHASE_0D_DATAFEED_ROUTES
+DATAFEED_ROOT_ROUTE = ("GET", "/")
+EXPECTED_PHASE0D_ROUTES = 13
 
 
 def load_json(path: Path) -> Any:
@@ -216,6 +245,49 @@ def zig_http_routes(routes: dict) -> set[tuple[str, str]]:
     }
 
 
+def check_phase0d_routes(routes: dict) -> list[str]:
+    """The 13 phase-0d sidecar rules must exist with the right owner/phase."""
+    errors: list[str] = []
+    rules = routes["rules"]
+    by_key: dict[tuple[str, str], list[dict]] = {}
+    for rule in rules:
+        by_key.setdefault((rule["method"], rule["path"]), []).append(rule)
+
+    for method, path in sorted(PHASE_0D_SIDECAR_ROUTES):
+        candidates = [
+            rule for rule in by_key.get((method, path), [])
+            if rule.get("owner") == "python-sidecar"
+        ]
+        if len(candidates) != 1:
+            errors.append(
+                f"phase 0d route missing or ambiguous: {method} {path} "
+                f"(python-sidecar rules: {len(candidates)})"
+            )
+            continue
+        rule = candidates[0]
+        if rule.get("phase") != 6:
+            errors.append(f"phase 0d route {method} {path}: phase {rule.get('phase')!r} != 6")
+
+    roots = [
+        rule for rule in rules
+        if rule.get("method") == "GET"
+        and rule.get("path") == "/"
+        and rule.get("endpoint") == "root"
+    ]
+    if len(roots) != 1:
+        errors.append(f"phase 0d datafeed root: expected 1 GET / root rule, got {len(roots)}")
+    else:
+        root = roots[0]
+        if root.get("owner") != "python-sidecar":
+            errors.append(f"phase 0d datafeed root owner: {root.get('owner')!r} != 'python-sidecar'")
+        if root.get("phase") != 6:
+            errors.append(f"phase 0d datafeed root phase: {root.get('phase')!r} != 6")
+
+    if len(PHASE_0D_SIDECAR_ROUTES) + 1 != EXPECTED_PHASE0D_ROUTES:
+        errors.append("phase 0d route constant does not add up to 13")
+    return errors
+
+
 def check_cases(cases: list[dict], routes: dict) -> list[str]:
     errors: list[str] = []
     expected_specs = cc.CASE_SPECS
@@ -233,6 +305,7 @@ def check_cases(cases: list[dict], routes: dict) -> list[str]:
     expected_routes = zig_http_routes(routes)
     if len(expected_routes) != 23:
         errors.append(f"routes.json: expected 23 Zig-owned HTTP routes, got {len(expected_routes)}")
+    allowed_routes = expected_routes | PHASE_0D_SIDECAR_ROUTES
     covered: set[tuple[str, str]] = set()
 
     for case in cases:
@@ -249,6 +322,16 @@ def check_cases(cases: list[dict], routes: dict) -> list[str]:
             covered.add((method, path))
         else:
             errors.append(f"case {case.get('id')}: invalid route {route!r}")
+            continue
+
+        if (method, path) in PHASE_0D_MAIN_ROUTES and case.get("app", "main") != "main":
+            errors.append(
+                f"case {case.get('id')}: phase-0d main-app route must use app 'main'"
+            )
+        if (method, path) in PHASE_0D_DATAFEED_ROUTES and case.get("app", "main") != "datafeed":
+            errors.append(
+                f"case {case.get('id')}: datafeed route must use the standalone datafeed app"
+            )
 
         spec = spec_by_id.get(case.get("id"))
         if spec is None:
@@ -259,13 +342,26 @@ def check_cases(cases: list[dict], routes: dict) -> list[str]:
                 errors.append(
                     f"case {case.get('id')}: {field} {case.get(field)!r} != spec {spec.get(field)!r}"
                 )
+        if case.get("app", "main") != spec.get("app", "main"):
+            errors.append(
+                f"case {case.get('id')}: app {case.get('app', 'main')!r} "
+                f"!= spec {spec.get('app', 'main')!r}"
+            )
 
     missing = sorted(expected_routes - covered)
     for method, path in missing:
         errors.append(f"route has no case: {method} {path}")
-    extra = sorted(covered - expected_routes)
+    missing_sidecar = sorted(PHASE_0D_SIDECAR_ROUTES - covered)
+    for method, path in missing_sidecar:
+        errors.append(f"phase 0d sidecar route has no case: {method} {path}")
+    if not any(
+        case.get("app") == "datafeed" and case.get("route") == "GET /"
+        for case in cases
+    ):
+        errors.append("phase 0d datafeed root has no case: GET / (app=datafeed)")
+    extra = sorted(covered - allowed_routes)
     for method, path in extra:
-        errors.append(f"case route is not Zig-owned HTTP: {method} {path}")
+        errors.append(f"case route is not a known HTTP route: {method} {path}")
 
     return errors
 
@@ -572,11 +668,12 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if not args.oracle:
-        print("phase 0c supports --oracle only (no network target)", file=sys.stderr)
+        print("phase 0d supports --oracle only (no network target)", file=sys.stderr)
         return 2
 
     errors: list[str] = []
     errors.extend(check_cases(cases, routes))
+    errors.extend(check_phase0d_routes(routes))
     errors.extend(check_provider_success_paths(cases))
     errors.extend(check_schemas(routes))
     errors.extend(check_ws_corpus(routes))
@@ -622,8 +719,16 @@ def main(argv: list[str] | None = None) -> int:
         for record in ws_expected.values()
         for session in record.get("sessions", [])
     )
+    zig_covered = covered & zig_http_routes(routes)
+    sidecar_covered = covered & PHASE_0D_SIDECAR_ROUTES
+    root_covered = any(
+        case.get("app") == "datafeed" and case.get("route") == "GET /"
+        for case in cases
+    )
+    sidecar_total = len(sidecar_covered) + (1 if root_covered else 0)
     print(f"cases: {len(cases)}")
-    print(f"routes covered: {len(covered)}/23 Zig-owned HTTP")
+    print(f"routes covered: {len(zig_covered)}/23 Zig-owned HTTP")
+    print(f"sidecar routes covered: {sidecar_total}/{EXPECTED_PHASE0D_ROUTES} phase-0d")
     print(f"ws routes covered: {len(ws_expected)}/3 ({ws_frames} frames)")
     print(
         "provider success: "

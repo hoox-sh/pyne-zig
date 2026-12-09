@@ -1,0 +1,60 @@
+{
+  "id": "post_lsp_completion_success",
+  "description": "POST /lsp/completion at the end of `ta.sm` returns three items.",
+  "group": "base",
+  "order": 600,
+  "route": "POST /lsp/completion",
+  "app": "main",
+  "request": {
+    "method": "POST",
+    "path": "/lsp/completion",
+    "query": {},
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "json": {
+      "source": "//@version=6\nindicator(\"Contract\")\nplot(close)\nta.sm",
+      "line": 3,
+      "character": 5
+    }
+  },
+  "expected": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "isIncomplete": false,
+      "items": [
+        {
+          "detail": "ta.sma(source, length)",
+          "documentation": "`function`\n\n```pinescript\nta.sma(source, length)\n```\n\nSimple Moving Average.\n\n---\n[Pine v6: ta.sma](https://www.tradingview.com/pine-script-reference/v6/#fun_ta.sma)\n",
+          "insertText": "sma(${1:source}, ${2:length})",
+          "insertTextFormat": "snippet",
+          "kind": "Function",
+          "label": "ta.sma"
+        },
+        {
+          "detail": "ta.sma_weighted(...)",
+          "documentation": "`function`\n\n```pinescript\nta.sma_weighted(...)\n```\n\nWeighted SMA with custom weighting scheme.\n\n---\n[Pine v6: ta.sma_weighted](https://www.tradingview.com/pine-script-reference/v6/#fun_ta.sma_weighted)\n",
+          "insertText": "sma_weighted",
+          "insertTextFormat": "plaintext",
+          "kind": "Function",
+          "label": "ta.sma_weighted"
+        },
+        {
+          "detail": "ta.smart_money_flow(price_change, volume, time_since_high, time_since_low)",
+          "documentation": "`function`\n\n```pinescript\nta.smart_money_flow(price_change, volume, time_since_high, time_since_low)\n```\n\nSmart Money Flow - Institutional money flow estimation.\n\n---\n[Pine v6: ta.smart_money_flow](https://www.tradingview.com/pine-script-reference/v6/#fun_ta.smart_money_flow)\n",
+          "insertText": "smart_money_flow(${1:price_change}, ${2:volume}, ${3:time_since_high}, ${4:time_since_low})",
+          "insertTextFormat": "snippet",
+          "kind": "Function",
+          "label": "ta.smart_money_flow"
+        }
+      ],
+      "source": "lsp",
+      "status": "success"
+    }
+  },
+  "response_schema": "response/lsp_completion.schema.json",
+  "normalization": "rules-v4"
+}

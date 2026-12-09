@@ -1,0 +1,29 @@
+{
+  "id": "post_lsp_hover_missing_source",
+  "description": "POST /lsp/hover without source: 400 source string required.",
+  "group": "base",
+  "order": 640,
+  "route": "POST /lsp/hover",
+  "app": "main",
+  "request": {
+    "method": "POST",
+    "path": "/lsp/hover",
+    "query": {},
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "json": {}
+  },
+  "expected": {
+    "status": 400,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "message": "<message>",
+      "status": "error"
+    }
+  },
+  "response_schema": "response/lsp_hover.schema.json",
+  "normalization": "rules-v4"
+}

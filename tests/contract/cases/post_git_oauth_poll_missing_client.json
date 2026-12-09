@@ -1,0 +1,30 @@
+{
+  "id": "post_git_oauth_poll_missing_client",
+  "description": "POST /api/git/oauth/device/poll without clientId/env: 400 NO_CLIENT_ID.",
+  "group": "base",
+  "order": 770,
+  "route": "POST /api/git/oauth/device/poll",
+  "app": "main",
+  "request": {
+    "method": "POST",
+    "path": "/api/git/oauth/device/poll",
+    "query": {},
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "json": {}
+  },
+  "expected": {
+    "status": 400,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "code": "NO_CLIENT_ID",
+      "message": "<message>",
+      "status": "error"
+    }
+  },
+  "response_schema": "response/oauth_poll.schema.json",
+  "normalization": "rules-v4"
+}

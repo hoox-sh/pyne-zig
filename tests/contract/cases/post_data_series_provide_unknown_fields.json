@@ -4,6 +4,7 @@
   "group": "base",
   "order": 410,
   "route": "POST /data/series/provide",
+  "app": "main",
   "request": {
     "method": "POST",
     "path": "/data/series/provide",
@@ -74,5 +75,5 @@
     }
   },
   "response_schema": "response/data_series_provide.schema.json",
-  "normalization": "rules-v2"
+  "normalization": "rules-v4"
 }

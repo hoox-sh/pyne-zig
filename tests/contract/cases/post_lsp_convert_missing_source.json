@@ -1,0 +1,29 @@
+{
+  "id": "post_lsp_convert_missing_source",
+  "description": "POST /lsp/convert without source: 400 source string required.",
+  "group": "base",
+  "order": 730,
+  "route": "POST /lsp/convert",
+  "app": "main",
+  "request": {
+    "method": "POST",
+    "path": "/lsp/convert",
+    "query": {},
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "json": {}
+  },
+  "expected": {
+    "status": 400,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "message": "<message>",
+      "status": "error"
+    }
+  },
+  "response_schema": "response/lsp_convert.schema.json",
+  "normalization": "rules-v4"
+}

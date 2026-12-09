@@ -1,0 +1,30 @@
+{
+  "id": "get_datafeed_ohlcv_provider_failure",
+  "description": "GET /datafeed/ohlcv with a failing provider: 502 Failed to fetch OHLCV data.",
+  "group": "datafeed",
+  "order": 940,
+  "route": "GET /datafeed/ohlcv",
+  "app": "datafeed",
+  "request": {
+    "method": "GET",
+    "path": "/datafeed/ohlcv",
+    "query": {
+      "exchange": "contractex",
+      "symbol": "CONTRACT/USDT",
+      "timeframe": "1h"
+    },
+    "headers": {},
+    "json": null
+  },
+  "expected": {
+    "status": 502,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "error": "Failed to fetch OHLCV data"
+    }
+  },
+  "response_schema": null,
+  "normalization": "rules-v4"
+}

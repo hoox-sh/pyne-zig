@@ -1,0 +1,34 @@
+{
+  "id": "post_lsp_convert_v6",
+  "description": "POST /lsp/convert on a v6 script reports changed false.",
+  "group": "base",
+  "order": 720,
+  "route": "POST /lsp/convert",
+  "app": "main",
+  "request": {
+    "method": "POST",
+    "path": "/lsp/convert",
+    "query": {},
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "json": {
+      "source": "//@version=6\nindicator(\"Contract\")\nplot(close)\n"
+    }
+  },
+  "expected": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "changed": false,
+      "from_version": 6,
+      "source": "//@version=6\nindicator(\"Contract\")\nplot(close)\n",
+      "status": "success",
+      "to_version": 6
+    }
+  },
+  "response_schema": "response/lsp_convert.schema.json",
+  "normalization": "rules-v4"
+}

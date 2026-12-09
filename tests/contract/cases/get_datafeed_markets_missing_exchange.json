@@ -1,0 +1,26 @@
+{
+  "id": "get_datafeed_markets_missing_exchange",
+  "description": "GET /datafeed/markets without exchange: 400 exchange is required.",
+  "group": "datafeed",
+  "order": 960,
+  "route": "GET /datafeed/markets",
+  "app": "datafeed",
+  "request": {
+    "method": "GET",
+    "path": "/datafeed/markets",
+    "query": {},
+    "headers": {},
+    "json": null
+  },
+  "expected": {
+    "status": 400,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "error": "exchange is required"
+    }
+  },
+  "response_schema": null,
+  "normalization": "rules-v4"
+}

@@ -4,6 +4,7 @@
   "group": "base",
   "order": 230,
   "route": "POST /session/<session_id>/append",
+  "app": "main",
   "request": {
     "method": "POST",
     "path": "/session/$SESSION_ID/append",
@@ -110,5 +111,5 @@
     }
   },
   "response_schema": "common/session_envelope.schema.json",
-  "normalization": "rules-v2"
+  "normalization": "rules-v4"
 }

@@ -4,6 +4,7 @@
   "group": "base",
   "order": 190,
   "route": "POST /compile/prewarm",
+  "app": "main",
   "request": {
     "method": "POST",
     "path": "/compile/prewarm",
@@ -34,5 +35,5 @@
     }
   },
   "response_schema": "response/prewarm.schema.json",
-  "normalization": "rules-v2"
+  "normalization": "rules-v4"
 }

@@ -4,6 +4,7 @@
   "group": "base",
   "order": 150,
   "route": "POST /run/batch",
+  "app": "main",
   "request": {
     "method": "POST",
     "path": "/run/batch",
@@ -154,5 +155,5 @@
     }
   },
   "response_schema": "response/run_batch.schema.json",
-  "normalization": "rules-v2"
+  "normalization": "rules-v4"
 }

@@ -1,0 +1,32 @@
+{
+  "id": "post_git_oauth_poll_missing_device_code",
+  "description": "POST /api/git/oauth/device/poll without device_code: 400 BAD_REQUEST.",
+  "group": "base",
+  "order": 780,
+  "route": "POST /api/git/oauth/device/poll",
+  "app": "main",
+  "request": {
+    "method": "POST",
+    "path": "/api/git/oauth/device/poll",
+    "query": {},
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "json": {
+      "clientId": "$OAUTH_CLIENT_ID"
+    }
+  },
+  "expected": {
+    "status": 400,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "code": "BAD_REQUEST",
+      "message": "<message>",
+      "status": "error"
+    }
+  },
+  "response_schema": "response/oauth_poll.schema.json",
+  "normalization": "rules-v4"
+}

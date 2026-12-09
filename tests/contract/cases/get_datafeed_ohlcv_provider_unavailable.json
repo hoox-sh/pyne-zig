@@ -1,0 +1,30 @@
+{
+  "id": "get_datafeed_ohlcv_provider_unavailable",
+  "description": "GET /datafeed/ohlcv with a missing provider: 503 Data provider not installed.",
+  "group": "datafeed",
+  "order": 930,
+  "route": "GET /datafeed/ohlcv",
+  "app": "datafeed",
+  "request": {
+    "method": "GET",
+    "path": "/datafeed/ohlcv",
+    "query": {
+      "exchange": "contractex",
+      "symbol": "CONTRACT/USDT",
+      "timeframe": "1h"
+    },
+    "headers": {},
+    "json": null
+  },
+  "expected": {
+    "status": 503,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "error": "CCXT not installed. Install with: pip install 'pynescript[datafeed]'"
+    }
+  },
+  "response_schema": null,
+  "normalization": "rules-v4"
+}

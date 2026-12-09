@@ -4,6 +4,7 @@
   "group": "base",
   "order": 200,
   "route": "POST /session",
+  "app": "main",
   "request": {
     "method": "POST",
     "path": "/session",
@@ -147,5 +148,5 @@
     }
   },
   "response_schema": "common/session_envelope.schema.json",
-  "normalization": "rules-v2"
+  "normalization": "rules-v4"
 }

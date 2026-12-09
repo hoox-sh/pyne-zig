@@ -4,6 +4,7 @@
   "group": "base",
   "order": 340,
   "route": "GET /auth/usage",
+  "app": "main",
   "request": {
     "method": "GET",
     "path": "/auth/usage",
@@ -32,5 +33,5 @@
     }
   },
   "response_schema": "response/auth_usage.schema.json",
-  "normalization": "rules-v2"
+  "normalization": "rules-v4"
 }

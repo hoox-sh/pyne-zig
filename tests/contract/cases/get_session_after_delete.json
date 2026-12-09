@@ -4,6 +4,7 @@
   "group": "base",
   "order": 300,
   "route": "GET /session/<session_id>",
+  "app": "main",
   "request": {
     "method": "GET",
     "path": "/session/$SESSION_ID",
@@ -23,5 +24,5 @@
     }
   },
   "response_schema": "response/session_status.schema.json",
-  "normalization": "rules-v2"
+  "normalization": "rules-v4"
 }

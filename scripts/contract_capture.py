@@ -4,24 +4,32 @@
 Phase 0b extends the phase-0a corpus to every Zig-owned HTTP route; phase 0c
 adds the three WebSocket transcripts (driven with an in-process fake
 transport) and the provider-fake success paths for ``POST /data/series/fetch``
-and ``POST /data/session/<id>/tick``.  The script imports the oracle app,
-drives it through ``app.test_client()`` (HTTP) or the inner WS handler (fake
-socket), normalizes volatile fields, and writes the safe cases under
+and ``POST /data/session/<id>/tick``.  Phase 0d adds the offline sidecar
+contract: the five LSP bridge routes (driven in-process), the two Git OAuth
+proxy routes (with a fake HTTP client), the five datafeed gateway routes, and
+the standalone datafeed root.  The script imports the oracle app, drives it
+through ``app.test_client()`` (HTTP) or the inner WS handler (fake socket),
+normalizes volatile fields, and writes the safe cases under
 ``tests/contract/``.  It never starts a server and never opens a network
 socket.
 
 Cases are split into environment groups because Flask reads ``ADMIN_TOKEN``
 and the key-store backend at import/request time:
 
-* ``admin`` -- ``ADMIN_TOKEN`` set; mints the ``pyn_v2_`` key through
+* ``admin``    -- ``ADMIN_TOKEN`` set; mints the ``pyn_v2_`` key through
   ``POST /auth/create_key`` and seeds one legacy ``pyn_`` row.
-* ``base``  -- ``ADMIN_TOKEN`` unset (admin fail-closed); reuses the SQLite
-  key store and runs the public, session, data-series and auth cases.
+* ``base``     -- ``ADMIN_TOKEN`` unset (admin fail-closed); reuses the SQLite
+  key store and runs the public, session, data-series, auth, LSP and OAuth
+  cases.
+* ``datafeed`` -- the standalone ``backend.datafeed_app`` app (not the main
+  app); reuses the minted key for the session bind/unbind cases.
 
 Each group runs in its own subprocess against a shared temp root so the
 environment is read fresh.  Raw keys and session ids never reach the corpus:
 requests use ``$API_KEY`` / ``$SESSION_ID`` placeholders and expected JSON is
-normalized to ``<api_key>`` / ``<session_id>``.
+normalized to ``<api_key>`` / ``<session_id>``.  Phase 0d adds secret-shaped
+OAuth fields (``device_code``, ``user_code``, ``access_token``,
+``refresh_token``) to the same placeholder scheme.
 
 Run from the pyne-zig repo root:
 
@@ -29,7 +37,7 @@ Run from the pyne-zig repo root:
 
 The oracle root defaults to the sibling ``pynescript`` checkout; override it
 with ``--oracle-root`` or ``PYNESCRIPT_ROOT``.  Every temp/cache path defaults
-under ``/mnt/data/tmp/oo-p0b``; override with ``OO_CONTRACT_TMP``.
+under ``/mnt/data/tmp/oo-p0d``; override with ``OO_CONTRACT_TMP``.
 """
 from __future__ import annotations
 
@@ -51,13 +59,21 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 CONTRACT_DIR = REPO_ROOT / "tests" / "contract"
 CASES_DIR = CONTRACT_DIR / "cases"
 SCHEMAS_DIR = CONTRACT_DIR / "schemas"
-DEFAULT_TMP_ROOT = Path("/mnt/data/tmp/oo-p0b")
+DEFAULT_TMP_ROOT = Path("/mnt/data/tmp/oo-p0d")
 ALLOWED_TMP_ROOT = Path("/mnt/data/tmp")
 
-NORMALIZATION = "rules-v2"
+NORMALIZATION = "rules-v4"
 ADMIN_TOKEN = "contract-admin-token"
 LEGACY_API_KEY = "pyn_contract_legacy_key_0001"
 LEGACY_KEY_ID = "contractlegacy0001"
+
+# Phase-0d fixture values.  They are resolved in memory by ``substitute`` and
+# never persisted: the case request keeps the ``$NAME`` placeholder.
+OAUTH_CLIENT_ID = "contract-oauth-client"
+OAUTH_DEVICE_CODE = "contract-device-code"
+DATAFEED_API_KEY = "contract-datafeed-api-key"
+DATAFEED_SECRET = "contract-datafeed-secret"
+OVERSIZE_SOURCE = "a" * (256 * 1024 + 1)
 
 # Fixed five-bar fixture: no clocks, no feeds, no random data.
 BARS = [
@@ -143,16 +159,165 @@ def install_provider_fake() -> None:
     )
 
 
+# ---------------------------------------------------------------------------
+# Phase 0d fixtures
+# ---------------------------------------------------------------------------
+
+# LSP sources are ordinary Pine text; the handlers parse/lint/convert them
+# in-process.  ``LSP_COMPLETION_SOURCE`` ends in ``ta.sm`` so the completion
+# list is three items (stable and small); ``close`` on line 2 is a documented
+# hover target.  No bars, no pygls server, no workspace state.
+LSP_SOURCE = "//@version=6\nindicator(\"Contract\")\nplot(close)\n"
+LSP_COMPLETION_SOURCE = LSP_SOURCE + "ta.sm"
+LSP_DIAGNOSTICS_ERROR_SOURCE = "plot(\n"
+LSP_CONVERT_V4_SOURCE = "//@version=4\nstudy(\"Contract\")\nplot(close)\n"
+
+# Datafeed fake markets: two rows, all required fields, no venue call.
+DATAFEED_EXCHANGE = "contractex"
+DATAFEED_SYMBOL = "CONTRACT/USDT"
+DATAFEED_MARKETS = [
+    {"symbol": "CONTRACT/USDT", "base": "CONTRACT", "quote": "USDT", "active": True},
+    {"symbol": "CONTRACT/BTC", "base": "CONTRACT", "quote": "BTC", "active": False},
+]
+
+
+class FixedFeedProvider:
+    """Deterministic datafeed-gateway provider; candles/markets only."""
+
+    def fetch_ohlcv(self, symbol, timeframe, since=None, limit=None):  # noqa: ANN001, ANN201
+        return [list(candle) for candle in FIXED_CANDLES]
+
+    def _get_exchange(self):  # noqa: ANN202
+        return self
+
+    def fetch_markets(self):  # noqa: ANN201
+        return [dict(market) for market in DATAFEED_MARKETS]
+
+
+class FailingFeedProvider:
+    """Provider stand-in that fails before any venue is constructed."""
+
+    def fetch_ohlcv(self, *args, **kwargs):  # noqa: ANN002, ANN003, ANN201
+        raise RuntimeError("contract provider offline")
+
+    def _get_exchange(self):  # noqa: ANN202
+        raise RuntimeError("contract provider offline")
+
+
+# The provider fake is selected per case.  ``none`` proves the 503
+# "CCXT not installed" branch, ``failing`` proves the 502 branch, and
+# ``fixed`` supplies deterministic candles/markets.  No mode constructs a
+# CCXT exchange object or opens a socket.
+DATAFEED_PROVIDER_MODE: dict[str, str] = {"mode": "none"}
+
+
+def _fake_make_provider(exchange, credentials=None, market="spot"):  # noqa: ANN001, ANN202
+    mode = DATAFEED_PROVIDER_MODE["mode"]
+    if mode == "none":
+        return None
+    if mode == "failing":
+        return FailingFeedProvider()
+    if mode == "fixed":
+        return FixedFeedProvider()
+    raise AssertionError(f"unknown datafeed provider mode: {mode}")
+
+
+def install_datafeed_fake() -> None:
+    """Patch the datafeed gateway provider seam inside this subprocess.
+
+    Only ``backend.api.datafeed._make_provider`` is replaced.  The datafeed
+    routes call ``_resolve_session(owner, exchange, cred)`` with the real
+    three-argument signature, so no session shim is installed here.  The fake
+    returns ``None`` (503), a provider that raises (502), or fixed data (200).
+    """
+    from backend.api import datafeed  # noqa: PLC0415 - after the oracle import
+
+    datafeed._make_provider = _fake_make_provider
+
+
+# OAuth fake modes are selected per case.  The fake is the only HTTP client
+# the OAuth routes can reach in the harness; it never opens a socket.
+OAUTH_FAKE_MODE: dict[str, str] = {"mode": "start_success"}
+
+
+def _fake_post_form(url: str, params: dict[str, str]) -> tuple[int, dict[str, Any]]:
+    mode = OAUTH_FAKE_MODE["mode"]
+    if "device/code" in url:
+        if mode == "start_success":
+            if params.get("client_id") != OAUTH_CLIENT_ID:
+                raise AssertionError("oauth start did not forward client_id")
+            return 200, {
+                "device_code": "contract-fake-device-code",
+                "user_code": "CONTRACT-CODE",
+                "verification_uri": "https://github.com/login/device",
+                "expires_in": 900,
+                "interval": 5,
+            }
+        if mode == "start_error":
+            return 400, {"error": "invalid_client", "error_description": "contract fake"}
+        raise AssertionError(f"unknown oauth start mode: {mode}")
+    if "access_token" in url:
+        if params.get("device_code") != OAUTH_DEVICE_CODE:
+            raise AssertionError("oauth poll did not forward device_code")
+        if mode == "poll_pending":
+            return 200, {
+                "error": "authorization_pending",
+                "error_description": "contract pending",
+                "interval": 5,
+            }
+        if mode == "poll_success":
+            return 200, {
+                "access_token": "contract-fake-access-token",
+                "token_type": "bearer",
+                "scope": "repo read:user",
+            }
+        if mode == "poll_error":
+            return 200, {}
+        raise AssertionError(f"unknown oauth poll mode: {mode}")
+    raise AssertionError(f"unexpected oauth upstream url: {url}")
+
+
+def install_oauth_fake() -> None:
+    """Replace the OAuth module's HTTP client with :func:`_fake_post_form`.
+
+    ``backend.api.git_oauth._post_form`` is the only function that calls
+    ``urllib.request.urlopen``.  Replacing it is the complete network cut for
+    both device routes; the route, status, code and envelope code is untouched.
+    """
+    from backend.api import git_oauth  # noqa: PLC0415 - after the oracle import
+
+    git_oauth._post_form = _fake_post_form
+
+
+def apply_case_fake(spec: dict[str, Any]) -> None:
+    """Select the fake mode named by a case before it is replayed."""
+    fake = spec.get("fake") or {}
+    if "oauth" in fake:
+        OAUTH_FAKE_MODE["mode"] = fake["oauth"]
+    if "datafeed_provider" in fake:
+        DATAFEED_PROVIDER_MODE["mode"] = fake["datafeed_provider"]
+
+
+def _install_group_fakes(group: str) -> None:
+    if GROUP_CONFIGS[group].get("app") == "datafeed":
+        install_datafeed_fake()
+        return
+    install_provider_fake()
+    install_oauth_fake()
+
+
 # Environment groups.  ADMIN_TOKEN is read per request by the oracle; each
 # group runs in a fresh process so fail-closed and success are both honest.
 # The ``ws`` group only drives the socket-free WS handlers and reads the key
-# store the admin group wrote.
+# store the admin group wrote.  The ``datafeed`` group imports the standalone
+# datafeed app, not the main app.
 GROUP_CONFIGS: dict[str, dict[str, str]] = {
-    "admin": {"ADMIN_TOKEN": ADMIN_TOKEN},
-    "base": {"ADMIN_TOKEN": ""},
-    "ws": {"ADMIN_TOKEN": ""},
+    "admin": {"ADMIN_TOKEN": ADMIN_TOKEN, "app": "main"},
+    "base": {"ADMIN_TOKEN": "", "app": "main"},
+    "ws": {"ADMIN_TOKEN": "", "app": "main"},
+    "datafeed": {"ADMIN_TOKEN": "", "app": "datafeed"},
 }
-GROUP_ORDER = ["admin", "base"]
+GROUP_ORDER = ["admin", "base", "datafeed"]
 
 # Each case is deliberately public, offline and deterministic after
 # normalization.  Placeholders are resolved at replay time and never stored:
@@ -932,10 +1097,660 @@ CASE_SPECS: list[dict[str, Any]] = [
         },
         "response_schema": "response/data_series_fetch.schema.json",
     },
+
+    # ── base group: LSP HTTP bridge (phase 0d) ────────────────────────────
+    {
+        "id": "post_lsp_completion_success",
+        "description": "POST /lsp/completion at the end of `ta.sm` returns three items.",
+        "group": "base",
+        "order": 600,
+        "route": "POST /lsp/completion",
+        "app": "main",
+        "request": {
+            "method": "POST",
+            "path": "/lsp/completion",
+            "query": {},
+            "headers": {"Content-Type": "application/json"},
+            "json": {"source": LSP_COMPLETION_SOURCE, "line": 3, "character": 5},
+        },
+        "response_schema": "response/lsp_completion.schema.json",
+    },
+    {
+        "id": "post_lsp_completion_missing_source",
+        "description": "POST /lsp/completion without source: 400 source string required.",
+        "group": "base",
+        "order": 610,
+        "route": "POST /lsp/completion",
+        "app": "main",
+        "request": {
+            "method": "POST",
+            "path": "/lsp/completion",
+            "query": {},
+            "headers": {"Content-Type": "application/json"},
+            "json": {"line": 0, "character": 0},
+        },
+        "response_schema": "response/lsp_completion.schema.json",
+    },
+    {
+        "id": "post_lsp_completion_oversize",
+        "description": "POST /lsp/completion with a 256 KiB+ source: 413 SOURCE_TOO_LARGE.",
+        "group": "base",
+        "order": 620,
+        "route": "POST /lsp/completion",
+        "app": "main",
+        "request": {
+            "method": "POST",
+            "path": "/lsp/completion",
+            "query": {},
+            "headers": {"Content-Type": "application/json"},
+            "json": {"source": "$OVERSIZE_SOURCE", "line": 0, "character": 0},
+        },
+        "response_schema": "response/lsp_completion.schema.json",
+    },
+    {
+        "id": "post_lsp_hover_success",
+        "description": "POST /lsp/hover on `close` returns the variable documentation and range.",
+        "group": "base",
+        "order": 630,
+        "route": "POST /lsp/hover",
+        "app": "main",
+        "request": {
+            "method": "POST",
+            "path": "/lsp/hover",
+            "query": {},
+            "headers": {"Content-Type": "application/json"},
+            "json": {"source": LSP_SOURCE, "line": 2, "character": 6},
+        },
+        "response_schema": "response/lsp_hover.schema.json",
+    },
+    {
+        "id": "post_lsp_hover_missing_source",
+        "description": "POST /lsp/hover without source: 400 source string required.",
+        "group": "base",
+        "order": 640,
+        "route": "POST /lsp/hover",
+        "app": "main",
+        "request": {
+            "method": "POST",
+            "path": "/lsp/hover",
+            "query": {},
+            "headers": {"Content-Type": "application/json"},
+            "json": {},
+        },
+        "response_schema": "response/lsp_hover.schema.json",
+    },
+    {
+        "id": "post_lsp_diagnostics_success",
+        "description": "POST /lsp/diagnostics on a clean v6 script returns ok true and no diagnostics.",
+        "group": "base",
+        "order": 650,
+        "route": "POST /lsp/diagnostics",
+        "app": "main",
+        "request": {
+            "method": "POST",
+            "path": "/lsp/diagnostics",
+            "query": {},
+            "headers": {"Content-Type": "application/json"},
+            "json": {"source": LSP_SOURCE},
+        },
+        "response_schema": "response/lsp_diagnostics.schema.json",
+    },
+    {
+        "id": "post_lsp_diagnostics_lint_error",
+        "description": "POST /lsp/diagnostics on `plot(` returns ok false with syntax/version diagnostics.",
+        "group": "base",
+        "order": 660,
+        "route": "POST /lsp/diagnostics",
+        "app": "main",
+        "request": {
+            "method": "POST",
+            "path": "/lsp/diagnostics",
+            "query": {},
+            "headers": {"Content-Type": "application/json"},
+            "json": {"source": LSP_DIAGNOSTICS_ERROR_SOURCE},
+        },
+        "response_schema": "response/lsp_diagnostics.schema.json",
+    },
+    {
+        "id": "post_lsp_diagnostics_missing_source",
+        "description": "POST /lsp/diagnostics without source: 400 source string required.",
+        "group": "base",
+        "order": 670,
+        "route": "POST /lsp/diagnostics",
+        "app": "main",
+        "request": {
+            "method": "POST",
+            "path": "/lsp/diagnostics",
+            "query": {},
+            "headers": {"Content-Type": "application/json"},
+            "json": {},
+        },
+        "response_schema": "response/lsp_diagnostics.schema.json",
+    },
+    {
+        "id": "post_lsp_diagnostics_oversize",
+        "description": "POST /lsp/diagnostics with a 256 KiB+ source: 413 SOURCE_TOO_LARGE.",
+        "group": "base",
+        "order": 680,
+        "route": "POST /lsp/diagnostics",
+        "app": "main",
+        "request": {
+            "method": "POST",
+            "path": "/lsp/diagnostics",
+            "query": {},
+            "headers": {"Content-Type": "application/json"},
+            "json": {"source": "$OVERSIZE_SOURCE"},
+        },
+        "response_schema": "response/lsp_diagnostics.schema.json",
+    },
+    {
+        "id": "post_lsp_preevaluate_success",
+        "description": "POST /lsp/preevaluate is the same handler as /lsp/diagnostics.",
+        "group": "base",
+        "order": 690,
+        "route": "POST /lsp/preevaluate",
+        "app": "main",
+        "request": {
+            "method": "POST",
+            "path": "/lsp/preevaluate",
+            "query": {},
+            "headers": {"Content-Type": "application/json"},
+            "json": {"source": LSP_SOURCE},
+        },
+        "response_schema": "response/lsp_diagnostics.schema.json",
+    },
+    {
+        "id": "post_lsp_preevaluate_missing_source",
+        "description": "POST /lsp/preevaluate without source: 400 source string required.",
+        "group": "base",
+        "order": 700,
+        "route": "POST /lsp/preevaluate",
+        "app": "main",
+        "request": {
+            "method": "POST",
+            "path": "/lsp/preevaluate",
+            "query": {},
+            "headers": {"Content-Type": "application/json"},
+            "json": {},
+        },
+        "response_schema": "response/lsp_diagnostics.schema.json",
+    },
+    {
+        "id": "post_lsp_convert_v4",
+        "description": "POST /lsp/convert rewrites a v4 study to v6 and reports changed true.",
+        "group": "base",
+        "order": 710,
+        "route": "POST /lsp/convert",
+        "app": "main",
+        "request": {
+            "method": "POST",
+            "path": "/lsp/convert",
+            "query": {},
+            "headers": {"Content-Type": "application/json"},
+            "json": {"source": LSP_CONVERT_V4_SOURCE},
+        },
+        "response_schema": "response/lsp_convert.schema.json",
+    },
+    {
+        "id": "post_lsp_convert_v6",
+        "description": "POST /lsp/convert on a v6 script reports changed false.",
+        "group": "base",
+        "order": 720,
+        "route": "POST /lsp/convert",
+        "app": "main",
+        "request": {
+            "method": "POST",
+            "path": "/lsp/convert",
+            "query": {},
+            "headers": {"Content-Type": "application/json"},
+            "json": {"source": LSP_SOURCE},
+        },
+        "response_schema": "response/lsp_convert.schema.json",
+    },
+    {
+        "id": "post_lsp_convert_missing_source",
+        "description": "POST /lsp/convert without source: 400 source string required.",
+        "group": "base",
+        "order": 730,
+        "route": "POST /lsp/convert",
+        "app": "main",
+        "request": {
+            "method": "POST",
+            "path": "/lsp/convert",
+            "query": {},
+            "headers": {"Content-Type": "application/json"},
+            "json": {},
+        },
+        "response_schema": "response/lsp_convert.schema.json",
+    },
+
+    # ── base group: Git OAuth device proxy (phase 0d) ─────────────────────
+    {
+        "id": "post_git_oauth_start_missing_client",
+        "description": "POST /api/git/oauth/device/start without clientId/env: 400 NO_CLIENT_ID.",
+        "group": "base",
+        "order": 740,
+        "route": "POST /api/git/oauth/device/start",
+        "app": "main",
+        "request": {
+            "method": "POST",
+            "path": "/api/git/oauth/device/start",
+            "query": {},
+            "headers": {"Content-Type": "application/json"},
+            "json": {},
+        },
+        "response_schema": "response/oauth_start.schema.json",
+    },
+    {
+        "id": "post_git_oauth_start_success",
+        "description": "POST /api/git/oauth/device/start with the fake upstream returns a device-code envelope.",
+        "group": "base",
+        "order": 750,
+        "route": "POST /api/git/oauth/device/start",
+        "app": "main",
+        "request": {
+            "method": "POST",
+            "path": "/api/git/oauth/device/start",
+            "query": {},
+            "headers": {"Content-Type": "application/json"},
+            "json": {"clientId": "$OAUTH_CLIENT_ID"},
+        },
+        "response_schema": "response/oauth_start.schema.json",
+        "fake": {"oauth": "start_success"},
+    },
+    {
+        "id": "post_git_oauth_start_upstream_error",
+        "description": "POST /api/git/oauth/device/start with a failing fake upstream: 502 OAUTH_UPSTREAM.",
+        "group": "base",
+        "order": 760,
+        "route": "POST /api/git/oauth/device/start",
+        "app": "main",
+        "request": {
+            "method": "POST",
+            "path": "/api/git/oauth/device/start",
+            "query": {},
+            "headers": {"Content-Type": "application/json"},
+            "json": {"clientId": "$OAUTH_CLIENT_ID"},
+        },
+        "response_schema": "response/oauth_start.schema.json",
+        "fake": {"oauth": "start_error"},
+    },
+    {
+        "id": "post_git_oauth_poll_missing_client",
+        "description": "POST /api/git/oauth/device/poll without clientId/env: 400 NO_CLIENT_ID.",
+        "group": "base",
+        "order": 770,
+        "route": "POST /api/git/oauth/device/poll",
+        "app": "main",
+        "request": {
+            "method": "POST",
+            "path": "/api/git/oauth/device/poll",
+            "query": {},
+            "headers": {"Content-Type": "application/json"},
+            "json": {},
+        },
+        "response_schema": "response/oauth_poll.schema.json",
+    },
+    {
+        "id": "post_git_oauth_poll_missing_device_code",
+        "description": "POST /api/git/oauth/device/poll without device_code: 400 BAD_REQUEST.",
+        "group": "base",
+        "order": 780,
+        "route": "POST /api/git/oauth/device/poll",
+        "app": "main",
+        "request": {
+            "method": "POST",
+            "path": "/api/git/oauth/device/poll",
+            "query": {},
+            "headers": {"Content-Type": "application/json"},
+            "json": {"clientId": "$OAUTH_CLIENT_ID"},
+        },
+        "response_schema": "response/oauth_poll.schema.json",
+    },
+    {
+        "id": "post_git_oauth_poll_pending",
+        "description": "POST /api/git/oauth/device/poll with a pending fake upstream: 200 status pending.",
+        "group": "base",
+        "order": 790,
+        "route": "POST /api/git/oauth/device/poll",
+        "app": "main",
+        "request": {
+            "method": "POST",
+            "path": "/api/git/oauth/device/poll",
+            "query": {},
+            "headers": {"Content-Type": "application/json"},
+            "json": {
+                "clientId": "$OAUTH_CLIENT_ID",
+                "device_code": "$OAUTH_DEVICE_CODE",
+            },
+        },
+        "response_schema": "response/oauth_poll.schema.json",
+        "fake": {"oauth": "poll_pending"},
+    },
+    {
+        "id": "post_git_oauth_poll_success",
+        "description": "POST /api/git/oauth/device/poll with an approved fake upstream: 200 success.",
+        "group": "base",
+        "order": 800,
+        "route": "POST /api/git/oauth/device/poll",
+        "app": "main",
+        "request": {
+            "method": "POST",
+            "path": "/api/git/oauth/device/poll",
+            "query": {},
+            "headers": {"Content-Type": "application/json"},
+            "json": {
+                "clientId": "$OAUTH_CLIENT_ID",
+                "device_code": "$OAUTH_DEVICE_CODE",
+            },
+        },
+        "response_schema": "response/oauth_poll.schema.json",
+        "fake": {"oauth": "poll_success"},
+    },
+    {
+        "id": "post_git_oauth_poll_upstream_error",
+        "description": "POST /api/git/oauth/device/poll with an empty fake upstream: 502 OAUTH_UPSTREAM.",
+        "group": "base",
+        "order": 810,
+        "route": "POST /api/git/oauth/device/poll",
+        "app": "main",
+        "request": {
+            "method": "POST",
+            "path": "/api/git/oauth/device/poll",
+            "query": {},
+            "headers": {"Content-Type": "application/json"},
+            "json": {
+                "clientId": "$OAUTH_CLIENT_ID",
+                "device_code": "$OAUTH_DEVICE_CODE",
+            },
+        },
+        "response_schema": "response/oauth_poll.schema.json",
+        "fake": {"oauth": "poll_error"},
+    },
+
+    # ── datafeed group: standalone datafeed app (phase 0d) ───────────────
+    {
+        "id": "get_datafeed_health",
+        "description": "GET /datafeed/health on the standalone app: ok, ccxt false, no sessions.",
+        "group": "datafeed",
+        "order": 900,
+        "route": "GET /datafeed/health",
+        "app": "datafeed",
+        "request": {"method": "GET", "path": "/datafeed/health", "query": {}, "headers": {}, "json": None},
+        "response_schema": "response/datafeed_health.schema.json",
+    },
+    {
+        "id": "get_datafeed_ohlcv_missing_exchange",
+        "description": "GET /datafeed/ohlcv without exchange: 400 exchange and symbol are required.",
+        "group": "datafeed",
+        "order": 910,
+        "route": "GET /datafeed/ohlcv",
+        "app": "datafeed",
+        "request": {"method": "GET", "path": "/datafeed/ohlcv", "query": {}, "headers": {}, "json": None},
+        "response_schema": None,
+    },
+    {
+        "id": "get_datafeed_ohlcv_missing_symbol",
+        "description": "GET /datafeed/ohlcv without symbol: 400 exchange and symbol are required.",
+        "group": "datafeed",
+        "order": 920,
+        "route": "GET /datafeed/ohlcv",
+        "app": "datafeed",
+        "request": {
+            "method": "GET",
+            "path": "/datafeed/ohlcv",
+            "query": {"exchange": DATAFEED_EXCHANGE},
+            "headers": {},
+            "json": None,
+        },
+        "response_schema": None,
+    },
+    {
+        "id": "get_datafeed_ohlcv_provider_unavailable",
+        "description": "GET /datafeed/ohlcv with a missing provider: 503 Data provider not installed.",
+        "group": "datafeed",
+        "order": 930,
+        "route": "GET /datafeed/ohlcv",
+        "app": "datafeed",
+        "request": {
+            "method": "GET",
+            "path": "/datafeed/ohlcv",
+            "query": {
+                "exchange": DATAFEED_EXCHANGE,
+                "symbol": DATAFEED_SYMBOL,
+                "timeframe": "1h",
+            },
+            "headers": {},
+            "json": None,
+        },
+        "response_schema": None,
+        "fake": {"datafeed_provider": "none"},
+    },
+    {
+        "id": "get_datafeed_ohlcv_provider_failure",
+        "description": "GET /datafeed/ohlcv with a failing provider: 502 Failed to fetch OHLCV data.",
+        "group": "datafeed",
+        "order": 940,
+        "route": "GET /datafeed/ohlcv",
+        "app": "datafeed",
+        "request": {
+            "method": "GET",
+            "path": "/datafeed/ohlcv",
+            "query": {
+                "exchange": DATAFEED_EXCHANGE,
+                "symbol": DATAFEED_SYMBOL,
+                "timeframe": "1h",
+            },
+            "headers": {},
+            "json": None,
+        },
+        "response_schema": None,
+        "fake": {"datafeed_provider": "failing"},
+    },
+    {
+        "id": "get_datafeed_ohlcv_success",
+        "description": "GET /datafeed/ohlcv with the fixed provider returns the five fixture bars.",
+        "group": "datafeed",
+        "order": 950,
+        "route": "GET /datafeed/ohlcv",
+        "app": "datafeed",
+        "request": {
+            "method": "GET",
+            "path": "/datafeed/ohlcv",
+            "query": {
+                "exchange": DATAFEED_EXCHANGE,
+                "symbol": DATAFEED_SYMBOL,
+                "timeframe": "1h",
+                "limit": "10",
+            },
+            "headers": {},
+            "json": None,
+        },
+        "response_schema": "response/datafeed_bars.schema.json",
+        "fake": {"datafeed_provider": "fixed"},
+    },
+    {
+        "id": "get_datafeed_markets_missing_exchange",
+        "description": "GET /datafeed/markets without exchange: 400 exchange is required.",
+        "group": "datafeed",
+        "order": 960,
+        "route": "GET /datafeed/markets",
+        "app": "datafeed",
+        "request": {"method": "GET", "path": "/datafeed/markets", "query": {}, "headers": {}, "json": None},
+        "response_schema": None,
+    },
+    {
+        "id": "get_datafeed_markets_provider_failure",
+        "description": "GET /datafeed/markets with a failing provider: 502 Failed to fetch market data.",
+        "group": "datafeed",
+        "order": 970,
+        "route": "GET /datafeed/markets",
+        "app": "datafeed",
+        "request": {
+            "method": "GET",
+            "path": "/datafeed/markets",
+            "query": {"exchange": DATAFEED_EXCHANGE},
+            "headers": {},
+            "json": None,
+        },
+        "response_schema": None,
+        "fake": {"datafeed_provider": "failing"},
+    },
+    {
+        "id": "get_datafeed_markets_success",
+        "description": "GET /datafeed/markets with the fixed provider returns two simplified markets.",
+        "group": "datafeed",
+        "order": 980,
+        "route": "GET /datafeed/markets",
+        "app": "datafeed",
+        "request": {
+            "method": "GET",
+            "path": "/datafeed/markets",
+            "query": {"exchange": DATAFEED_EXCHANGE},
+            "headers": {},
+            "json": None,
+        },
+        "response_schema": "response/datafeed_markets.schema.json",
+        "fake": {"datafeed_provider": "fixed"},
+    },
+    {
+        "id": "post_datafeed_session_bind",
+        "description": "POST /datafeed/session binds a fake inline credential: 204 empty.",
+        "group": "datafeed",
+        "order": 990,
+        "route": "POST /datafeed/session",
+        "app": "datafeed",
+        "request": {
+            "method": "POST",
+            "path": "/datafeed/session",
+            "query": {},
+            "headers": {"Content-Type": "application/json", "Authorization": "Bearer $API_KEY"},
+            "json": {
+                "exchange": DATAFEED_EXCHANGE,
+                "apiKey": "$DATAFEED_API_KEY",
+                "secret": "$DATAFEED_SECRET",
+            },
+        },
+        "response_schema": None,
+    },
+    {
+        "id": "get_datafeed_health_after_bind",
+        "description": "GET /datafeed/health after the bind lists contractex in active_sessions.",
+        "group": "datafeed",
+        "order": 1000,
+        "route": "GET /datafeed/health",
+        "app": "datafeed",
+        "request": {"method": "GET", "path": "/datafeed/health", "query": {}, "headers": {}, "json": None},
+        "response_schema": "response/datafeed_health.schema.json",
+    },
+    {
+        "id": "delete_datafeed_session",
+        "description": "DELETE /datafeed/session?exchange=contractex unbinds: 204 empty.",
+        "group": "datafeed",
+        "order": 1010,
+        "route": "DELETE /datafeed/session",
+        "app": "datafeed",
+        "request": {
+            "method": "DELETE",
+            "path": "/datafeed/session",
+            "query": {"exchange": DATAFEED_EXCHANGE},
+            "headers": {"Authorization": "Bearer $API_KEY"},
+            "json": None,
+        },
+        "response_schema": None,
+    },
+    {
+        "id": "get_datafeed_health_after_unbind",
+        "description": "GET /datafeed/health after unbind has an empty active_sessions list.",
+        "group": "datafeed",
+        "order": 1020,
+        "route": "GET /datafeed/health",
+        "app": "datafeed",
+        "request": {"method": "GET", "path": "/datafeed/health", "query": {}, "headers": {}, "json": None},
+        "response_schema": "response/datafeed_health.schema.json",
+    },
+    {
+        "id": "post_datafeed_session_no_credentials",
+        "description": "POST /datafeed/session for an exchange with no inline/env credentials: 404.",
+        "group": "datafeed",
+        "order": 1030,
+        "route": "POST /datafeed/session",
+        "app": "datafeed",
+        "request": {
+            "method": "POST",
+            "path": "/datafeed/session",
+            "query": {},
+            "headers": {"Content-Type": "application/json", "Authorization": "Bearer $API_KEY"},
+            "json": {"exchange": DATAFEED_EXCHANGE},
+        },
+        "response_schema": None,
+    },
+    {
+        "id": "post_datafeed_session_missing_exchange",
+        "description": "POST /datafeed/session without exchange: 400 exchange is required.",
+        "group": "datafeed",
+        "order": 1040,
+        "route": "POST /datafeed/session",
+        "app": "datafeed",
+        "request": {
+            "method": "POST",
+            "path": "/datafeed/session",
+            "query": {},
+            "headers": {"Content-Type": "application/json", "Authorization": "Bearer $API_KEY"},
+            "json": {"apiKey": "$DATAFEED_API_KEY", "secret": "$DATAFEED_SECRET"},
+        },
+        "response_schema": None,
+    },
+    {
+        "id": "delete_datafeed_session_missing_exchange",
+        "description": "DELETE /datafeed/session without exchange/cred: 400 exchange is required.",
+        "group": "datafeed",
+        "order": 1050,
+        "route": "DELETE /datafeed/session",
+        "app": "datafeed",
+        "request": {
+            "method": "DELETE",
+            "path": "/datafeed/session",
+            "query": {},
+            "headers": {"Authorization": "Bearer $API_KEY"},
+            "json": None,
+        },
+        "response_schema": None,
+    },
+    {
+        "id": "post_datafeed_session_unauthorized",
+        "description": "POST /datafeed/session without a key: 401 UNAUTHORIZED.",
+        "group": "datafeed",
+        "order": 1060,
+        "route": "POST /datafeed/session",
+        "app": "datafeed",
+        "request": {
+            "method": "POST",
+            "path": "/datafeed/session",
+            "query": {},
+            "headers": {"Content-Type": "application/json"},
+            "json": {
+                "exchange": DATAFEED_EXCHANGE,
+                "apiKey": "$DATAFEED_API_KEY",
+                "secret": "$DATAFEED_SECRET",
+            },
+        },
+        "response_schema": None,
+    },
+    {
+        "id": "get_datafeed_root",
+        "description": "GET / on the standalone datafeed app returns the health payload.",
+        "group": "datafeed",
+        "order": 1070,
+        "route": "GET /",
+        "app": "datafeed",
+        "request": {"method": "GET", "path": "/", "query": {}, "headers": {}, "json": None},
+        "response_schema": "response/datafeed_health.schema.json",
+    },
 ]
 
 # ---------------------------------------------------------------------------
-# Normalization rules (version 2)
+# Normalization rules (version 4)
 #
 # Key-based:
 #   timestamp/rendered_at/completed_at/created_at/last_used/updated_at/
@@ -947,6 +1762,10 @@ CASE_SPECS: list[dict[str, Any]] = [
 #   session_id               -> <session_id>
 #   key_id                   -> <key_id>
 #   api_key                  -> <api_key>
+#   device_code              -> <device_code>
+#   user_code                -> <user_code>
+#   access_token             -> <access_token>
+#   refresh_token            -> <refresh_token>
 #   message                  -> <message>  (presence/type only; never text)
 #   *_ms, ms, total_ms, prewarm_ms, idle_seconds -> <duration>
 #   disk_cache_dir           -> <path>
@@ -968,6 +1787,12 @@ DURATION_KEYS = {"idle_seconds", "total_ms", "ms", "prewarm_ms"}
 PATH_KEYS = {"disk_cache_dir"}
 COUNT_KEYS = {"source_entries", "ir_entries", "persisted", "shared", "sessions"}
 SECRET_KEYS = {"api_key", "session_id", "key_id"}
+OAUTH_SECRET_KEYS = {
+    "device_code": "<device_code>",
+    "user_code": "<user_code>",
+    "access_token": "<access_token>",
+    "refresh_token": "<refresh_token>",
+}
 
 
 def _normalize_scalar(value: Any, tmp_root: Path | None) -> Any:
@@ -1012,6 +1837,8 @@ def normalize(value: Any, tmp_root: Path | None = None, key: str | None = None) 
         return None if value is None else "<key_id>"
     if key == "api_key":
         return None if value is None else "<api_key>"
+    if key in OAUTH_SECRET_KEYS:
+        return None if value is None else OAUTH_SECRET_KEYS[key]
     if key == "message":
         return None if value is None else "<message>"
     if key in DURATION_KEYS or (key is not None and key.endswith("_ms")):
@@ -1106,6 +1933,14 @@ def prepare_oracle_env(tmp_root: Path, oracle_root: Path, group: str = "base") -
         "FREE_TIER_LIMITS": "0",
         "ALLOW_API_KEY_QUERY": "0",
         "PYNE_FEED_SOURCE": "internal",
+        # Phase 0d: OAuth has no env client id, so the missing-client cases
+        # are honest; the fake HTTP client is the only upstream.  The LSP rate
+        # limit is pinned high enough for the corpus and the 429 branch is
+        # explicitly out of scope.
+        "GITHUB_OAUTH_CLIENT_ID": "",
+        "GITLAB_OAUTH_CLIENT_ID": "",
+        "LSP_RATE_LIMIT": "120",
+        "LSP_RATE_WINDOW_SEC": "60",
         # Admin is explicit per group: set for minting, empty for fail-closed.
         "ADMIN_TOKEN": GROUP_CONFIGS[group]["ADMIN_TOKEN"],
         # Keep the compile disk cache under the temp root.
@@ -1124,6 +1959,29 @@ def import_oracle(oracle_root: Path):
 
     app.config.update(TESTING=True)
     return app
+
+
+def import_datafeed_app(oracle_root: Path):
+    """Import the standalone datafeed app; no server is started.
+
+    The datafeed group must not reuse the main app: the standalone process is
+    the deployment target for ``/datafeed/*`` and owns its own RAM session
+    table.  ``create_app`` registers the same blueprint plus ``GET /``.
+    """
+    root = str(oracle_root)
+    if root not in sys.path:
+        sys.path.insert(0, root)
+    from backend.datafeed_app import create_app  # noqa: PLC0415 - deliberate late import
+
+    app = create_app()
+    app.config.update(TESTING=True)
+    return app
+
+
+def import_app_for_group(group: str, oracle_root: Path):
+    if GROUP_CONFIGS[group].get("app") == "datafeed":
+        return import_datafeed_app(oracle_root)
+    return import_oracle(oracle_root)
 
 
 # ---------------------------------------------------------------------------
@@ -1220,7 +2078,16 @@ def apply_extract(spec: dict, payload: Any, ctx: dict[str, Any]) -> None:
 def assert_no_secrets(record: dict, ctx: dict[str, Any], case_id: str) -> None:
     secrets = [
         str(ctx[name])
-        for name in ("API_KEY", "LEGACY_API_KEY", "KEY_ID", "SESSION_ID", "DATA_SESSION_ID")
+        for name in (
+            "API_KEY",
+            "LEGACY_API_KEY",
+            "KEY_ID",
+            "SESSION_ID",
+            "DATA_SESSION_ID",
+            "OAUTH_DEVICE_CODE",
+            "DATAFEED_API_KEY",
+            "DATAFEED_SECRET",
+        )
         if ctx.get(name)
     ]
 
@@ -1293,19 +2160,26 @@ def _fixture_ctx(fixtures: dict[str, Any]) -> dict[str, Any]:
         ctx["KEY_ID"] = fixtures["key_id"]
     if fixtures.get("legacy_api_key"):
         ctx["LEGACY_API_KEY"] = fixtures["legacy_api_key"]
+    # Phase-0d placeholders: fake values, resolved in memory only.
+    ctx["OAUTH_CLIENT_ID"] = OAUTH_CLIENT_ID
+    ctx["OAUTH_DEVICE_CODE"] = OAUTH_DEVICE_CODE
+    ctx["DATAFEED_API_KEY"] = DATAFEED_API_KEY
+    ctx["DATAFEED_SECRET"] = DATAFEED_SECRET
+    ctx["OVERSIZE_SOURCE"] = OVERSIZE_SOURCE
     return ctx
 
 
 def _run_cases(cases: list[dict], group: str, tmp_root: Path, oracle_root: Path,
                fixtures: dict[str, Any]) -> list[dict]:
     prepare_oracle_env(tmp_root, oracle_root, group)
-    app = import_oracle(oracle_root)
-    install_provider_fake()
+    app = import_app_for_group(group, oracle_root)
+    _install_group_fakes(group)
     client = app.test_client()
     ctx: dict[str, Any] = _fixture_ctx(fixtures)
 
     records: list[dict] = []
     for spec in cases:
+        apply_case_fake(spec)
         request = substitute(spec["request"], ctx)
         resp = replay(client, request)
         raw = resp.get_json(silent=True)
@@ -1319,6 +2193,7 @@ def _run_cases(cases: list[dict], group: str, tmp_root: Path, oracle_root: Path,
             "group": spec["group"],
             "order": spec["order"],
             "route": spec["route"],
+            "app": spec.get("app", "main"),
             "request": spec["request"],
             "expected": response_record(resp, tmp_root),
             "response_schema": spec.get("response_schema"),
@@ -1348,13 +2223,14 @@ def capture_group(group: str, out_path: Path, oracle_root: Path, tmp_root: Path)
 def replay_group(group: str, out_path: Path, oracle_root: Path, tmp_root: Path) -> None:
     fixtures = load_fixtures(tmp_root)
     prepare_oracle_env(tmp_root, oracle_root, group)
-    app = import_oracle(oracle_root)
-    install_provider_fake()
+    app = import_app_for_group(group, oracle_root)
+    _install_group_fakes(group)
     client = app.test_client()
     ctx: dict[str, Any] = _fixture_ctx(fixtures)
 
     actual: dict[str, dict] = {}
     for spec in _group_cases(group):
+        apply_case_fake(spec)
         request = substitute(spec["request"], ctx)
         resp = replay(client, request)
         raw = resp.get_json(silent=True)
@@ -1443,8 +2319,8 @@ def capture(cases: list[dict], out_dir: Path, oracle_root: Path, tmp_root: Path)
     write_corpus(ws_records)
 
     index = {
-        "contract": "pyne-zig backend phase 0c cases",
-        "version": 3,
+        "contract": "pyne-zig backend phase 0d cases",
+        "version": 4,
         "normalization": NORMALIZATION,
         "no_network": True,
         "oracle": "Flask app.test_client()",
@@ -1456,6 +2332,7 @@ def capture(cases: list[dict], out_dir: Path, oracle_root: Path, tmp_root: Path)
                 "group": record["group"],
                 "order": record["order"],
                 "route": record["route"],
+                "app": record.get("app", "main"),
                 "response_schema": record.get("response_schema"),
             }
             for record in records
@@ -1472,7 +2349,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--oracle-root", default=None, help="pynescript checkout root")
     parser.add_argument("--out", default=str(CASES_DIR), help="case output directory")
     parser.add_argument("--tmp-root", default=os.environ.get("OO_CONTRACT_TMP", str(DEFAULT_TMP_ROOT)),
-                        help="temp/cache root (default /mnt/data/tmp/oo-p0b)")
+                        help="temp/cache root (default /mnt/data/tmp/oo-p0d)")
     parser.add_argument("--capture-group", default=None, help=argparse.SUPPRESS)
     parser.add_argument("--replay-group", default=None, help=argparse.SUPPRESS)
     parser.add_argument("--group-out", default=None, help=argparse.SUPPRESS)

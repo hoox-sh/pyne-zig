@@ -4,6 +4,7 @@
   "group": "base",
   "order": 370,
   "route": "POST /auth/validate",
+  "app": "main",
   "request": {
     "method": "POST",
     "path": "/auth/validate",
@@ -27,5 +28,5 @@
     }
   },
   "response_schema": "response/auth_validate.schema.json",
-  "normalization": "rules-v2"
+  "normalization": "rules-v4"
 }

@@ -4,6 +4,7 @@
   "group": "base",
   "order": 550,
   "route": "POST /data/series/fetch",
+  "app": "main",
   "request": {
     "method": "POST",
     "path": "/data/series/fetch",
@@ -29,5 +30,5 @@
     }
   },
   "response_schema": "response/data_series_fetch.schema.json",
-  "normalization": "rules-v2"
+  "normalization": "rules-v4"
 }

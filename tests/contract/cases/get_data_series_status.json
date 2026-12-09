@@ -4,6 +4,7 @@
   "group": "base",
   "order": 420,
   "route": "GET /data/series",
+  "app": "main",
   "request": {
     "method": "GET",
     "path": "/data/series",
@@ -32,5 +33,5 @@
     }
   },
   "response_schema": "response/data_series_status.schema.json",
-  "normalization": "rules-v2"
+  "normalization": "rules-v4"
 }

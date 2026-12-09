@@ -1,0 +1,29 @@
+{
+  "id": "post_lsp_diagnostics_missing_source",
+  "description": "POST /lsp/diagnostics without source: 400 source string required.",
+  "group": "base",
+  "order": 670,
+  "route": "POST /lsp/diagnostics",
+  "app": "main",
+  "request": {
+    "method": "POST",
+    "path": "/lsp/diagnostics",
+    "query": {},
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "json": {}
+  },
+  "expected": {
+    "status": 400,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "message": "<message>",
+      "status": "error"
+    }
+  },
+  "response_schema": "response/lsp_diagnostics.schema.json",
+  "normalization": "rules-v4"
+}

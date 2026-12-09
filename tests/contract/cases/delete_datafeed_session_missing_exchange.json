@@ -1,0 +1,28 @@
+{
+  "id": "delete_datafeed_session_missing_exchange",
+  "description": "DELETE /datafeed/session without exchange/cred: 400 exchange is required.",
+  "group": "datafeed",
+  "order": 1050,
+  "route": "DELETE /datafeed/session",
+  "app": "datafeed",
+  "request": {
+    "method": "DELETE",
+    "path": "/datafeed/session",
+    "query": {},
+    "headers": {
+      "Authorization": "Bearer $API_KEY"
+    },
+    "json": null
+  },
+  "expected": {
+    "status": 400,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "error": "exchange is required"
+    }
+  },
+  "response_schema": null,
+  "normalization": "rules-v4"
+}

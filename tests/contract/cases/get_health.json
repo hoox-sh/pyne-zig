@@ -4,6 +4,7 @@
   "group": "base",
   "order": 110,
   "route": "GET /",
+  "app": "main",
   "request": {
     "method": "GET",
     "path": "/",
@@ -96,5 +97,5 @@
     }
   },
   "response_schema": "response/health.schema.json",
-  "normalization": "rules-v2"
+  "normalization": "rules-v4"
 }

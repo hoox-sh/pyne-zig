@@ -4,6 +4,7 @@
   "group": "base",
   "order": 100,
   "route": "GET /stats",
+  "app": "main",
   "request": {
     "method": "GET",
     "path": "/stats",
@@ -70,5 +71,5 @@
     }
   },
   "response_schema": "response/stats.schema.json",
-  "normalization": "rules-v2"
+  "normalization": "rules-v4"
 }

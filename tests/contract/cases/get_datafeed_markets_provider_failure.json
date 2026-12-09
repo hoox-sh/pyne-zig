@@ -1,0 +1,28 @@
+{
+  "id": "get_datafeed_markets_provider_failure",
+  "description": "GET /datafeed/markets with a failing provider: 502 Failed to fetch market data.",
+  "group": "datafeed",
+  "order": 970,
+  "route": "GET /datafeed/markets",
+  "app": "datafeed",
+  "request": {
+    "method": "GET",
+    "path": "/datafeed/markets",
+    "query": {
+      "exchange": "contractex"
+    },
+    "headers": {},
+    "json": null
+  },
+  "expected": {
+    "status": 502,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "error": "Failed to fetch market data"
+    }
+  },
+  "response_schema": null,
+  "normalization": "rules-v4"
+}

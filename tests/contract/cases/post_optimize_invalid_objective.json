@@ -4,6 +4,7 @@
   "group": "base",
   "order": 180,
   "route": "POST /optimize",
+  "app": "main",
   "request": {
     "method": "POST",
     "path": "/optimize",
@@ -106,5 +107,5 @@
     }
   },
   "response_schema": "response/optimize.schema.json",
-  "normalization": "rules-v2"
+  "normalization": "rules-v4"
 }

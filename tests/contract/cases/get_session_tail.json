@@ -4,6 +4,7 @@
   "group": "base",
   "order": 240,
   "route": "GET /session/<session_id>/tail",
+  "app": "main",
   "request": {
     "method": "GET",
     "path": "/session/$SESSION_ID/tail",
@@ -43,5 +44,5 @@
     }
   },
   "response_schema": "response/session_tail.schema.json",
-  "normalization": "rules-v2"
+  "normalization": "rules-v4"
 }

@@ -1,0 +1,34 @@
+{
+  "id": "post_datafeed_session_unauthorized",
+  "description": "POST /datafeed/session without a key: 401 UNAUTHORIZED.",
+  "group": "datafeed",
+  "order": 1060,
+  "route": "POST /datafeed/session",
+  "app": "datafeed",
+  "request": {
+    "method": "POST",
+    "path": "/datafeed/session",
+    "query": {},
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "json": {
+      "exchange": "contractex",
+      "apiKey": "$DATAFEED_API_KEY",
+      "secret": "$DATAFEED_SECRET"
+    }
+  },
+  "expected": {
+    "status": 401,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "code": "UNAUTHORIZED",
+      "message": "<message>",
+      "status": "error"
+    }
+  },
+  "response_schema": null,
+  "normalization": "rules-v4"
+}

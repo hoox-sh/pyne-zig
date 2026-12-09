@@ -1,0 +1,33 @@
+{
+  "id": "post_lsp_preevaluate_success",
+  "description": "POST /lsp/preevaluate is the same handler as /lsp/diagnostics.",
+  "group": "base",
+  "order": 690,
+  "route": "POST /lsp/preevaluate",
+  "app": "main",
+  "request": {
+    "method": "POST",
+    "path": "/lsp/preevaluate",
+    "query": {},
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "json": {
+      "source": "//@version=6\nindicator(\"Contract\")\nplot(close)\n"
+    }
+  },
+  "expected": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "diagnostics": [],
+      "ok": true,
+      "source": "lsp",
+      "status": "success"
+    }
+  },
+  "response_schema": "response/lsp_diagnostics.schema.json",
+  "normalization": "rules-v4"
+}

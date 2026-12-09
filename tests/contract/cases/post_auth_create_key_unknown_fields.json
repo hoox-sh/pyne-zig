@@ -4,6 +4,7 @@
   "group": "admin",
   "order": 40,
   "route": "POST /auth/create_key",
+  "app": "main",
   "request": {
     "method": "POST",
     "path": "/auth/create_key",
@@ -29,5 +30,5 @@
     }
   },
   "response_schema": "response/auth_create.schema.json",
-  "normalization": "rules-v2"
+  "normalization": "rules-v4"
 }

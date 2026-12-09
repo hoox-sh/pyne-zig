@@ -1,0 +1,34 @@
+{
+  "id": "post_lsp_convert_v4",
+  "description": "POST /lsp/convert rewrites a v4 study to v6 and reports changed true.",
+  "group": "base",
+  "order": 710,
+  "route": "POST /lsp/convert",
+  "app": "main",
+  "request": {
+    "method": "POST",
+    "path": "/lsp/convert",
+    "query": {},
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "json": {
+      "source": "//@version=4\nstudy(\"Contract\")\nplot(close)\n"
+    }
+  },
+  "expected": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "changed": true,
+      "from_version": 4,
+      "source": "//@version=6\nindicator(\"Contract\")\nplot(close)\n",
+      "status": "success",
+      "to_version": 6
+    }
+  },
+  "response_schema": "response/lsp_convert.schema.json",
+  "normalization": "rules-v4"
+}

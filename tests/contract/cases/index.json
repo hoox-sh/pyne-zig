@@ -1,12 +1,13 @@
 {
-  "contract": "pyne-zig backend phase 0c cases",
-  "version": 3,
-  "normalization": "rules-v2",
+  "contract": "pyne-zig backend phase 0d cases",
+  "version": 4,
+  "normalization": "rules-v4",
   "no_network": true,
   "oracle": "Flask app.test_client()",
   "groups": [
     "admin",
-    "base"
+    "base",
+    "datafeed"
   ],
   "cases": [
     {
@@ -15,6 +16,7 @@
       "group": "admin",
       "order": 10,
       "route": "POST /auth/create_key",
+      "app": "main",
       "response_schema": "response/auth_create.schema.json"
     },
     {
@@ -23,6 +25,7 @@
       "group": "admin",
       "order": 20,
       "route": "POST /auth/create_key",
+      "app": "main",
       "response_schema": "response/auth_create.schema.json"
     },
     {
@@ -31,6 +34,7 @@
       "group": "admin",
       "order": 30,
       "route": "POST /auth/create_key",
+      "app": "main",
       "response_schema": "response/auth_create.schema.json"
     },
     {
@@ -39,6 +43,7 @@
       "group": "admin",
       "order": 40,
       "route": "POST /auth/create_key",
+      "app": "main",
       "response_schema": "response/auth_create.schema.json"
     },
     {
@@ -47,6 +52,7 @@
       "group": "base",
       "order": 100,
       "route": "GET /stats",
+      "app": "main",
       "response_schema": "response/stats.schema.json"
     },
     {
@@ -55,6 +61,7 @@
       "group": "base",
       "order": 110,
       "route": "GET /",
+      "app": "main",
       "response_schema": "response/health.schema.json"
     },
     {
@@ -63,6 +70,7 @@
       "group": "base",
       "order": 120,
       "route": "GET /health",
+      "app": "main",
       "response_schema": "response/health.schema.json"
     },
     {
@@ -71,6 +79,7 @@
       "group": "base",
       "order": 130,
       "route": "POST /run",
+      "app": "main",
       "response_schema": "response/run.schema.json"
     },
     {
@@ -79,6 +88,7 @@
       "group": "base",
       "order": 140,
       "route": "POST /run",
+      "app": "main",
       "response_schema": "response/run.schema.json"
     },
     {
@@ -87,6 +97,7 @@
       "group": "base",
       "order": 150,
       "route": "POST /run/batch",
+      "app": "main",
       "response_schema": "response/run_batch.schema.json"
     },
     {
@@ -95,6 +106,7 @@
       "group": "base",
       "order": 160,
       "route": "POST /run/batch",
+      "app": "main",
       "response_schema": "response/run_batch.schema.json"
     },
     {
@@ -103,6 +115,7 @@
       "group": "base",
       "order": 170,
       "route": "POST /optimize",
+      "app": "main",
       "response_schema": "response/optimize.schema.json"
     },
     {
@@ -111,6 +124,7 @@
       "group": "base",
       "order": 180,
       "route": "POST /optimize",
+      "app": "main",
       "response_schema": "response/optimize.schema.json"
     },
     {
@@ -119,6 +133,7 @@
       "group": "base",
       "order": 190,
       "route": "POST /compile/prewarm",
+      "app": "main",
       "response_schema": "response/prewarm.schema.json"
     },
     {
@@ -127,6 +142,7 @@
       "group": "base",
       "order": 200,
       "route": "POST /session",
+      "app": "main",
       "response_schema": "common/session_envelope.schema.json"
     },
     {
@@ -135,6 +151,7 @@
       "group": "base",
       "order": 210,
       "route": "GET /session/<session_id>",
+      "app": "main",
       "response_schema": "response/session_status.schema.json"
     },
     {
@@ -143,6 +160,7 @@
       "group": "base",
       "order": 220,
       "route": "POST /session/<session_id>/tick",
+      "app": "main",
       "response_schema": "common/session_envelope.schema.json"
     },
     {
@@ -151,6 +169,7 @@
       "group": "base",
       "order": 230,
       "route": "POST /session/<session_id>/append",
+      "app": "main",
       "response_schema": "common/session_envelope.schema.json"
     },
     {
@@ -159,6 +178,7 @@
       "group": "base",
       "order": 240,
       "route": "GET /session/<session_id>/tail",
+      "app": "main",
       "response_schema": "response/session_tail.schema.json"
     },
     {
@@ -167,6 +187,7 @@
       "group": "base",
       "order": 250,
       "route": "POST /session/<session_id>/tick",
+      "app": "main",
       "response_schema": "common/session_envelope.schema.json"
     },
     {
@@ -175,6 +196,7 @@
       "group": "base",
       "order": 260,
       "route": "POST /session/<session_id>/append",
+      "app": "main",
       "response_schema": "common/session_envelope.schema.json"
     },
     {
@@ -183,6 +205,7 @@
       "group": "base",
       "order": 270,
       "route": "GET /session/<session_id>/tail",
+      "app": "main",
       "response_schema": "response/session_tail.schema.json"
     },
     {
@@ -191,6 +214,7 @@
       "group": "base",
       "order": 280,
       "route": "GET /session/<session_id>",
+      "app": "main",
       "response_schema": "response/session_status.schema.json"
     },
     {
@@ -199,6 +223,7 @@
       "group": "base",
       "order": 290,
       "route": "DELETE /session/<session_id>",
+      "app": "main",
       "response_schema": "response/session_delete.schema.json"
     },
     {
@@ -207,6 +232,7 @@
       "group": "base",
       "order": 300,
       "route": "GET /session/<session_id>",
+      "app": "main",
       "response_schema": "response/session_status.schema.json"
     },
     {
@@ -215,6 +241,7 @@
       "group": "base",
       "order": 310,
       "route": "DELETE /session/<session_id>",
+      "app": "main",
       "response_schema": "response/session_delete.schema.json"
     },
     {
@@ -223,6 +250,7 @@
       "group": "base",
       "order": 320,
       "route": "POST /session",
+      "app": "main",
       "response_schema": "common/session_envelope.schema.json"
     },
     {
@@ -231,6 +259,7 @@
       "group": "base",
       "order": 330,
       "route": "POST /auth/create_key",
+      "app": "main",
       "response_schema": "response/auth_create.schema.json"
     },
     {
@@ -239,6 +268,7 @@
       "group": "base",
       "order": 340,
       "route": "GET /auth/usage",
+      "app": "main",
       "response_schema": "response/auth_usage.schema.json"
     },
     {
@@ -247,6 +277,7 @@
       "group": "base",
       "order": 350,
       "route": "POST /auth/validate",
+      "app": "main",
       "response_schema": "response/auth_validate.schema.json"
     },
     {
@@ -255,6 +286,7 @@
       "group": "base",
       "order": 360,
       "route": "POST /auth/validate",
+      "app": "main",
       "response_schema": "response/auth_validate.schema.json"
     },
     {
@@ -263,6 +295,7 @@
       "group": "base",
       "order": 370,
       "route": "POST /auth/validate",
+      "app": "main",
       "response_schema": "response/auth_validate.schema.json"
     },
     {
@@ -271,6 +304,7 @@
       "group": "base",
       "order": 380,
       "route": "POST /auth/validate",
+      "app": "main",
       "response_schema": "response/auth_validate.schema.json"
     },
     {
@@ -279,6 +313,7 @@
       "group": "base",
       "order": 390,
       "route": "GET /auth/usage",
+      "app": "main",
       "response_schema": "response/auth_usage.schema.json"
     },
     {
@@ -287,6 +322,7 @@
       "group": "base",
       "order": 400,
       "route": "POST /data/series/provide",
+      "app": "main",
       "response_schema": "response/data_series_provide.schema.json"
     },
     {
@@ -295,6 +331,7 @@
       "group": "base",
       "order": 410,
       "route": "POST /data/series/provide",
+      "app": "main",
       "response_schema": "response/data_series_provide.schema.json"
     },
     {
@@ -303,6 +340,7 @@
       "group": "base",
       "order": 415,
       "route": "POST /data/series/fetch",
+      "app": "main",
       "response_schema": "response/data_series_fetch.schema.json"
     },
     {
@@ -311,6 +349,7 @@
       "group": "base",
       "order": 420,
       "route": "GET /data/series",
+      "app": "main",
       "response_schema": "response/data_series_status.schema.json"
     },
     {
@@ -319,6 +358,7 @@
       "group": "base",
       "order": 430,
       "route": "GET /data/series/bars",
+      "app": "main",
       "response_schema": "response/data_series_bars.schema.json"
     },
     {
@@ -327,6 +367,7 @@
       "group": "base",
       "order": 440,
       "route": "POST /data/session",
+      "app": "main",
       "response_schema": "response/data_session.schema.json"
     },
     {
@@ -335,6 +376,7 @@
       "group": "base",
       "order": 450,
       "route": "POST /data/session/<session_id>/tick",
+      "app": "main",
       "response_schema": "common/session_envelope.schema.json"
     },
     {
@@ -343,6 +385,7 @@
       "group": "base",
       "order": 460,
       "route": "POST /data/session/<session_id>/tick",
+      "app": "main",
       "response_schema": "common/session_envelope.schema.json"
     },
     {
@@ -351,6 +394,7 @@
       "group": "base",
       "order": 465,
       "route": "POST /data/session/<session_id>/tick",
+      "app": "main",
       "response_schema": "common/session_envelope.schema.json"
     },
     {
@@ -359,6 +403,7 @@
       "group": "base",
       "order": 470,
       "route": "POST /data/session",
+      "app": "main",
       "response_schema": "response/data_session.schema.json"
     },
     {
@@ -367,6 +412,7 @@
       "group": "base",
       "order": 480,
       "route": "POST /data/session",
+      "app": "main",
       "response_schema": "response/data_session.schema.json"
     },
     {
@@ -375,6 +421,7 @@
       "group": "base",
       "order": 490,
       "route": "DELETE /data/series",
+      "app": "main",
       "response_schema": "response/data_series_purge.schema.json"
     },
     {
@@ -383,6 +430,7 @@
       "group": "base",
       "order": 500,
       "route": "GET /session/<session_id>",
+      "app": "main",
       "response_schema": "response/session_status.schema.json"
     },
     {
@@ -391,6 +439,7 @@
       "group": "base",
       "order": 510,
       "route": "GET /data/series",
+      "app": "main",
       "response_schema": "response/data_series_status.schema.json"
     },
     {
@@ -399,6 +448,7 @@
       "group": "base",
       "order": 520,
       "route": "GET /data/series",
+      "app": "main",
       "response_schema": "response/data_series_status.schema.json"
     },
     {
@@ -407,6 +457,7 @@
       "group": "base",
       "order": 530,
       "route": "GET /data/series/bars",
+      "app": "main",
       "response_schema": "response/data_series_bars.schema.json"
     },
     {
@@ -415,6 +466,7 @@
       "group": "base",
       "order": 540,
       "route": "GET /data/series",
+      "app": "main",
       "response_schema": "response/data_series_status.schema.json"
     },
     {
@@ -423,6 +475,7 @@
       "group": "base",
       "order": 550,
       "route": "POST /data/series/fetch",
+      "app": "main",
       "response_schema": "response/data_series_fetch.schema.json"
     },
     {
@@ -431,7 +484,368 @@
       "group": "base",
       "order": 560,
       "route": "POST /data/series/fetch",
+      "app": "main",
       "response_schema": "response/data_series_fetch.schema.json"
+    },
+    {
+      "id": "post_lsp_completion_success",
+      "description": "POST /lsp/completion at the end of `ta.sm` returns three items.",
+      "group": "base",
+      "order": 600,
+      "route": "POST /lsp/completion",
+      "app": "main",
+      "response_schema": "response/lsp_completion.schema.json"
+    },
+    {
+      "id": "post_lsp_completion_missing_source",
+      "description": "POST /lsp/completion without source: 400 source string required.",
+      "group": "base",
+      "order": 610,
+      "route": "POST /lsp/completion",
+      "app": "main",
+      "response_schema": "response/lsp_completion.schema.json"
+    },
+    {
+      "id": "post_lsp_completion_oversize",
+      "description": "POST /lsp/completion with a 256 KiB+ source: 413 SOURCE_TOO_LARGE.",
+      "group": "base",
+      "order": 620,
+      "route": "POST /lsp/completion",
+      "app": "main",
+      "response_schema": "response/lsp_completion.schema.json"
+    },
+    {
+      "id": "post_lsp_hover_success",
+      "description": "POST /lsp/hover on `close` returns the variable documentation and range.",
+      "group": "base",
+      "order": 630,
+      "route": "POST /lsp/hover",
+      "app": "main",
+      "response_schema": "response/lsp_hover.schema.json"
+    },
+    {
+      "id": "post_lsp_hover_missing_source",
+      "description": "POST /lsp/hover without source: 400 source string required.",
+      "group": "base",
+      "order": 640,
+      "route": "POST /lsp/hover",
+      "app": "main",
+      "response_schema": "response/lsp_hover.schema.json"
+    },
+    {
+      "id": "post_lsp_diagnostics_success",
+      "description": "POST /lsp/diagnostics on a clean v6 script returns ok true and no diagnostics.",
+      "group": "base",
+      "order": 650,
+      "route": "POST /lsp/diagnostics",
+      "app": "main",
+      "response_schema": "response/lsp_diagnostics.schema.json"
+    },
+    {
+      "id": "post_lsp_diagnostics_lint_error",
+      "description": "POST /lsp/diagnostics on `plot(` returns ok false with syntax/version diagnostics.",
+      "group": "base",
+      "order": 660,
+      "route": "POST /lsp/diagnostics",
+      "app": "main",
+      "response_schema": "response/lsp_diagnostics.schema.json"
+    },
+    {
+      "id": "post_lsp_diagnostics_missing_source",
+      "description": "POST /lsp/diagnostics without source: 400 source string required.",
+      "group": "base",
+      "order": 670,
+      "route": "POST /lsp/diagnostics",
+      "app": "main",
+      "response_schema": "response/lsp_diagnostics.schema.json"
+    },
+    {
+      "id": "post_lsp_diagnostics_oversize",
+      "description": "POST /lsp/diagnostics with a 256 KiB+ source: 413 SOURCE_TOO_LARGE.",
+      "group": "base",
+      "order": 680,
+      "route": "POST /lsp/diagnostics",
+      "app": "main",
+      "response_schema": "response/lsp_diagnostics.schema.json"
+    },
+    {
+      "id": "post_lsp_preevaluate_success",
+      "description": "POST /lsp/preevaluate is the same handler as /lsp/diagnostics.",
+      "group": "base",
+      "order": 690,
+      "route": "POST /lsp/preevaluate",
+      "app": "main",
+      "response_schema": "response/lsp_diagnostics.schema.json"
+    },
+    {
+      "id": "post_lsp_preevaluate_missing_source",
+      "description": "POST /lsp/preevaluate without source: 400 source string required.",
+      "group": "base",
+      "order": 700,
+      "route": "POST /lsp/preevaluate",
+      "app": "main",
+      "response_schema": "response/lsp_diagnostics.schema.json"
+    },
+    {
+      "id": "post_lsp_convert_v4",
+      "description": "POST /lsp/convert rewrites a v4 study to v6 and reports changed true.",
+      "group": "base",
+      "order": 710,
+      "route": "POST /lsp/convert",
+      "app": "main",
+      "response_schema": "response/lsp_convert.schema.json"
+    },
+    {
+      "id": "post_lsp_convert_v6",
+      "description": "POST /lsp/convert on a v6 script reports changed false.",
+      "group": "base",
+      "order": 720,
+      "route": "POST /lsp/convert",
+      "app": "main",
+      "response_schema": "response/lsp_convert.schema.json"
+    },
+    {
+      "id": "post_lsp_convert_missing_source",
+      "description": "POST /lsp/convert without source: 400 source string required.",
+      "group": "base",
+      "order": 730,
+      "route": "POST /lsp/convert",
+      "app": "main",
+      "response_schema": "response/lsp_convert.schema.json"
+    },
+    {
+      "id": "post_git_oauth_start_missing_client",
+      "description": "POST /api/git/oauth/device/start without clientId/env: 400 NO_CLIENT_ID.",
+      "group": "base",
+      "order": 740,
+      "route": "POST /api/git/oauth/device/start",
+      "app": "main",
+      "response_schema": "response/oauth_start.schema.json"
+    },
+    {
+      "id": "post_git_oauth_start_success",
+      "description": "POST /api/git/oauth/device/start with the fake upstream returns a device-code envelope.",
+      "group": "base",
+      "order": 750,
+      "route": "POST /api/git/oauth/device/start",
+      "app": "main",
+      "response_schema": "response/oauth_start.schema.json"
+    },
+    {
+      "id": "post_git_oauth_start_upstream_error",
+      "description": "POST /api/git/oauth/device/start with a failing fake upstream: 502 OAUTH_UPSTREAM.",
+      "group": "base",
+      "order": 760,
+      "route": "POST /api/git/oauth/device/start",
+      "app": "main",
+      "response_schema": "response/oauth_start.schema.json"
+    },
+    {
+      "id": "post_git_oauth_poll_missing_client",
+      "description": "POST /api/git/oauth/device/poll without clientId/env: 400 NO_CLIENT_ID.",
+      "group": "base",
+      "order": 770,
+      "route": "POST /api/git/oauth/device/poll",
+      "app": "main",
+      "response_schema": "response/oauth_poll.schema.json"
+    },
+    {
+      "id": "post_git_oauth_poll_missing_device_code",
+      "description": "POST /api/git/oauth/device/poll without device_code: 400 BAD_REQUEST.",
+      "group": "base",
+      "order": 780,
+      "route": "POST /api/git/oauth/device/poll",
+      "app": "main",
+      "response_schema": "response/oauth_poll.schema.json"
+    },
+    {
+      "id": "post_git_oauth_poll_pending",
+      "description": "POST /api/git/oauth/device/poll with a pending fake upstream: 200 status pending.",
+      "group": "base",
+      "order": 790,
+      "route": "POST /api/git/oauth/device/poll",
+      "app": "main",
+      "response_schema": "response/oauth_poll.schema.json"
+    },
+    {
+      "id": "post_git_oauth_poll_success",
+      "description": "POST /api/git/oauth/device/poll with an approved fake upstream: 200 success.",
+      "group": "base",
+      "order": 800,
+      "route": "POST /api/git/oauth/device/poll",
+      "app": "main",
+      "response_schema": "response/oauth_poll.schema.json"
+    },
+    {
+      "id": "post_git_oauth_poll_upstream_error",
+      "description": "POST /api/git/oauth/device/poll with an empty fake upstream: 502 OAUTH_UPSTREAM.",
+      "group": "base",
+      "order": 810,
+      "route": "POST /api/git/oauth/device/poll",
+      "app": "main",
+      "response_schema": "response/oauth_poll.schema.json"
+    },
+    {
+      "id": "get_datafeed_health",
+      "description": "GET /datafeed/health on the standalone app: ok, ccxt false, no sessions.",
+      "group": "datafeed",
+      "order": 900,
+      "route": "GET /datafeed/health",
+      "app": "datafeed",
+      "response_schema": "response/datafeed_health.schema.json"
+    },
+    {
+      "id": "get_datafeed_ohlcv_missing_exchange",
+      "description": "GET /datafeed/ohlcv without exchange: 400 exchange and symbol are required.",
+      "group": "datafeed",
+      "order": 910,
+      "route": "GET /datafeed/ohlcv",
+      "app": "datafeed",
+      "response_schema": null
+    },
+    {
+      "id": "get_datafeed_ohlcv_missing_symbol",
+      "description": "GET /datafeed/ohlcv without symbol: 400 exchange and symbol are required.",
+      "group": "datafeed",
+      "order": 920,
+      "route": "GET /datafeed/ohlcv",
+      "app": "datafeed",
+      "response_schema": null
+    },
+    {
+      "id": "get_datafeed_ohlcv_provider_unavailable",
+      "description": "GET /datafeed/ohlcv with a missing provider: 503 Data provider not installed.",
+      "group": "datafeed",
+      "order": 930,
+      "route": "GET /datafeed/ohlcv",
+      "app": "datafeed",
+      "response_schema": null
+    },
+    {
+      "id": "get_datafeed_ohlcv_provider_failure",
+      "description": "GET /datafeed/ohlcv with a failing provider: 502 Failed to fetch OHLCV data.",
+      "group": "datafeed",
+      "order": 940,
+      "route": "GET /datafeed/ohlcv",
+      "app": "datafeed",
+      "response_schema": null
+    },
+    {
+      "id": "get_datafeed_ohlcv_success",
+      "description": "GET /datafeed/ohlcv with the fixed provider returns the five fixture bars.",
+      "group": "datafeed",
+      "order": 950,
+      "route": "GET /datafeed/ohlcv",
+      "app": "datafeed",
+      "response_schema": "response/datafeed_bars.schema.json"
+    },
+    {
+      "id": "get_datafeed_markets_missing_exchange",
+      "description": "GET /datafeed/markets without exchange: 400 exchange is required.",
+      "group": "datafeed",
+      "order": 960,
+      "route": "GET /datafeed/markets",
+      "app": "datafeed",
+      "response_schema": null
+    },
+    {
+      "id": "get_datafeed_markets_provider_failure",
+      "description": "GET /datafeed/markets with a failing provider: 502 Failed to fetch market data.",
+      "group": "datafeed",
+      "order": 970,
+      "route": "GET /datafeed/markets",
+      "app": "datafeed",
+      "response_schema": null
+    },
+    {
+      "id": "get_datafeed_markets_success",
+      "description": "GET /datafeed/markets with the fixed provider returns two simplified markets.",
+      "group": "datafeed",
+      "order": 980,
+      "route": "GET /datafeed/markets",
+      "app": "datafeed",
+      "response_schema": "response/datafeed_markets.schema.json"
+    },
+    {
+      "id": "post_datafeed_session_bind",
+      "description": "POST /datafeed/session binds a fake inline credential: 204 empty.",
+      "group": "datafeed",
+      "order": 990,
+      "route": "POST /datafeed/session",
+      "app": "datafeed",
+      "response_schema": null
+    },
+    {
+      "id": "get_datafeed_health_after_bind",
+      "description": "GET /datafeed/health after the bind lists contractex in active_sessions.",
+      "group": "datafeed",
+      "order": 1000,
+      "route": "GET /datafeed/health",
+      "app": "datafeed",
+      "response_schema": "response/datafeed_health.schema.json"
+    },
+    {
+      "id": "delete_datafeed_session",
+      "description": "DELETE /datafeed/session?exchange=contractex unbinds: 204 empty.",
+      "group": "datafeed",
+      "order": 1010,
+      "route": "DELETE /datafeed/session",
+      "app": "datafeed",
+      "response_schema": null
+    },
+    {
+      "id": "get_datafeed_health_after_unbind",
+      "description": "GET /datafeed/health after unbind has an empty active_sessions list.",
+      "group": "datafeed",
+      "order": 1020,
+      "route": "GET /datafeed/health",
+      "app": "datafeed",
+      "response_schema": "response/datafeed_health.schema.json"
+    },
+    {
+      "id": "post_datafeed_session_no_credentials",
+      "description": "POST /datafeed/session for an exchange with no inline/env credentials: 404.",
+      "group": "datafeed",
+      "order": 1030,
+      "route": "POST /datafeed/session",
+      "app": "datafeed",
+      "response_schema": null
+    },
+    {
+      "id": "post_datafeed_session_missing_exchange",
+      "description": "POST /datafeed/session without exchange: 400 exchange is required.",
+      "group": "datafeed",
+      "order": 1040,
+      "route": "POST /datafeed/session",
+      "app": "datafeed",
+      "response_schema": null
+    },
+    {
+      "id": "delete_datafeed_session_missing_exchange",
+      "description": "DELETE /datafeed/session without exchange/cred: 400 exchange is required.",
+      "group": "datafeed",
+      "order": 1050,
+      "route": "DELETE /datafeed/session",
+      "app": "datafeed",
+      "response_schema": null
+    },
+    {
+      "id": "post_datafeed_session_unauthorized",
+      "description": "POST /datafeed/session without a key: 401 UNAUTHORIZED.",
+      "group": "datafeed",
+      "order": 1060,
+      "route": "POST /datafeed/session",
+      "app": "datafeed",
+      "response_schema": null
+    },
+    {
+      "id": "get_datafeed_root",
+      "description": "GET / on the standalone datafeed app returns the health payload.",
+      "group": "datafeed",
+      "order": 1070,
+      "route": "GET /",
+      "app": "datafeed",
+      "response_schema": "response/datafeed_health.schema.json"
     }
   ]
 }

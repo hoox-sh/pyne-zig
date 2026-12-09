@@ -4,6 +4,7 @@
   "group": "base",
   "order": 220,
   "route": "POST /session/<session_id>/tick",
+  "app": "main",
   "request": {
     "method": "POST",
     "path": "/session/$SESSION_ID/tick",
@@ -104,5 +105,5 @@
     }
   },
   "response_schema": "common/session_envelope.schema.json",
-  "normalization": "rules-v2"
+  "normalization": "rules-v4"
 }

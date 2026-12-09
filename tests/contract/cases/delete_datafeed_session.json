@@ -1,0 +1,28 @@
+{
+  "id": "delete_datafeed_session",
+  "description": "DELETE /datafeed/session?exchange=contractex unbinds: 204 empty.",
+  "group": "datafeed",
+  "order": 1010,
+  "route": "DELETE /datafeed/session",
+  "app": "datafeed",
+  "request": {
+    "method": "DELETE",
+    "path": "/datafeed/session",
+    "query": {
+      "exchange": "contractex"
+    },
+    "headers": {
+      "Authorization": "Bearer $API_KEY"
+    },
+    "json": null
+  },
+  "expected": {
+    "status": 204,
+    "headers": {
+      "content-type": "text/html; charset=utf-8"
+    },
+    "json": null
+  },
+  "response_schema": null,
+  "normalization": "rules-v4"
+}

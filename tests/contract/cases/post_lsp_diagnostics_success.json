@@ -1,0 +1,33 @@
+{
+  "id": "post_lsp_diagnostics_success",
+  "description": "POST /lsp/diagnostics on a clean v6 script returns ok true and no diagnostics.",
+  "group": "base",
+  "order": 650,
+  "route": "POST /lsp/diagnostics",
+  "app": "main",
+  "request": {
+    "method": "POST",
+    "path": "/lsp/diagnostics",
+    "query": {},
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "json": {
+      "source": "//@version=6\nindicator(\"Contract\")\nplot(close)\n"
+    }
+  },
+  "expected": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "diagnostics": [],
+      "ok": true,
+      "source": "lsp",
+      "status": "success"
+    }
+  },
+  "response_schema": "response/lsp_diagnostics.schema.json",
+  "normalization": "rules-v4"
+}

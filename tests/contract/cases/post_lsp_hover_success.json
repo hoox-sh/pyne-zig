@@ -1,0 +1,46 @@
+{
+  "id": "post_lsp_hover_success",
+  "description": "POST /lsp/hover on `close` returns the variable documentation and range.",
+  "group": "base",
+  "order": 630,
+  "route": "POST /lsp/hover",
+  "app": "main",
+  "request": {
+    "method": "POST",
+    "path": "/lsp/hover",
+    "query": {},
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "json": {
+      "source": "//@version=6\nindicator(\"Contract\")\nplot(close)\n",
+      "line": 2,
+      "character": 6
+    }
+  },
+  "expected": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "hover": {
+        "contents": "`variable`\n\n```pinescript\nclose: series float\n```\n\nClose price of the current bar.\n",
+        "range": {
+          "end": {
+            "character": 10,
+            "line": 2
+          },
+          "start": {
+            "character": 5,
+            "line": 2
+          }
+        }
+      },
+      "source": "lsp",
+      "status": "success"
+    }
+  },
+  "response_schema": "response/lsp_hover.schema.json",
+  "normalization": "rules-v4"
+}

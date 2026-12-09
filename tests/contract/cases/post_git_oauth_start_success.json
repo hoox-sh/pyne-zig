@@ -1,0 +1,37 @@
+{
+  "id": "post_git_oauth_start_success",
+  "description": "POST /api/git/oauth/device/start with the fake upstream returns a device-code envelope.",
+  "group": "base",
+  "order": 750,
+  "route": "POST /api/git/oauth/device/start",
+  "app": "main",
+  "request": {
+    "method": "POST",
+    "path": "/api/git/oauth/device/start",
+    "query": {},
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "json": {
+      "clientId": "$OAUTH_CLIENT_ID"
+    }
+  },
+  "expected": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "device_code": "<device_code>",
+      "expires_in": 900,
+      "interval": 5,
+      "provider": "github",
+      "status": "success",
+      "user_code": "<user_code>",
+      "verification_uri": "https://github.com/login/device",
+      "verification_uri_complete": null
+    }
+  },
+  "response_schema": "response/oauth_start.schema.json",
+  "normalization": "rules-v4"
+}

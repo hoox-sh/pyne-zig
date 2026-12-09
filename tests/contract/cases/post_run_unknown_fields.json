@@ -4,6 +4,7 @@
   "group": "base",
   "order": 140,
   "route": "POST /run",
+  "app": "main",
   "request": {
     "method": "POST",
     "path": "/run",
@@ -71,5 +72,5 @@
     }
   },
   "response_schema": "response/run.schema.json",
-  "normalization": "rules-v2"
+  "normalization": "rules-v4"
 }

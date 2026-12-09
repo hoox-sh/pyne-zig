@@ -1,0 +1,32 @@
+{
+  "id": "post_datafeed_session_missing_exchange",
+  "description": "POST /datafeed/session without exchange: 400 exchange is required.",
+  "group": "datafeed",
+  "order": 1040,
+  "route": "POST /datafeed/session",
+  "app": "datafeed",
+  "request": {
+    "method": "POST",
+    "path": "/datafeed/session",
+    "query": {},
+    "headers": {
+      "Content-Type": "application/json",
+      "Authorization": "Bearer $API_KEY"
+    },
+    "json": {
+      "apiKey": "$DATAFEED_API_KEY",
+      "secret": "$DATAFEED_SECRET"
+    }
+  },
+  "expected": {
+    "status": 400,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "error": "exchange is required"
+    }
+  },
+  "response_schema": null,
+  "normalization": "rules-v4"
+}

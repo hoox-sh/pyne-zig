@@ -1,0 +1,34 @@
+{
+  "id": "post_git_oauth_poll_pending",
+  "description": "POST /api/git/oauth/device/poll with a pending fake upstream: 200 status pending.",
+  "group": "base",
+  "order": 790,
+  "route": "POST /api/git/oauth/device/poll",
+  "app": "main",
+  "request": {
+    "method": "POST",
+    "path": "/api/git/oauth/device/poll",
+    "query": {},
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "json": {
+      "clientId": "$OAUTH_CLIENT_ID",
+      "device_code": "$OAUTH_DEVICE_CODE"
+    }
+  },
+  "expected": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "error": "authorization_pending",
+      "error_description": "contract pending",
+      "interval": 5,
+      "status": "pending"
+    }
+  },
+  "response_schema": "response/oauth_poll.schema.json",
+  "normalization": "rules-v4"
+}

@@ -1,0 +1,32 @@
+{
+  "id": "post_git_oauth_start_upstream_error",
+  "description": "POST /api/git/oauth/device/start with a failing fake upstream: 502 OAUTH_UPSTREAM.",
+  "group": "base",
+  "order": 760,
+  "route": "POST /api/git/oauth/device/start",
+  "app": "main",
+  "request": {
+    "method": "POST",
+    "path": "/api/git/oauth/device/start",
+    "query": {},
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "json": {
+      "clientId": "$OAUTH_CLIENT_ID"
+    }
+  },
+  "expected": {
+    "status": 502,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "code": "OAUTH_UPSTREAM",
+      "message": "<message>",
+      "status": "error"
+    }
+  },
+  "response_schema": "response/oauth_start.schema.json",
+  "normalization": "rules-v4"
+}

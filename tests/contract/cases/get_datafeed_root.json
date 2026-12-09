@@ -1,0 +1,35 @@
+{
+  "id": "get_datafeed_root",
+  "description": "GET / on the standalone datafeed app returns the health payload.",
+  "group": "datafeed",
+  "order": 1070,
+  "route": "GET /",
+  "app": "datafeed",
+  "request": {
+    "method": "GET",
+    "path": "/",
+    "query": {},
+    "headers": {},
+    "json": null
+  },
+  "expected": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "active_sessions": [],
+      "ccxt": false,
+      "exchanges": [
+        "binance",
+        "okx",
+        "bybit",
+        "coinbase",
+        "kraken"
+      ],
+      "status": "ok"
+    }
+  },
+  "response_schema": "response/datafeed_health.schema.json",
+  "normalization": "rules-v4"
+}

@@ -1,0 +1,35 @@
+{
+  "id": "post_git_oauth_poll_success",
+  "description": "POST /api/git/oauth/device/poll with an approved fake upstream: 200 success.",
+  "group": "base",
+  "order": 800,
+  "route": "POST /api/git/oauth/device/poll",
+  "app": "main",
+  "request": {
+    "method": "POST",
+    "path": "/api/git/oauth/device/poll",
+    "query": {},
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "json": {
+      "clientId": "$OAUTH_CLIENT_ID",
+      "device_code": "$OAUTH_DEVICE_CODE"
+    }
+  },
+  "expected": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "access_token": "<access_token>",
+      "provider": "github",
+      "scope": "repo read:user",
+      "status": "success",
+      "token_type": "bearer"
+    }
+  },
+  "response_schema": "response/oauth_poll.schema.json",
+  "normalization": "rules-v4"
+}

@@ -1,0 +1,32 @@
+{
+  "id": "post_lsp_completion_missing_source",
+  "description": "POST /lsp/completion without source: 400 source string required.",
+  "group": "base",
+  "order": 610,
+  "route": "POST /lsp/completion",
+  "app": "main",
+  "request": {
+    "method": "POST",
+    "path": "/lsp/completion",
+    "query": {},
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "json": {
+      "line": 0,
+      "character": 0
+    }
+  },
+  "expected": {
+    "status": 400,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "message": "<message>",
+      "status": "error"
+    }
+  },
+  "response_schema": "response/lsp_completion.schema.json",
+  "normalization": "rules-v4"
+}

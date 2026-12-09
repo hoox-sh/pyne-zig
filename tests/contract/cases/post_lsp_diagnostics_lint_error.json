@@ -1,0 +1,54 @@
+{
+  "id": "post_lsp_diagnostics_lint_error",
+  "description": "POST /lsp/diagnostics on `plot(` returns ok false with syntax/version diagnostics.",
+  "group": "base",
+  "order": 660,
+  "route": "POST /lsp/diagnostics",
+  "app": "main",
+  "request": {
+    "method": "POST",
+    "path": "/lsp/diagnostics",
+    "query": {},
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "json": {
+      "source": "plot(\n"
+    }
+  },
+  "expected": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "diagnostics": [
+        {
+          "character": 0,
+          "code": "E001",
+          "endCharacter": 1,
+          "endLine": 2,
+          "line": 2,
+          "message": "<message>",
+          "severity": "error",
+          "source": "preeval"
+        },
+        {
+          "character": 0,
+          "code": "W001",
+          "endCharacter": 5,
+          "endLine": 1,
+          "line": 1,
+          "message": "<message>",
+          "severity": "warning",
+          "source": "preeval"
+        }
+      ],
+      "ok": false,
+      "source": "lsp",
+      "status": "success"
+    }
+  },
+  "response_schema": "response/lsp_diagnostics.schema.json",
+  "normalization": "rules-v4"
+}

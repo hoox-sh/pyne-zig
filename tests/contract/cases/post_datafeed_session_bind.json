@@ -1,0 +1,31 @@
+{
+  "id": "post_datafeed_session_bind",
+  "description": "POST /datafeed/session binds a fake inline credential: 204 empty.",
+  "group": "datafeed",
+  "order": 990,
+  "route": "POST /datafeed/session",
+  "app": "datafeed",
+  "request": {
+    "method": "POST",
+    "path": "/datafeed/session",
+    "query": {},
+    "headers": {
+      "Content-Type": "application/json",
+      "Authorization": "Bearer $API_KEY"
+    },
+    "json": {
+      "exchange": "contractex",
+      "apiKey": "$DATAFEED_API_KEY",
+      "secret": "$DATAFEED_SECRET"
+    }
+  },
+  "expected": {
+    "status": 204,
+    "headers": {
+      "content-type": "text/html; charset=utf-8"
+    },
+    "json": null
+  },
+  "response_schema": null,
+  "normalization": "rules-v4"
+}

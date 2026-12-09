@@ -9,6 +9,31 @@
 
 const std = @import("std");
 
+/// Exact flags recorded in `backend/vendor/sqlite/README.md`.
+const sqlite_flags: []const []const u8 = &.{
+    "-DSQLITE_THREADSAFE=1",
+    "-DSQLITE_OMIT_LOAD_EXTENSION",
+    "-DSQLITE_DQS=0",
+    "-DSQLITE_DEFAULT_WAL_SYNCHRONOUS=1",
+};
+
+/// Compile the vendored amalgamation into `mod` (backend targets only; the
+/// `pyne` engine module must stay free of libc and SQLite). `sqlite_c` is the
+/// build-time translate-c module for `sqlite3.h`.
+fn addSqlite(
+    mod: *std.Build.Module,
+    b: *std.Build,
+    sqlite_c: *std.Build.Module,
+) void {
+    mod.addCSourceFile(.{
+        .file = b.path("backend/vendor/sqlite/sqlite3.c"),
+        .flags = sqlite_flags,
+    });
+    mod.addIncludePath(b.path("backend/vendor/sqlite"));
+    mod.addImport("sqlite3", sqlite_c);
+    mod.link_libc = true;
+}
+
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
@@ -341,6 +366,18 @@ pub fn build(b: *std.Build) void {
     // Backend phase 1: pure request handler, WebSocket frame loop, and the
     // `pyne-backend` server executable. The engine module (`pyne`) is not a
     // dependency of the backend skeleton.
+    //
+    // Phase 2a: translate the vendored `sqlite3.h` once and compile the
+    // amalgamation only into backend targets.
+    const sqlite_c = b.addTranslateC(.{
+        .root_source_file = b.path("backend/vendor/sqlite/sqlite3.h"),
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+    });
+    sqlite_c.addIncludePath(b.path("backend/vendor/sqlite"));
+    const sqlite_c_mod = sqlite_c.createModule();
+
     const backend_app_mod = b.createModule(.{
         .root_source_file = b.path("backend/app.zig"),
         .target = target,
@@ -359,6 +396,7 @@ pub fn build(b: *std.Build) void {
             .{ .name = "app", .module = backend_app_mod },
         },
     });
+    addSqlite(backend_main_mod, b, sqlite_c_mod);
     const backend_exe = b.addExecutable(.{
         .name = "pyne-backend",
         .root_module = backend_main_mod,
@@ -393,6 +431,29 @@ pub fn build(b: *std.Build) void {
         .root_module = backend_ws_mod_test,
     });
     const run_backend_ws_tests = b.addRunArtifact(backend_ws_tests);
+
+    // Backend phase 2a: vendored SQLite + the thin DB wrapper. Only this
+    // module and the backend executable compile the amalgamation; the engine
+    // module (`pyne`) stays libc-free.
+    const backend_db_mod = b.createModule(.{
+        .root_source_file = b.path("backend/db.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    addSqlite(backend_db_mod, b, sqlite_c_mod);
+
+    const backend_db_test_mod = b.createModule(.{
+        .root_source_file = b.path("tests/backend_db_test.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "backend_db", .module = backend_db_mod },
+        },
+    });
+    const backend_db_tests = b.addTest(.{
+        .root_module = backend_db_test_mod,
+    });
+    const run_backend_db_tests = b.addRunArtifact(backend_db_tests);
 
     // Corpus benchmark runner (mirrors the Rust `pyne-bench` surface).
     // `zig build bench` installs `zig-out/bin/pyne-bench`; pass `-Dcorpus=…`
@@ -468,6 +529,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&run_ir_language_tests.step);
     test_step.dependOn(&run_backend_http_tests.step);
     test_step.dependOn(&run_backend_ws_tests.step);
+    test_step.dependOn(&run_backend_db_tests.step);
     // Compile the server entry point on every `zig build test`; it is never
     // started by the test step.
     test_step.dependOn(&install_backend.step);

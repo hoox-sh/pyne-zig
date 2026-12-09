@@ -1,0 +1,30 @@
+{
+  "id": "delete_runner_script_missing",
+  "description": "DELETE /scripts/<id> after delete: 404 NOT_FOUND.",
+  "group": "runner",
+  "order": 1200,
+  "route": "DELETE /scripts/<script_id>",
+  "app": "main",
+  "request": {
+    "method": "DELETE",
+    "path": "/scripts/contract-runner",
+    "query": {},
+    "headers": {
+      "X-Admin-Token": "contract-admin-token"
+    },
+    "json": null
+  },
+  "expected": {
+    "status": 404,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "code": "NOT_FOUND",
+      "message": "<message>",
+      "status": "error"
+    }
+  },
+  "response_schema": "response/runner_delete.schema.json",
+  "normalization": "rules-v5"
+}

@@ -29,5 +29,5 @@
     }
   },
   "response_schema": "response/lsp_diagnostics.schema.json",
-  "normalization": "rules-v4"
+  "normalization": "rules-v5"
 }

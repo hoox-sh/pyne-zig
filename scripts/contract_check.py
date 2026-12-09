@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Replay the phase-0d contract cases against the Python oracle.
+"""Replay the phase-0e contract cases against the Python oracle.
 
 Target is ``--oracle``: import the Flask app, drive it with
 ``app.test_client()`` (no sockets, no server), validate each response against
 its frozen schema, normalize volatile fields, and semantically diff against
 ``tests/contract/cases/``.  Cases run in per-environment subprocess groups so
-``ADMIN_TOKEN`` fail-closed and admin success are both exercised honestly, and
-the phase-0d datafeed cases run against the standalone datafeed app.
+``ADMIN_TOKEN`` fail-closed and admin success are both exercised honestly, the
+phase-0d datafeed cases run against the standalone datafeed app, and the
+phase-0e runner cases run with ``PYNE_RUNNER=1`` against temp SQLite stores
+(scheduler off, no webhook delivery).
 
     python3 scripts/contract_check.py --oracle
     python3 scripts/contract_check.py --oracle --twice
@@ -19,6 +21,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -72,6 +75,28 @@ PHASE_0D_DATAFEED_ROUTES = {
 PHASE_0D_MAIN_ROUTES = PHASE_0D_SIDECAR_ROUTES - PHASE_0D_DATAFEED_ROUTES
 DATAFEED_ROOT_ROUTE = ("GET", "/")
 EXPECTED_PHASE0D_ROUTES = 13
+
+# Phase 0e: the eight runner/cron routes and the three preview/backtest
+# sidecar routes.  All run on the main app; the runner groups set
+# PYNE_RUNNER=1 with temp SQLite stores, the preview cases use fixed bars.
+PHASE_0E_RUNNER_ROUTES = {
+    ("GET", "/scripts"),
+    ("POST", "/scripts"),
+    ("GET", "/scripts/<script_id>"),
+    ("DELETE", "/scripts/<script_id>"),
+    ("GET", "/cron/jobs"),
+    ("PUT", "/cron/jobs"),
+    ("POST", "/cron/run"),
+    ("GET", "/cron/history"),
+}
+PHASE_0E_PREVIEW_ROUTES = {
+    ("POST", "/preview/chart"),
+    ("POST", "/preview/indicator"),
+    ("POST", "/backtest/quick"),
+}
+PHASE_0E_ROUTES = PHASE_0E_RUNNER_ROUTES | PHASE_0E_PREVIEW_ROUTES
+EXPECTED_PHASE0E_ROUTES = 11
+EXPECTED_TOTAL_RULES = 50  # 49 main-app (46 HTTP + 3 WS) + 1 datafeed root
 
 
 def load_json(path: Path) -> Any:
@@ -288,6 +313,37 @@ def check_phase0d_routes(routes: dict) -> list[str]:
     return errors
 
 
+def check_phase0e_routes(routes: dict) -> list[str]:
+    """The 11 phase-0e runner/preview rules must exist with the right owner/phase."""
+    errors: list[str] = []
+    by_key: dict[tuple[str, str], list[dict]] = {}
+    for rule in routes["rules"]:
+        by_key.setdefault((rule["method"], rule["path"]), []).append(rule)
+
+    for method, path in sorted(PHASE_0E_ROUTES):
+        candidates = [
+            rule for rule in by_key.get((method, path), [])
+            if rule.get("owner") == "python-sidecar"
+        ]
+        if len(candidates) != 1:
+            errors.append(
+                f"phase 0e route missing or ambiguous: {method} {path} "
+                f"(python-sidecar rules: {len(candidates)})"
+            )
+            continue
+        rule = candidates[0]
+        if rule.get("phase") != 6:
+            errors.append(f"phase 0e route {method} {path}: phase {rule.get('phase')!r} != 6")
+
+    if len(PHASE_0E_ROUTES) != EXPECTED_PHASE0E_ROUTES:
+        errors.append("phase 0e route constant does not add up to 11")
+    if len(PHASE_0E_RUNNER_ROUTES) != 8:
+        errors.append("phase 0e runner route constant does not add up to 8")
+    if len(PHASE_0E_PREVIEW_ROUTES) != 3:
+        errors.append("phase 0e preview route constant does not add up to 3")
+    return errors
+
+
 def check_cases(cases: list[dict], routes: dict) -> list[str]:
     errors: list[str] = []
     expected_specs = cc.CASE_SPECS
@@ -305,7 +361,7 @@ def check_cases(cases: list[dict], routes: dict) -> list[str]:
     expected_routes = zig_http_routes(routes)
     if len(expected_routes) != 23:
         errors.append(f"routes.json: expected 23 Zig-owned HTTP routes, got {len(expected_routes)}")
-    allowed_routes = expected_routes | PHASE_0D_SIDECAR_ROUTES
+    allowed_routes = expected_routes | PHASE_0D_SIDECAR_ROUTES | PHASE_0E_ROUTES
     covered: set[tuple[str, str]] = set()
 
     for case in cases:
@@ -332,6 +388,10 @@ def check_cases(cases: list[dict], routes: dict) -> list[str]:
             errors.append(
                 f"case {case.get('id')}: datafeed route must use the standalone datafeed app"
             )
+        if (method, path) in PHASE_0E_ROUTES and case.get("app", "main") != "main":
+            errors.append(
+                f"case {case.get('id')}: phase-0e route must use app 'main'"
+            )
 
         spec = spec_by_id.get(case.get("id"))
         if spec is None:
@@ -354,6 +414,9 @@ def check_cases(cases: list[dict], routes: dict) -> list[str]:
     missing_sidecar = sorted(PHASE_0D_SIDECAR_ROUTES - covered)
     for method, path in missing_sidecar:
         errors.append(f"phase 0d sidecar route has no case: {method} {path}")
+    missing_phase0e = sorted(PHASE_0E_ROUTES - covered)
+    for method, path in missing_phase0e:
+        errors.append(f"phase 0e route has no case: {method} {path}")
     if not any(
         case.get("app") == "datafeed" and case.get("route") == "GET /"
         for case in cases
@@ -668,12 +731,13 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if not args.oracle:
-        print("phase 0d supports --oracle only (no network target)", file=sys.stderr)
+        print("phase 0e supports --oracle only (no network target)", file=sys.stderr)
         return 2
 
     errors: list[str] = []
     errors.extend(check_cases(cases, routes))
     errors.extend(check_phase0d_routes(routes))
+    errors.extend(check_phase0e_routes(routes))
     errors.extend(check_provider_success_paths(cases))
     errors.extend(check_schemas(routes))
     errors.extend(check_ws_corpus(routes))
@@ -721,15 +785,35 @@ def main(argv: list[str] | None = None) -> int:
     )
     zig_covered = covered & zig_http_routes(routes)
     sidecar_covered = covered & PHASE_0D_SIDECAR_ROUTES
+    phase0e_covered = covered & PHASE_0E_ROUTES
     root_covered = any(
         case.get("app") == "datafeed" and case.get("route") == "GET /"
         for case in cases
     )
     sidecar_total = len(sidecar_covered) + (1 if root_covered else 0)
+    total_rules = len(routes["rules"])
+    full_coverage = (
+        len(zig_covered) + sidecar_total + len(phase0e_covered) + len(ws_expected)
+    )
     print(f"cases: {len(cases)}")
     print(f"routes covered: {len(zig_covered)}/23 Zig-owned HTTP")
     print(f"sidecar routes covered: {sidecar_total}/{EXPECTED_PHASE0D_ROUTES} phase-0d")
+    print(
+        f"phase-0e routes covered: {len(phase0e_covered)}/{EXPECTED_PHASE0E_ROUTES} "
+        f"({len(phase0e_covered & PHASE_0E_RUNNER_ROUTES)}/8 runner, "
+        f"{len(phase0e_covered & PHASE_0E_PREVIEW_ROUTES)}/3 preview)"
+    )
     print(f"ws routes covered: {len(ws_expected)}/3 ({ws_frames} frames)")
+    print(f"coverage: {full_coverage}/{total_rules} rules (49 main-app + datafeed root)")
+    if full_coverage != total_rules or total_rules != EXPECTED_TOTAL_RULES:
+        errors.append(
+            f"full route coverage is {full_coverage}/{total_rules}, "
+            f"expected {EXPECTED_TOTAL_RULES}/{EXPECTED_TOTAL_RULES}"
+        )
+    if len(phase0e_covered) != EXPECTED_PHASE0E_ROUTES:
+        errors.append(
+            f"phase 0e coverage is {len(phase0e_covered)}/{EXPECTED_PHASE0E_ROUTES}"
+        )
     print(
         "provider success: "
         + ", ".join(f"{route} ({case_id})" for case_id, route in PROVIDER_SUCCESS_CASES.items())

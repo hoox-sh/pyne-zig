@@ -1,0 +1,28 @@
+{
+  "id": "get_runner_scripts_disabled",
+  "description": "GET /scripts with PYNE_RUNNER=0: 404 RUNNER_DISABLED.",
+  "group": "base",
+  "order": 899,
+  "route": "GET /scripts",
+  "app": "main",
+  "request": {
+    "method": "GET",
+    "path": "/scripts",
+    "query": {},
+    "headers": {},
+    "json": null
+  },
+  "expected": {
+    "status": 404,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "code": "RUNNER_DISABLED",
+      "message": "<message>",
+      "status": "error"
+    }
+  },
+  "response_schema": "response/runner_scripts.schema.json",
+  "normalization": "rules-v5"
+}

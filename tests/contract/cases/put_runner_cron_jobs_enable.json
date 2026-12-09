@@ -1,0 +1,43 @@
+{
+  "id": "put_runner_cron_jobs_enable",
+  "description": "PUT /cron/jobs re-enables the contract script: updated enabled true.",
+  "group": "runner",
+  "order": 1090,
+  "route": "PUT /cron/jobs",
+  "app": "main",
+  "request": {
+    "method": "PUT",
+    "path": "/cron/jobs",
+    "query": {},
+    "headers": {
+      "Content-Type": "application/json",
+      "X-Admin-Token": "contract-admin-token"
+    },
+    "json": {
+      "jobs": [
+        {
+          "script_id": "contract-runner",
+          "enabled": true
+        }
+      ]
+    }
+  },
+  "expected": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "count": 1,
+      "status": "success",
+      "updated": [
+        {
+          "enabled": true,
+          "script_id": "contract-runner"
+        }
+      ]
+    }
+  },
+  "response_schema": "response/cron_jobs_update.schema.json",
+  "normalization": "rules-v5"
+}

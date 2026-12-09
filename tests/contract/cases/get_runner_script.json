@@ -1,0 +1,62 @@
+{
+  "id": "get_runner_script",
+  "description": "GET /scripts/<id> after create: source plus default cron state.",
+  "group": "runner",
+  "order": 1040,
+  "route": "GET /scripts/<script_id>",
+  "app": "main",
+  "request": {
+    "method": "GET",
+    "path": "/scripts/contract-runner",
+    "query": {},
+    "headers": {
+      "X-Admin-Token": "contract-admin-token"
+    },
+    "json": null
+  },
+  "expected": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "script": {
+        "alert_batch": false,
+        "alert_last_bar": false,
+        "cron": {
+          "consecutive_errors": 0,
+          "last_alerts": 0,
+          "last_bar_time": 0,
+          "last_error": "",
+          "last_events": 0,
+          "last_forward_status": "",
+          "last_run_at": "<timestamp>",
+          "last_status": "",
+          "next_due_at": "<timestamp>",
+          "script_id": "contract-runner"
+        },
+        "data_options": {
+          "seed": 7
+        },
+        "data_source": "mock",
+        "enabled": true,
+        "forward_alerts": false,
+        "id": "contract-runner",
+        "inputs": {},
+        "libraries": [],
+        "max_bars": 5000,
+        "mode": "interpret",
+        "name": "Contract Runner",
+        "period": "6mo",
+        "script": "//@version=6\nindicator(\"Contract Runner\")\nplot(close)\n",
+        "symbol": "BTCUSDT",
+        "timeframe": "1d",
+        "updated_at": "<timestamp>",
+        "webhook_url": ""
+      },
+      "status": "success"
+    }
+  },
+  "response_schema": "response/runner_script.schema.json",
+  "normalization": "rules-v5"
+}

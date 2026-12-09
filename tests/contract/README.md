@@ -1,4 +1,4 @@
-# Backend contract harness (phase 0d)
+# Backend contract harness (phase 0e)
 
 Freeze the Python Pro API wire contract **before** any Zig endpoint exists. The
 Python service in `../pynescript/backend` is the oracle; this directory holds
@@ -30,6 +30,10 @@ Phase 0d adds the offline sidecar contract, 13 routes and 40 cases:
 - Datafeed root (1 route): `GET /` on the standalone app, same payload as
   `/datafeed/health`.
 
+Phase 0e closes the route table: the eight runner/cron routes and the three
+preview/backtest routes, 33 cases. The corpus is now 126 HTTP cases and 50/50
+frozen rules: 23 Zig-owned HTTP + 13 phase-0d sidecar + 11 phase-0e + 3 WS.
+
 ## No-network rule
 
 - HTTP capture and replay use Flask's in-process `app.test_client()`. They never
@@ -53,13 +57,23 @@ Phase 0d adds the offline sidecar contract, 13 routes and 40 cases:
   exchange object is constructed and no venue is contacted. The datafeed group
   imports `backend.datafeed_app.create_app()`, not the main app.
 - Every temp/cache path is under `/mnt/data/tmp` (`OO_CONTRACT_TMP`, default
-  `/mnt/data/tmp/oo-p0d`). The harness pins `PYNE_DATA_DIR`, the SQLite key
-  store, `PYNE_SESSION_DB`, `TMPDIR`, and the compile cache under that root so
-  the oracle never touches `/data` or the user's home.
+  `/mnt/data/tmp/oo-p0e`). The harness pins `PYNE_DATA_DIR`, the SQLite key
+  store, `PYNE_SESSION_DB`, the runner SQLite stores, `TMPDIR`, the compile
+  cache, and `MPLCONFIGDIR` under that root so the oracle never touches `/data`
+  or the user's home.
 - `PYNE_RUNNER=0`, `PYNE_RUNNER_SCHEDULER=0`, `PYNE_AXB1_ENABLED=0`,
   `FREE_TIER_LIMITS=0`, and `PYNE_FEED_SOURCE=internal` keep the run
-  deterministic and offline. `LSP_RATE_LIMIT=120` /
+  deterministic and offline. The `runner` and `runner_open` groups flip
+  `PYNE_RUNNER=1` with separate temp SQLite stores; `PYNE_RUNNER_SCHEDULER=0`
+  and `PYNE_RUNNER_WORKERS=1` are pinned everywhere, so no scheduler thread
+  starts and no webhook is delivered. `LSP_RATE_LIMIT=120` /
   `LSP_RATE_WINDOW_SEC=60` keep the 14 LSP calls below the always-on guard.
+- Preview/backtest rendering uses matplotlib's in-memory `Agg` backend. The
+  host has matplotlib 3.11.0; `MPLCONFIGDIR` keeps the font cache under the
+  temp root. The rendered PNG is deterministic for a fixed input, but it
+  carries a matplotlib version tag in a `tEXt` chunk, so the corpus normalizes
+  `chart` / `equity_chart` to `<png>` and the capture/replay code asserts the
+  raw value is valid base64 beginning with the PNG signature.
 - The two 0c provider success paths use a subprocess-local provider fake that
   returns the fixed five candles. It supplies data only; no route, status,
   code, envelope, or session code is patched. The 0d datafeed group uses a
@@ -72,9 +86,15 @@ Phase 0d adds the offline sidecar contract, 13 routes and 40 cases:
   - `datafeed` group: `ADMIN_TOKEN` unset, imports the standalone datafeed app
     and reuses the minted key for the session bind/unbind cases.
   - `ws` group: `ADMIN_TOKEN` unset, reads the key store the admin group wrote.
+  - `runner` group: `PYNE_RUNNER=1`, `ADMIN_TOKEN=contract-admin-token`, own
+    temp SQLite runner store; success plus missing/wrong-token 403 cases.
+  - `runner_open` group: `PYNE_RUNNER=1`, `ADMIN_TOKEN` unset, own temp SQLite
+    runner store; proves the local/dev fail-open write branch in its own
+    subprocess.
 - The key store is SQLite (`STORE_BACKEND=sqlite`) under the temp root. The
   admin subprocess writes it; the base, datafeed and ws subprocesses read the
-  same file.
+  same file. The runner groups use separate SQLite runner stores
+  (`runner.db` / `runner-open.db`) under the same root.
 - If a proposed case needs a live key, a feed, a clock, or a network call, it
   does not belong in the contract corpus.
 
@@ -84,11 +104,11 @@ Phase 0d adds the offline sidecar contract, 13 routes and 40 cases:
 |---|---|
 | `routes.json` | 49 main-app rules (46 HTTP + 3 WS) plus the standalone datafeed root. One object per rule: method, path, endpoint/handler, auth class, request/response schema refs, owner (`zig` or `python-sidecar`), phase. |
 | `schemas/` | One JSON Schema (draft 2020-12) per named schema, self-contained. `manifest.json` lists all 62: 19 request, 37 response, 3 common, 3 WebSocket. |
-| `cases/` | 93 captured HTTP cases: request + normalized response + route/group/order/app. `index.json` is the ordered case list. |
+| `cases/` | 126 captured HTTP cases: request + normalized response + route/group/order/app. `index.json` is the ordered case list. |
 | `ws/` | Three WebSocket transcripts (`run.json`, `live.json`, `datafeed_watch.json`) plus `index.json`. Each file is an ordered list of sessions; each session is an ordered list of `{dir, type, frame}` events. |
-| `../../scripts/contract_capture.py` | Runs the oracle in per-environment subprocess groups, drives HTTP `test_client()` and the WS fake transports, validates responses/frames against their schemas, normalizes, and writes `cases/` and `ws/`. The `datafeed` group imports the standalone datafeed app. |
+| `../../scripts/contract_capture.py` | Runs the oracle in per-environment subprocess groups, drives HTTP `test_client()` and the WS fake transports, validates responses/frames against their schemas, normalizes, and writes `cases/` and `ws/`. The `datafeed` group imports the standalone datafeed app; the `runner`/`runner_open` groups turn the runner on with temp SQLite stores. |
 | `../../scripts/contract_ws.py` | Shared WS driver: fixed fixtures, fake transports, rules-v3-ws normalization, transcript writing, and the replay subprocess. |
-| `../../scripts/contract_check.py` | Cross-checks `routes.json` against the live `url_map`, validates the schema manifest, replays every HTTP case and WS transcript in the same groups, checks 23/23 HTTP + 3/3 WS + 13/13 phase-0d sidecar coverage, and semantically diffs. `--twice` proves determinism. |
+| `../../scripts/contract_check.py` | Cross-checks `routes.json` against the live `url_map`, validates the schema manifest, replays every HTTP case and WS transcript in the same groups, gates 50/50 rule coverage (23/23 Zig HTTP + 13/13 phase-0d + 11/11 phase-0e + 3/3 WS), and semantically diffs. `--twice` proves determinism. |
 
 ## Regenerate
 
@@ -103,16 +123,18 @@ Run the capture twice and compare: the two corpora must be byte-identical. The
 oracle root defaults to the sibling `../pynescript` checkout. Override it with
 `--oracle-root /path/to/pynescript` or `PYNESCRIPT_ROOT`. Override the temp root
 with `--tmp-root` or `OO_CONTRACT_TMP`; it must stay under `/mnt/data/tmp`
-(default `/mnt/data/tmp/oo-p0d`).
+(default `/mnt/data/tmp/oo-p0e`).
 
 The capture script refuses to run if the oracle cannot be imported. It does
-not install packages and does not use the network. `jsonschema` must be
-available in the Python environment that runs the harness.
+not install packages and does not use the network. `jsonschema` and
+`matplotlib` must be available in the Python environment that runs the
+harness; the host used for this corpus has matplotlib 3.11.0.
 
-## Normalization rules (`rules-v4` HTTP, `rules-v3-ws` WS)
+## Normalization rules (`rules-v5` HTTP, `rules-v3-ws` WS)
 
-HTTP cases use `rules-v4`: `rules-v2` from 0b plus the secret-shaped OAuth
-fields introduced in 0d. WS transcripts use `rules-v3-ws`: `rules-v2`
+HTTP cases use `rules-v5`: `rules-v4` from 0d plus the base64 image fields
+introduced in 0e (`chart`, `equity_chart`) and the per-key usage counters
+(`calls_used`, `calls_remaining`). WS transcripts use `rules-v3-ws`: `rules-v2`
 underneath, plus four keys that are volatile only in the WS plane. Expected and
 actual are compared after normalization; the raw response/frame is validated
 against its schema first.
@@ -131,10 +153,11 @@ against its schema first.
 | OAuth user code | `user_code` | `<user_code>` (`null` stays `null`) |
 | OAuth token | `access_token` | `<access_token>` (`null` stays `null`) |
 | OAuth refresh token | `refresh_token` | `<refresh_token>` (`null` stays `null`) |
+| Images | `chart`, `equity_chart` | `<png>` when non-empty (`""` stays `""`); the raw value must decode as base64 starting with the PNG signature |
 | Message | any `message` key | `<message>` (`null` stays `null`); presence and string type must match, text is never stored or compared |
 | Durations | any key ending `_ms`, plus `ms`, `total_ms`, `prewarm_ms`, `idle_seconds` | `<duration>` (`null` stays `null`) |
 | Paths | `disk_cache_dir`; any string under the capture temp root | `<path>`; temp prefix becomes `<tmp>` |
-| Counts | `source_entries`, `ir_entries`, `persisted`, `shared`, `sessions` | `<count>` (`null` stays `null`) |
+| Counts | `source_entries`, `ir_entries`, `persisted`, `shared`, `sessions`, `calls_used`, `calls_remaining` | `<count>` (`null` stays `null`) |
 | WS frame id | `id` (client and server WS frames) | `<id>` (`null` stays `null`) |
 | WS sequence | `seq` | `<seq>` (`null` stays `null`) |
 | Non-finite floats | `NaN`, `Infinity`, `-Infinity` | `"<nan>"`, `"<inf>"`, `"<-inf>"` |
@@ -150,6 +173,14 @@ stores `<id>`; the echo relation is proven during capture and replay.
 Bar data stays exact because the source is fixed. The provider-fake responses
 (`fetched`, `count`, `oldest`, `newest`) are therefore exact too; no new
 provider field is volatile.
+
+The 0e image fields are compared as `<png>`, not bytes: matplotlib stamps its
+version into a `tEXt` chunk, so byte equality would pin the renderer version
+rather than the wire contract. The PNG-signature assertion keeps the field
+honest (real PNG, not an arbitrary string), and two consecutive captures must
+still be byte-identical. `calls_used` / `calls_remaining` are per-key running
+totals that move with every authenticated success; the schema pins the integer
+type and the corpus pins only `<count>`.
 
 The 0d health payload is captured with `ccxt: false` because this host has no
 CCXT package; `ccxt_exchanges` is therefore absent. That is a property of the
@@ -197,7 +228,8 @@ to the corpus:
 
 ## Cases
 
-93 cases cover 23/23 Zig-owned HTTP routes and 13/13 phase-0d sidecar routes.
+126 cases cover 50/50 frozen rules: 23/23 Zig-owned HTTP routes, 13/13
+phase-0d sidecar routes, 11/11 phase-0e routes, and 3/3 WS routes.
 
 | Route | Cases (HTTP status) |
 |---|---|
@@ -260,6 +292,39 @@ Datafeed order: health → OHLCV validation/provider modes → markets
 validation/provider modes → bind → health (bound) → unbind → health (empty) →
 404/400/401 negatives → root. The provider mode is selected per case; the
 session table lives only in the datafeed subprocess.
+
+### Phase-0e runner and preview cases
+
+The runner cases run in the `runner` and `runner_open` groups (main app,
+`PYNE_RUNNER=1`, scheduler off, temp SQLite store); the preview/backtest cases
+run in `base` with fixed inline bars. `get_runner_scripts_disabled` is the one
+0e route case in `base`: `PYNE_RUNNER=0` must answer `404 RUNNER_DISABLED`.
+
+| Route | Cases (HTTP status) |
+|---|---|
+| `GET /scripts` | `get_runner_scripts_empty` (200, count 0), `get_runner_scripts_list` (200, count 1), `get_runner_scripts_disabled` (404 `RUNNER_DISABLED`, base group), `get_runner_scripts_open_no_token` (200, `runner_open`) |
+| `POST /scripts` | `post_runner_script_forbidden_missing_token` (403), `post_runner_script_forbidden_wrong_token` (403), `post_runner_script` (201), `post_runner_script_open_no_token` (201, `runner_open`) |
+| `GET /scripts/<script_id>` | `get_runner_script` (200, default cron state), `get_runner_script_after_run` (200, `last_status: ok`), `get_runner_script_after_delete` (404) |
+| `DELETE /scripts/<script_id>` | `delete_runner_script_forbidden` (403), `delete_runner_script` (200), `delete_runner_script_missing` (404) |
+| `GET /cron/jobs` | `get_runner_cron_jobs` (200), `get_runner_cron_jobs_disabled` (200, `enabled: false`) |
+| `PUT /cron/jobs` | `put_runner_cron_jobs_disable` (200), `put_runner_cron_jobs_enable` (200), `put_runner_cron_jobs_forbidden` (403) |
+| `POST /cron/run` | `post_runner_cron_run_forbidden` (403), `post_runner_cron_run` (200; one ok job, 180 bars), `post_runner_cron_run_skipped` (200; per-job `skipped`/`no_new_bar`) |
+| `GET /cron/history` | `get_runner_cron_history` (200, one ok run), `get_runner_cron_history_invalid` (400 `INVALID_SCRIPT`) |
+| `POST /preview/chart` | `post_preview_chart_success` (200 line PNG), `post_preview_chart_ohlcv_success` (200 OHLCV PNG), `post_preview_chart_no_data` (400 `NO_DATA`), `post_preview_chart_no_close` (400 `NO_CLOSE_DATA`) |
+| `POST /preview/indicator` | `post_preview_indicator_success` (200, `ta.sma(close, 3)` PNG), `post_preview_indicator_no_data` (400 `NO_DATA`) |
+| `POST /backtest/quick` | `post_backtest_quick_success` (200; 30 fixed bars, one closed trade, `total_pnl: 121.25`), `post_backtest_quick_no_script` (400 `NO_SCRIPT`), `post_backtest_quick_no_data` (400 `NO_DATA`) |
+
+Runner order: empty list → fail-closed create (missing/wrong token) → create →
+get → list → cron jobs → disable → disabled read → enable → fail-closed PUT →
+fail-closed run → first run (`ok`, 180 bars, `last_bar_time: 1715465600000`) →
+second run (`no_new_bar`) → script after run → history → invalid history →
+fail-closed delete → delete → 404 → 404. `runner_open` then proves the
+`ADMIN_TOKEN` unset branch: create and list succeed without a token.
+
+Preview order: chart line → chart OHLCV → no-data/no-close errors → indicator
+success/error → backtest success/no-script/no-data. Every success response is
+validated against its frozen schema, the PNG fields are checked for the PNG
+signature, and the corpus stores `<png>`.
 
 ## WebSocket transcripts (phase 0c)
 
@@ -438,6 +503,63 @@ subprocess. It registers the datafeed blueprint and `GET /`; the main app is not
 used for these cases. The minted `pyn_v2_` key from the admin group is read from
 the shared temp SQLite store for the session bind/unbind cases.
 
+## Phase 0e runner and preview
+
+### Runner configuration
+
+The two runner groups import the main app with the runner on and the scheduler
+off. No fake is installed: the bars come from the oracle's own seeded mock
+provider.
+
+```text
+PYNE_RUNNER=1
+PYNE_RUNNER_SCHEDULER=0
+PYNE_RUNNER_WORKERS=1
+PYNE_RUNNER_STORE_BACKEND=sqlite
+PYNE_RUNNER_DB=<temp root>/runner.db      (runner group)
+PYNE_RUNNER_DB=<temp root>/runner-open.db (runner_open group)
+```
+
+`runner` sets `ADMIN_TOKEN=contract-admin-token`; `runner_open` leaves it unset.
+The fixture script is `indicator("Contract Runner")` + `plot(close)` with
+`data_source: "mock"`, `data_options: {"seed": 7}`, `period: "6mo"`, and
+`webhook_url: ""`. The seeded provider returns 180 daily bars; the last bar
+time is `1715465600000` ms. The first `/cron/run` evaluates the script
+(`status: ok`, `count: 180`), the second sees the same last bar and answers
+`skipped` / `no_new_bar` per job. No webhook is configured and
+`forward_alerts` is false, so no alert delivery is attempted.
+
+`_assert_runner_offline` runs before every runner case group: it fails the
+subprocess if `runner_enabled()` is false, `scheduler_enabled()` is true, or a
+`pyne-runner` thread exists. That keeps "scheduler off" a proven property, not
+a comment.
+
+### Fail-closed vs fail-open
+
+With `ADMIN_TOKEN` set, every runner write route requires it: a missing or wrong
+token answers `403 FORBIDDEN`. With `ADMIN_TOKEN` unset, the oracle's local/dev
+branch leaves writes open (same as free `/run`); `runner_open` captures create
+and list with no token. Both branches run in separate subprocesses so the
+environment is read fresh. With `PYNE_RUNNER=0` (the `base` group), the routes
+answer `404 RUNNER_DISABLED` before any auth check.
+
+### Preview and backtest rendering
+
+The preview routes use the same five fixed bars as the rest of the corpus
+(`PREVIEW_OHLCV`); `/backtest/quick` uses 30 fixed bars with a deterministic
+sine close. Rendering is matplotlib's in-memory `Agg` backend (host version
+3.11.0) with `MPLCONFIGDIR` under the temp root. The engine is the quick
+backtest's 10/20 SMA crossover, which starts at bar 20; the fixture produces
+exactly one closed trade and a stable summary (`total_pnl: 121.25`).
+
+A fixed input renders a deterministic PNG, but matplotlib writes its version
+into a `tEXt` chunk, so the corpus normalizes `chart` / `equity_chart` to
+`<png>` instead of storing bytes. Before normalization the harness asserts the
+value is valid base64 beginning with the PNG signature. `rendered_at`,
+`completed_at`, and `tier_info.calls_used` / `calls_remaining` are normalized
+as described above; the rest of the backtest result (equity curve, trade,
+summary) is exact.
+
 ## Phase-0c gate
 
 Phase 0c is green only when all of these hold:
@@ -485,6 +607,33 @@ The checker's sidecar coverage is computed from the case `route` plus the
 `app` field: the 12 non-root sidecar routes are unique `(method, path)` keys,
 and the datafeed root is the only `GET /` case with `app: "datafeed"`.
 
+## Phase-0e gate
+
+Phase 0e is green only when all of these hold:
+
+1. `python3 scripts/contract_capture.py` exits 0; two consecutive captures are
+   byte-identical.
+2. `python3 scripts/contract_check.py --oracle --twice` exits 0, reports
+   `twice: identical`, covers 23/23 Zig-owned HTTP routes, 13/13 phase-0d
+   sidecar routes, 11/11 phase-0e routes (8/8 runner + 3/3 preview), 3/3 WS
+   routes, and prints `coverage: 50/50 rules (49 main-app + datafeed root)`.
+3. All 126 HTTP cases and all 40 WS frames pass status, schema, and semantic
+   checks; the 93 phase-0b/0c/0d cases still pass.
+4. The runner cases prove the success path (`ok`, 180 bars, stable
+   `last_bar_time`), the `no_new_bar` skip, history, delete/404, missing and
+   wrong admin token 403, the `PYNE_RUNNER=0` 404, and the `runner_open`
+   fail-open branch. The preview cases prove a 200 and an error path for each
+   of the three routes; every PNG field passes the signature assertion; the
+   backtest summary is stable.
+5. No raw key material, session id, OAuth device code, user code, or token
+   appears in `cases/` or `ws/`; runner fixture webhook URLs are empty.
+6. `TMPDIR=/mnt/data/tmp/oo-p0e ./scripts/verify.sh` stays green; no Zig
+   endpoints and no `src/` or `build.zig` edits.
+
+The checker fails if any of the 50 frozen rules lacks a case, if a 0e case
+leaves `app: "main"`, or if a phase-0e route rule is missing or ambiguous in
+`routes.json`.
+
 ## Adding a case
 
 1. Add a spec to `CASE_SPECS` in `scripts/contract_capture.py` with `group`,
@@ -511,7 +660,7 @@ sequence, schema, and raw id echo before writing the transcript.
   fixed-bar stream shape is captured.
 - The datafeed gateway REST routes and the other Python-sidecar routes (runner,
   cron, LSP, preview, backtest, OAuth) — these were later phases in 0c and are
-  covered by 0d where listed below.
+  covered by 0d/0e.
 - `413 BATCH_TOO_LARGE` on `/data/series/provide`: the request schema caps
   `bars` at 5000, so a 5001-bar request is rejected as 400 `INVALID_FIELD`
   before the route's 413 guard. Not reachable through the wire contract.
@@ -545,7 +694,25 @@ sequence, schema, and raw id echo before writing the transcript.
 - Datafeed `period` (wall-clock-derived `since`), real market data, and
   exchange-specific symbol validation. The fixed provider ignores `limit` and
   `since`; the contract is the mapping and the error branches.
-- Runner, cron, preview, and backtest sidecars remain later phases.
+- Runner, cron, preview, and backtest sidecars remain later phases (0e).
 
-Those are later phases; the schemas, route table, HTTP cases, and WS
-transcripts here are the frozen target they build against.
+## Out of scope in 0e
+
+- The runner scheduler thread and its due/backoff gates (`not_due`,
+  `backoff`), Redis store backend, worker pools above one, and webhook/alert
+  delivery. `PYNE_RUNNER_SCHEDULER=0`, `PYNE_RUNNER_WORKERS=1`, and the SQLite
+  store are pinned; the fixture has an empty webhook URL.
+- `force: true` cron runs, the `WEBHOOK_URL_BLOCKED` create branch, and
+  `INVALID_SCRIPT` on create. The captured invalid-script path is
+  `/cron/history` with a bad id; the create fixture is valid.
+- Real market data for the runner: the bars come from the oracle's seeded mock
+  provider (`seed: 7`), not a venue.
+- Matplotlib failure paths (`500 RENDER_ERROR` / `500 BACKTEST_ERROR`) and
+  PNG byte equality across renderer versions. The contract is the image field
+  type plus the PNG signature; the version tag is normalized.
+- Tier quota exhaustion (`429`) and any live key, feed, clock, or network
+  dependency.
+
+The route table is now fully covered (50/50). These schemas, cases, and WS
+transcripts are the frozen target the Zig service and Python sidecars build
+against.

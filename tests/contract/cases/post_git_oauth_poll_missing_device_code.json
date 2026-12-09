@@ -28,5 +28,5 @@
     }
   },
   "response_schema": "response/oauth_poll.schema.json",
-  "normalization": "rules-v4"
+  "normalization": "rules-v5"
 }

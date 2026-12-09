@@ -1,0 +1,43 @@
+{
+  "id": "post_runner_cron_run_skipped",
+  "description": "POST /cron/run again: the fixed last bar is unchanged, skipped no_new_bar.",
+  "group": "runner",
+  "order": 1130,
+  "route": "POST /cron/run",
+  "app": "main",
+  "request": {
+    "method": "POST",
+    "path": "/cron/run",
+    "query": {},
+    "headers": {
+      "Content-Type": "application/json",
+      "X-Admin-Token": "contract-admin-token"
+    },
+    "json": {
+      "force": false,
+      "script_id": "contract-runner"
+    }
+  },
+  "expected": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "count": 1,
+      "jobs": [
+        {
+          "last_bar_time": 1715465600000,
+          "reason": "no_new_bar",
+          "script_id": "contract-runner",
+          "status": "skipped",
+          "symbol": "BTCUSDT"
+        }
+      ],
+      "ok": 0,
+      "status": "success"
+    }
+  },
+  "response_schema": "response/cron_run.schema.json",
+  "normalization": "rules-v5"
+}

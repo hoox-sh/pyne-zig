@@ -31,5 +31,5 @@
     }
   },
   "response_schema": "response/data_series_purge.schema.json",
-  "normalization": "rules-v4"
+  "normalization": "rules-v5"
 }

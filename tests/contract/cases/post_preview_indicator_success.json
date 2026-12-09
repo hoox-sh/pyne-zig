@@ -1,0 +1,54 @@
+{
+  "id": "post_preview_indicator_success",
+  "description": "POST /preview/indicator SMA(3) over five fixed closes; base64 PNG normalized.",
+  "group": "base",
+  "order": 860,
+  "route": "POST /preview/indicator",
+  "app": "main",
+  "request": {
+    "method": "POST",
+    "path": "/preview/indicator",
+    "query": {},
+    "headers": {
+      "Content-Type": "application/json",
+      "Authorization": "Bearer $API_KEY"
+    },
+    "json": {
+      "expression": "ta.sma(close, 3)",
+      "data": {
+        "close": [
+          100.5,
+          101.5,
+          102.5,
+          103.5,
+          104.5
+        ]
+      }
+    }
+  },
+  "expected": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "chart": "<png>",
+      "meta": {
+        "bars": 5,
+        "expression": "ta.sma(close, 3)",
+        "last_value": 103.5,
+        "rendered_at": "<timestamp>"
+      },
+      "status": "success",
+      "tier_info": {
+        "calls_limit": 5000,
+        "calls_remaining": "<count>",
+        "calls_used": "<count>",
+        "reset_at": "<timestamp>",
+        "tier": "hobby"
+      }
+    }
+  },
+  "response_schema": "response/preview_indicator.schema.json",
+  "normalization": "rules-v5"
+}

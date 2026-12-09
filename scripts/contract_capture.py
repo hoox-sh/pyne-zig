@@ -7,22 +7,30 @@ transport) and the provider-fake success paths for ``POST /data/series/fetch``
 and ``POST /data/session/<id>/tick``.  Phase 0d adds the offline sidecar
 contract: the five LSP bridge routes (driven in-process), the two Git OAuth
 proxy routes (with a fake HTTP client), the five datafeed gateway routes, and
-the standalone datafeed root.  The script imports the oracle app, drives it
+the standalone datafeed root.  Phase 0e completes the sidecar surface: the
+eight runner/cron routes (with a temp SQLite runner store, the scheduler off,
+and no webhook delivery) and the three preview/backtest routes (fixed inline
+bars, in-memory Agg rendering).  The script imports the oracle app, drives it
 through ``app.test_client()`` (HTTP) or the inner WS handler (fake socket),
 normalizes volatile fields, and writes the safe cases under
 ``tests/contract/``.  It never starts a server and never opens a network
 socket.
 
-Cases are split into environment groups because Flask reads ``ADMIN_TOKEN``
-and the key-store backend at import/request time:
+Cases are split into environment groups because Flask reads ``ADMIN_TOKEN``,
+``PYNE_RUNNER``, and the key-store backend at import/request time:
 
-* ``admin``    -- ``ADMIN_TOKEN`` set; mints the ``pyn_v2_`` key through
+* ``admin``       -- ``ADMIN_TOKEN`` set; mints the ``pyn_v2_`` key through
   ``POST /auth/create_key`` and seeds one legacy ``pyn_`` row.
-* ``base``     -- ``ADMIN_TOKEN`` unset (admin fail-closed); reuses the SQLite
-  key store and runs the public, session, data-series, auth, LSP and OAuth
-  cases.
-* ``datafeed`` -- the standalone ``backend.datafeed_app`` app (not the main
+* ``base``        -- ``ADMIN_TOKEN`` unset (admin fail-closed); reuses the
+  SQLite key store and runs the public, session, data-series, auth, LSP,
+  OAuth, and preview/backtest cases.
+* ``datafeed``    -- the standalone ``backend.datafeed_app`` app (not the main
   app); reuses the minted key for the session bind/unbind cases.
+* ``runner``      -- ``PYNE_RUNNER=1``, ``PYNE_RUNNER_SCHEDULER=0``,
+  ``ADMIN_TOKEN`` set, temp SQLite runner store; success plus fail-closed
+  cases for the eight runner/cron routes.
+* ``runner_open`` -- ``PYNE_RUNNER=1``, ``ADMIN_TOKEN`` unset; proves the
+  local/dev fail-open write branch in its own subprocess.
 
 Each group runs in its own subprocess against a shared temp root so the
 environment is read fresh.  Raw keys and session ids never reach the corpus:
@@ -37,11 +45,12 @@ Run from the pyne-zig repo root:
 
 The oracle root defaults to the sibling ``pynescript`` checkout; override it
 with ``--oracle-root`` or ``PYNESCRIPT_ROOT``.  Every temp/cache path defaults
-under ``/mnt/data/tmp/oo-p0d``; override with ``OO_CONTRACT_TMP``.
+under ``/mnt/data/tmp/oo-p0e``; override with ``OO_CONTRACT_TMP``.
 """
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import json
 import math
@@ -59,10 +68,10 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 CONTRACT_DIR = REPO_ROOT / "tests" / "contract"
 CASES_DIR = CONTRACT_DIR / "cases"
 SCHEMAS_DIR = CONTRACT_DIR / "schemas"
-DEFAULT_TMP_ROOT = Path("/mnt/data/tmp/oo-p0d")
+DEFAULT_TMP_ROOT = Path("/mnt/data/tmp/oo-p0e")
 ALLOWED_TMP_ROOT = Path("/mnt/data/tmp")
 
-NORMALIZATION = "rules-v4"
+NORMALIZATION = "rules-v5"
 ADMIN_TOKEN = "contract-admin-token"
 LEGACY_API_KEY = "pyn_contract_legacy_key_0001"
 LEGACY_KEY_ID = "contractlegacy0001"
@@ -118,6 +127,67 @@ FIXED_CANDLES = [
     [bar["time"] * 1000, bar["open"], bar["high"], bar["low"], bar["close"], bar["volume"]]
     for bar in BARS
 ]
+
+# Phase-0e runner fixture: a minimal indicator evaluated by the real runtime
+# against the oracle's own seeded mock provider (no harness fake).
+RUNNER_SCRIPT = """//@version=6
+indicator("Contract Runner")
+plot(close)
+"""
+RUNNER_BODY = {
+    "id": "contract-runner",
+    "script": RUNNER_SCRIPT,
+    "name": "Contract Runner",
+    "symbol": "BTCUSDT",
+    "timeframe": "1d",
+    "mode": "interpret",
+    "enabled": True,
+    "data_source": "mock",
+    "data_options": {"seed": 7},
+    "period": "6mo",
+    "max_bars": 5000,
+    "webhook_url": "",
+    "forward_alerts": False,
+    "alert_last_bar": False,
+    "alert_batch": False,
+    "inputs": {},
+    "libraries": [],
+}
+RUNNER_OPEN_BODY = {
+    **RUNNER_BODY,
+    "id": "contract-runner-open",
+    "name": "Contract Runner Open",
+}
+
+# Phase-0e preview fixtures: the same five fixed bars in the columnar shape
+# the preview routes consume.  No wall-clock or random source is involved.
+PREVIEW_OHLCV = {
+    "open": [bar["open"] for bar in BARS],
+    "high": [bar["high"] for bar in BARS],
+    "low": [bar["low"] for bar in BARS],
+    "close": [bar["close"] for bar in BARS],
+    "volume": [bar["volume"] for bar in BARS],
+}
+
+# Phase-0e backtest fixture: 30 fixed bars with a deterministic sine close.
+# The quick-backtest engine uses a 10/20 SMA crossover on ``close`` and starts
+# at bar 20, so this series produces exactly one closed trade.
+BACKTEST_CLOSE = [round(100 + 10 * math.sin(i / 2.0), 2) for i in range(30)]
+BACKTEST_BARS = [
+    {
+        "time": 1700000000 + i * 86400,
+        "open": round(close - 0.5, 2),
+        "high": round(close + 1.0, 2),
+        "low": round(close - 1.0, 2),
+        "close": close,
+        "volume": 1000.0 + i,
+    }
+    for i, close in enumerate(BACKTEST_CLOSE)
+]
+BACKTEST_OHLCV = {
+    key: [bar[key] for bar in BACKTEST_BARS]
+    for key in ("open", "high", "low", "close", "volume")
+}
 
 
 class FixedProvider:
@@ -299,6 +369,10 @@ def apply_case_fake(spec: dict[str, Any]) -> None:
 
 
 def _install_group_fakes(group: str) -> None:
+    if group in RUNNER_GROUPS:
+        # The runner group needs no fake: its bars come from the oracle's own
+        # seeded mock provider and no webhook is configured.
+        return
     if GROUP_CONFIGS[group].get("app") == "datafeed":
         install_datafeed_fake()
         return
@@ -306,18 +380,51 @@ def _install_group_fakes(group: str) -> None:
     install_oauth_fake()
 
 
-# Environment groups.  ADMIN_TOKEN is read per request by the oracle; each
-# group runs in a fresh process so fail-closed and success are both honest.
-# The ``ws`` group only drives the socket-free WS handlers and reads the key
-# store the admin group wrote.  The ``datafeed`` group imports the standalone
-# datafeed app, not the main app.
+def _assert_runner_offline(group: str) -> None:
+    """Prove the runner group really has the scheduler off and no thread."""
+    if group not in RUNNER_GROUPS:
+        return
+    import threading  # noqa: PLC0415 - only needed for the runner guard
+
+    from backend.runner import runner_enabled  # noqa: PLC0415
+    from backend.runner import scheduler_enabled  # noqa: PLC0415
+
+    if not runner_enabled():
+        raise SystemExit(f"{group}: PYNE_RUNNER is not enabled")
+    if scheduler_enabled():
+        raise SystemExit(f"{group}: PYNE_RUNNER_SCHEDULER is enabled")
+    if any(thread.name == "pyne-runner" for thread in threading.enumerate()):
+        raise SystemExit(f"{group}: pyne-runner scheduler thread started")
+
+
+# Environment groups.  ADMIN_TOKEN and PYNE_RUNNER are read per request (and
+# per import) by the oracle; each group runs in a fresh process so fail-closed
+# and success are both honest.  The ``ws`` group only drives the socket-free WS
+# handlers and reads the key store the admin group wrote.  The ``datafeed``
+# group imports the standalone datafeed app, not the main app.  The runner
+# groups turn the runner on with separate temp SQLite stores and the scheduler
+# off; ``runner_open`` proves the local/dev branch where an unset ADMIN_TOKEN
+# leaves writes open.
 GROUP_CONFIGS: dict[str, dict[str, str]] = {
     "admin": {"ADMIN_TOKEN": ADMIN_TOKEN, "app": "main"},
     "base": {"ADMIN_TOKEN": "", "app": "main"},
     "ws": {"ADMIN_TOKEN": "", "app": "main"},
     "datafeed": {"ADMIN_TOKEN": "", "app": "datafeed"},
+    "runner": {
+        "ADMIN_TOKEN": ADMIN_TOKEN,
+        "app": "main",
+        "runner": "1",
+        "runner_db": "runner.db",
+    },
+    "runner_open": {
+        "ADMIN_TOKEN": "",
+        "app": "main",
+        "runner": "1",
+        "runner_db": "runner-open.db",
+    },
 }
-GROUP_ORDER = ["admin", "base", "datafeed"]
+GROUP_ORDER = ["admin", "base", "datafeed", "runner", "runner_open"]
+RUNNER_GROUPS = {"runner", "runner_open"}
 
 # Each case is deliberately public, offline and deterministic after
 # normalization.  Placeholders are resolved at replay time and never stored:
@@ -1468,6 +1575,231 @@ CASE_SPECS: list[dict[str, Any]] = [
         "fake": {"oauth": "poll_error"},
     },
 
+    # ── base group: preview/backtest sidecar (phase 0e) ───────────────────
+    {
+        "id": "post_preview_chart_success",
+        "description": "POST /preview/chart line render with five fixed bars; base64 PNG normalized.",
+        "group": "base",
+        "order": 820,
+        "route": "POST /preview/chart",
+        "app": "main",
+        "request": {
+            "method": "POST",
+            "path": "/preview/chart",
+            "query": {},
+            "headers": {
+                "Content-Type": "application/json",
+                "Authorization": "Bearer $API_KEY",
+            },
+            "json": {
+                "script": "plot(close)",
+                "data": PREVIEW_OHLCV,
+                "options": {
+                    "type": "line",
+                    "color": "#2196F3",
+                    "show_volume": False,
+                    "width": 600,
+                    "height": 300,
+                },
+            },
+        },
+        "response_schema": "response/preview_chart.schema.json",
+        "assert_png": True,
+    },
+    {
+        "id": "post_preview_chart_ohlcv_success",
+        "description": "POST /preview/chart OHLCV render with the same five fixed bars.",
+        "group": "base",
+        "order": 830,
+        "route": "POST /preview/chart",
+        "app": "main",
+        "request": {
+            "method": "POST",
+            "path": "/preview/chart",
+            "query": {},
+            "headers": {
+                "Content-Type": "application/json",
+                "Authorization": "Bearer $API_KEY",
+            },
+            "json": {
+                "script": "plot(close)",
+                "data": PREVIEW_OHLCV,
+                "options": {"type": "ohlcv", "width": 600, "height": 300},
+            },
+        },
+        "response_schema": "response/preview_chart.schema.json",
+        "assert_png": True,
+    },
+    {
+        "id": "post_preview_chart_no_data",
+        "description": "POST /preview/chart with an empty body: 400 NO_DATA.",
+        "group": "base",
+        "order": 840,
+        "route": "POST /preview/chart",
+        "app": "main",
+        "request": {
+            "method": "POST",
+            "path": "/preview/chart",
+            "query": {},
+            "headers": {
+                "Content-Type": "application/json",
+                "Authorization": "Bearer $API_KEY",
+            },
+            "json": {},
+        },
+        "response_schema": "response/preview_chart.schema.json",
+    },
+    {
+        "id": "post_preview_chart_no_close",
+        "description": "POST /preview/chart with data but no close column: 400 NO_CLOSE_DATA.",
+        "group": "base",
+        "order": 850,
+        "route": "POST /preview/chart",
+        "app": "main",
+        "request": {
+            "method": "POST",
+            "path": "/preview/chart",
+            "query": {},
+            "headers": {
+                "Content-Type": "application/json",
+                "Authorization": "Bearer $API_KEY",
+            },
+            "json": {"data": {"open": [100.0, 101.0]}},
+        },
+        "response_schema": "response/preview_chart.schema.json",
+    },
+    {
+        "id": "post_preview_indicator_success",
+        "description": "POST /preview/indicator SMA(3) over five fixed closes; base64 PNG normalized.",
+        "group": "base",
+        "order": 860,
+        "route": "POST /preview/indicator",
+        "app": "main",
+        "request": {
+            "method": "POST",
+            "path": "/preview/indicator",
+            "query": {},
+            "headers": {
+                "Content-Type": "application/json",
+                "Authorization": "Bearer $API_KEY",
+            },
+            "json": {
+                "expression": "ta.sma(close, 3)",
+                "data": {"close": PREVIEW_OHLCV["close"]},
+            },
+        },
+        "response_schema": "response/preview_indicator.schema.json",
+        "assert_png": True,
+    },
+    {
+        "id": "post_preview_indicator_no_data",
+        "description": "POST /preview/indicator with an empty body: 400 NO_DATA.",
+        "group": "base",
+        "order": 870,
+        "route": "POST /preview/indicator",
+        "app": "main",
+        "request": {
+            "method": "POST",
+            "path": "/preview/indicator",
+            "query": {},
+            "headers": {
+                "Content-Type": "application/json",
+                "Authorization": "Bearer $API_KEY",
+            },
+            "json": {},
+        },
+        "response_schema": "response/preview_indicator.schema.json",
+    },
+    {
+        "id": "post_backtest_quick_success",
+        "description": "POST /backtest/quick over 30 fixed bars; one deterministic SMA-crossover trade.",
+        "group": "base",
+        "order": 880,
+        "route": "POST /backtest/quick",
+        "app": "main",
+        "request": {
+            "method": "POST",
+            "path": "/backtest/quick",
+            "query": {},
+            "headers": {
+                "Content-Type": "application/json",
+                "Authorization": "Bearer $API_KEY",
+            },
+            "json": {
+                "script": STRATEGY,
+                "data": BACKTEST_OHLCV,
+                "initial_capital": 10000.0,
+                "mock_data": False,
+                "mock_bars": 252,
+            },
+        },
+        "response_schema": "response/backtest_quick.schema.json",
+        "assert_png": True,
+    },
+    {
+        "id": "post_backtest_quick_no_script",
+        "description": "POST /backtest/quick with data but no script: 400 NO_SCRIPT.",
+        "group": "base",
+        "order": 890,
+        "route": "POST /backtest/quick",
+        "app": "main",
+        "request": {
+            "method": "POST",
+            "path": "/backtest/quick",
+            "query": {},
+            "headers": {
+                "Content-Type": "application/json",
+                "Authorization": "Bearer $API_KEY",
+            },
+            "json": {
+                "data": BACKTEST_OHLCV,
+                "initial_capital": 10000.0,
+                "mock_data": False,
+            },
+        },
+        "response_schema": "response/backtest_quick.schema.json",
+    },
+    {
+        "id": "post_backtest_quick_no_data",
+        "description": "POST /backtest/quick with a script but no data and mock_data false: 400 NO_DATA.",
+        "group": "base",
+        "order": 895,
+        "route": "POST /backtest/quick",
+        "app": "main",
+        "request": {
+            "method": "POST",
+            "path": "/backtest/quick",
+            "query": {},
+            "headers": {
+                "Content-Type": "application/json",
+                "Authorization": "Bearer $API_KEY",
+            },
+            "json": {
+                "script": STRATEGY,
+                "data": {},
+                "initial_capital": 10000.0,
+                "mock_data": False,
+            },
+        },
+        "response_schema": "response/backtest_quick.schema.json",
+    },
+    {
+        "id": "get_runner_scripts_disabled",
+        "description": "GET /scripts with PYNE_RUNNER=0: 404 RUNNER_DISABLED.",
+        "group": "base",
+        "order": 899,
+        "route": "GET /scripts",
+        "app": "main",
+        "request": {
+            "method": "GET",
+            "path": "/scripts",
+            "query": {},
+            "headers": {},
+            "json": None,
+        },
+        "response_schema": "response/runner_scripts.schema.json",
+    },
+
     # ── datafeed group: standalone datafeed app (phase 0d) ───────────────
     {
         "id": "get_datafeed_health",
@@ -1747,14 +2079,405 @@ CASE_SPECS: list[dict[str, Any]] = [
         "request": {"method": "GET", "path": "/", "query": {}, "headers": {}, "json": None},
         "response_schema": "response/datafeed_health.schema.json",
     },
+
+    # ── runner group: runner enabled, admin token set (phase 0e) ─────────
+    {
+        "id": "get_runner_scripts_empty",
+        "description": "GET /scripts with an empty temp runner store: 200, count 0.",
+        "group": "runner",
+        "order": 1000,
+        "route": "GET /scripts",
+        "app": "main",
+        "request": {
+            "method": "GET",
+            "path": "/scripts",
+            "query": {},
+            "headers": {"X-Admin-Token": ADMIN_TOKEN},
+            "json": None,
+        },
+        "response_schema": "response/runner_scripts.schema.json",
+    },
+    {
+        "id": "post_runner_script_forbidden_missing_token",
+        "description": "POST /scripts with ADMIN_TOKEN set and no token: 403 FORBIDDEN.",
+        "group": "runner",
+        "order": 1010,
+        "route": "POST /scripts",
+        "app": "main",
+        "request": {
+            "method": "POST",
+            "path": "/scripts",
+            "query": {},
+            "headers": {"Content-Type": "application/json"},
+            "json": RUNNER_BODY,
+        },
+        "response_schema": "response/runner_script.schema.json",
+    },
+    {
+        "id": "post_runner_script_forbidden_wrong_token",
+        "description": "POST /scripts with ADMIN_TOKEN set and a wrong token: 403 FORBIDDEN.",
+        "group": "runner",
+        "order": 1020,
+        "route": "POST /scripts",
+        "app": "main",
+        "request": {
+            "method": "POST",
+            "path": "/scripts",
+            "query": {},
+            "headers": {
+                "Content-Type": "application/json",
+                "X-Admin-Token": "wrong-admin-token",
+            },
+            "json": RUNNER_BODY,
+        },
+        "response_schema": "response/runner_script.schema.json",
+    },
+    {
+        "id": "post_runner_script",
+        "description": "POST /scripts with the admin token: 201, canonical script record.",
+        "group": "runner",
+        "order": 1030,
+        "route": "POST /scripts",
+        "app": "main",
+        "request": {
+            "method": "POST",
+            "path": "/scripts",
+            "query": {},
+            "headers": {
+                "Content-Type": "application/json",
+                "X-Admin-Token": ADMIN_TOKEN,
+            },
+            "json": RUNNER_BODY,
+        },
+        "response_schema": "response/runner_script.schema.json",
+    },
+    {
+        "id": "get_runner_script",
+        "description": "GET /scripts/<id> after create: source plus default cron state.",
+        "group": "runner",
+        "order": 1040,
+        "route": "GET /scripts/<script_id>",
+        "app": "main",
+        "request": {
+            "method": "GET",
+            "path": "/scripts/contract-runner",
+            "query": {},
+            "headers": {"X-Admin-Token": ADMIN_TOKEN},
+            "json": None,
+        },
+        "response_schema": "response/runner_script.schema.json",
+    },
+    {
+        "id": "get_runner_scripts_list",
+        "description": "GET /scripts after create: one public script record, count 1.",
+        "group": "runner",
+        "order": 1050,
+        "route": "GET /scripts",
+        "app": "main",
+        "request": {
+            "method": "GET",
+            "path": "/scripts",
+            "query": {},
+            "headers": {"X-Admin-Token": ADMIN_TOKEN},
+            "json": None,
+        },
+        "response_schema": "response/runner_scripts.schema.json",
+    },
+    {
+        "id": "get_runner_cron_jobs",
+        "description": "GET /cron/jobs after create: one job with default cron state.",
+        "group": "runner",
+        "order": 1060,
+        "route": "GET /cron/jobs",
+        "app": "main",
+        "request": {
+            "method": "GET",
+            "path": "/cron/jobs",
+            "query": {},
+            "headers": {"X-Admin-Token": ADMIN_TOKEN},
+            "json": None,
+        },
+        "response_schema": "response/cron_jobs.schema.json",
+    },
+    {
+        "id": "put_runner_cron_jobs_disable",
+        "description": "PUT /cron/jobs disables the contract script: updated enabled false.",
+        "group": "runner",
+        "order": 1070,
+        "route": "PUT /cron/jobs",
+        "app": "main",
+        "request": {
+            "method": "PUT",
+            "path": "/cron/jobs",
+            "query": {},
+            "headers": {
+                "Content-Type": "application/json",
+                "X-Admin-Token": ADMIN_TOKEN,
+            },
+            "json": {"jobs": [{"script_id": "contract-runner", "enabled": False}]},
+        },
+        "response_schema": "response/cron_jobs_update.schema.json",
+    },
+    {
+        "id": "get_runner_cron_jobs_disabled",
+        "description": "GET /cron/jobs after disable: the job reports enabled false.",
+        "group": "runner",
+        "order": 1080,
+        "route": "GET /cron/jobs",
+        "app": "main",
+        "request": {
+            "method": "GET",
+            "path": "/cron/jobs",
+            "query": {},
+            "headers": {"X-Admin-Token": ADMIN_TOKEN},
+            "json": None,
+        },
+        "response_schema": "response/cron_jobs.schema.json",
+    },
+    {
+        "id": "put_runner_cron_jobs_enable",
+        "description": "PUT /cron/jobs re-enables the contract script: updated enabled true.",
+        "group": "runner",
+        "order": 1090,
+        "route": "PUT /cron/jobs",
+        "app": "main",
+        "request": {
+            "method": "PUT",
+            "path": "/cron/jobs",
+            "query": {},
+            "headers": {
+                "Content-Type": "application/json",
+                "X-Admin-Token": ADMIN_TOKEN,
+            },
+            "json": {"jobs": [{"script_id": "contract-runner", "enabled": True}]},
+        },
+        "response_schema": "response/cron_jobs_update.schema.json",
+    },
+    {
+        "id": "put_runner_cron_jobs_forbidden",
+        "description": "PUT /cron/jobs with ADMIN_TOKEN set and no token: 403 FORBIDDEN.",
+        "group": "runner",
+        "order": 1100,
+        "route": "PUT /cron/jobs",
+        "app": "main",
+        "request": {
+            "method": "PUT",
+            "path": "/cron/jobs",
+            "query": {},
+            "headers": {"Content-Type": "application/json"},
+            "json": {"jobs": [{"script_id": "contract-runner", "enabled": False}]},
+        },
+        "response_schema": "response/cron_jobs_update.schema.json",
+    },
+    {
+        "id": "post_runner_cron_run_forbidden",
+        "description": "POST /cron/run with ADMIN_TOKEN set and no token: 403 FORBIDDEN.",
+        "group": "runner",
+        "order": 1110,
+        "route": "POST /cron/run",
+        "app": "main",
+        "request": {
+            "method": "POST",
+            "path": "/cron/run",
+            "query": {},
+            "headers": {"Content-Type": "application/json"},
+            "json": {"force": False, "script_id": "contract-runner"},
+        },
+        "response_schema": "response/cron_run.schema.json",
+    },
+    {
+        "id": "post_runner_cron_run",
+        "description": "POST /cron/run evaluates the seeded mock script: one ok job, 180 bars.",
+        "group": "runner",
+        "order": 1120,
+        "route": "POST /cron/run",
+        "app": "main",
+        "request": {
+            "method": "POST",
+            "path": "/cron/run",
+            "query": {},
+            "headers": {
+                "Content-Type": "application/json",
+                "X-Admin-Token": ADMIN_TOKEN,
+            },
+            "json": {"force": False, "script_id": "contract-runner"},
+        },
+        "response_schema": "response/cron_run.schema.json",
+    },
+    {
+        "id": "post_runner_cron_run_skipped",
+        "description": "POST /cron/run again: the fixed last bar is unchanged, skipped no_new_bar.",
+        "group": "runner",
+        "order": 1130,
+        "route": "POST /cron/run",
+        "app": "main",
+        "request": {
+            "method": "POST",
+            "path": "/cron/run",
+            "query": {},
+            "headers": {
+                "Content-Type": "application/json",
+                "X-Admin-Token": ADMIN_TOKEN,
+            },
+            "json": {"force": False, "script_id": "contract-runner"},
+        },
+        "response_schema": "response/cron_run.schema.json",
+    },
+    {
+        "id": "get_runner_script_after_run",
+        "description": "GET /scripts/<id> after the ok run: cron last_status ok and last_bar_time set.",
+        "group": "runner",
+        "order": 1140,
+        "route": "GET /scripts/<script_id>",
+        "app": "main",
+        "request": {
+            "method": "GET",
+            "path": "/scripts/contract-runner",
+            "query": {},
+            "headers": {"X-Admin-Token": ADMIN_TOKEN},
+            "json": None,
+        },
+        "response_schema": "response/runner_script.schema.json",
+    },
+    {
+        "id": "get_runner_cron_history",
+        "description": "GET /cron/history filters the one recorded ok run for the script.",
+        "group": "runner",
+        "order": 1150,
+        "route": "GET /cron/history",
+        "app": "main",
+        "request": {
+            "method": "GET",
+            "path": "/cron/history",
+            "query": {"script_id": "contract-runner", "limit": "10"},
+            "headers": {"X-Admin-Token": ADMIN_TOKEN},
+            "json": None,
+        },
+        "response_schema": "response/cron_history.schema.json",
+    },
+    {
+        "id": "get_runner_cron_history_invalid",
+        "description": "GET /cron/history with an invalid script id: 400 INVALID_SCRIPT.",
+        "group": "runner",
+        "order": 1160,
+        "route": "GET /cron/history",
+        "app": "main",
+        "request": {
+            "method": "GET",
+            "path": "/cron/history",
+            "query": {"script_id": "bad!id"},
+            "headers": {"X-Admin-Token": ADMIN_TOKEN},
+            "json": None,
+        },
+        "response_schema": "response/cron_history.schema.json",
+    },
+    {
+        "id": "delete_runner_script_forbidden",
+        "description": "DELETE /scripts/<id> with ADMIN_TOKEN set and no token: 403 FORBIDDEN.",
+        "group": "runner",
+        "order": 1170,
+        "route": "DELETE /scripts/<script_id>",
+        "app": "main",
+        "request": {
+            "method": "DELETE",
+            "path": "/scripts/contract-runner",
+            "query": {},
+            "headers": {},
+            "json": None,
+        },
+        "response_schema": "response/runner_delete.schema.json",
+    },
+    {
+        "id": "delete_runner_script",
+        "description": "DELETE /scripts/<id> with the admin token: 200, deleted id.",
+        "group": "runner",
+        "order": 1180,
+        "route": "DELETE /scripts/<script_id>",
+        "app": "main",
+        "request": {
+            "method": "DELETE",
+            "path": "/scripts/contract-runner",
+            "query": {},
+            "headers": {"X-Admin-Token": ADMIN_TOKEN},
+            "json": None,
+        },
+        "response_schema": "response/runner_delete.schema.json",
+    },
+    {
+        "id": "get_runner_script_after_delete",
+        "description": "GET /scripts/<id> after delete: 404 NOT_FOUND.",
+        "group": "runner",
+        "order": 1190,
+        "route": "GET /scripts/<script_id>",
+        "app": "main",
+        "request": {
+            "method": "GET",
+            "path": "/scripts/contract-runner",
+            "query": {},
+            "headers": {"X-Admin-Token": ADMIN_TOKEN},
+            "json": None,
+        },
+        "response_schema": "response/runner_script.schema.json",
+    },
+    {
+        "id": "delete_runner_script_missing",
+        "description": "DELETE /scripts/<id> after delete: 404 NOT_FOUND.",
+        "group": "runner",
+        "order": 1200,
+        "route": "DELETE /scripts/<script_id>",
+        "app": "main",
+        "request": {
+            "method": "DELETE",
+            "path": "/scripts/contract-runner",
+            "query": {},
+            "headers": {"X-Admin-Token": ADMIN_TOKEN},
+            "json": None,
+        },
+        "response_schema": "response/runner_delete.schema.json",
+    },
+
+    # ── runner_open group: ADMIN_TOKEN unset (phase 0e) ──────────────────
+    {
+        "id": "post_runner_script_open_no_token",
+        "description": "POST /scripts with PYNE_RUNNER=1 and ADMIN_TOKEN unset: 201, writes open.",
+        "group": "runner_open",
+        "order": 1300,
+        "route": "POST /scripts",
+        "app": "main",
+        "request": {
+            "method": "POST",
+            "path": "/scripts",
+            "query": {},
+            "headers": {"Content-Type": "application/json"},
+            "json": RUNNER_OPEN_BODY,
+        },
+        "response_schema": "response/runner_script.schema.json",
+    },
+    {
+        "id": "get_runner_scripts_open_no_token",
+        "description": "GET /scripts with ADMIN_TOKEN unset: 200, one script, webhook_url empty.",
+        "group": "runner_open",
+        "order": 1310,
+        "route": "GET /scripts",
+        "app": "main",
+        "request": {
+            "method": "GET",
+            "path": "/scripts",
+            "query": {},
+            "headers": {},
+            "json": None,
+        },
+        "response_schema": "response/runner_scripts.schema.json",
+    },
 ]
 
 # ---------------------------------------------------------------------------
-# Normalization rules (version 4)
+# Normalization rules (version 5)
 #
 # Key-based:
 #   timestamp/rendered_at/completed_at/created_at/last_used/updated_at/
-#   reset_at/expires_at      -> <timestamp> (None stays None)
+#   reset_at/expires_at/last_run_at/next_due_at/ts
+#                            -> <timestamp> (None stays None)
 #   version                  -> <version>   (api_version is NOT touched)
 #   git_sha                  -> <git_sha>
 #   pid                      -> <pid>
@@ -1766,10 +2489,14 @@ CASE_SPECS: list[dict[str, Any]] = [
 #   user_code                -> <user_code>
 #   access_token             -> <access_token>
 #   refresh_token            -> <refresh_token>
+#   chart, equity_chart      -> <png> when non-empty; "" stays ""
 #   message                  -> <message>  (presence/type only; never text)
 #   *_ms, ms, total_ms, prewarm_ms, idle_seconds -> <duration>
 #   disk_cache_dir           -> <path>
 #   source_entries, ir_entries, persisted, shared, sessions -> <count>
+#   calls_used, calls_remaining -> <count>  (per-key usage counters move with
+#                              every authenticated success; the schema pins
+#                              the integer type, not the running total)
 #
 # Value-based:
 #   non-finite floats        -> <nan> / <inf> / <-inf>
@@ -1781,11 +2508,15 @@ CASE_SPECS: list[dict[str, Any]] = [
 
 TIMESTAMP_KEYS = {
     "timestamp", "rendered_at", "completed_at", "created_at", "last_used",
-    "updated_at", "reset_at", "expires_at",
+    "updated_at", "reset_at", "expires_at", "last_run_at", "next_due_at", "ts",
 }
 DURATION_KEYS = {"idle_seconds", "total_ms", "ms", "prewarm_ms"}
 PATH_KEYS = {"disk_cache_dir"}
-COUNT_KEYS = {"source_entries", "ir_entries", "persisted", "shared", "sessions"}
+COUNT_KEYS = {
+    "source_entries", "ir_entries", "persisted", "shared", "sessions",
+    "calls_used", "calls_remaining",
+}
+IMAGE_KEYS = {"chart", "equity_chart"}
 SECRET_KEYS = {"api_key", "session_id", "key_id"}
 OAUTH_SECRET_KEYS = {
     "device_code": "<device_code>",
@@ -1839,6 +2570,10 @@ def normalize(value: Any, tmp_root: Path | None = None, key: str | None = None) 
         return None if value is None else "<api_key>"
     if key in OAUTH_SECRET_KEYS:
         return None if value is None else OAUTH_SECRET_KEYS[key]
+    if key in IMAGE_KEYS:
+        if value is None:
+            return None
+        return "<png>" if value else ""
     if key == "message":
         return None if value is None else "<message>"
     if key in DURATION_KEYS or (key is not None and key.endswith("_ms")):
@@ -1881,7 +2616,7 @@ def resolve_oracle_root(explicit: str | None = None) -> Path:
 def reset_tmp_state(tmp_root: Path) -> None:
     """Remove only harness state under the approved temp root."""
     tmp_root.mkdir(parents=True, exist_ok=True)
-    for name in ("data", "compile-cache", "run", "twice"):
+    for name in ("data", "compile-cache", "run", "twice", "mpl"):
         path = tmp_root / name
         if path.is_dir():
             shutil.rmtree(path)
@@ -1895,6 +2630,16 @@ def reset_tmp_state(tmp_root: Path) -> None:
         "sessions.db",
         "sessions.db-wal",
         "sessions.db-shm",
+        "runner.db",
+        "runner.db-wal",
+        "runner.db-shm",
+        "runner.db-journal",
+        "runner.db.lock",
+        "runner-open.db",
+        "runner-open.db-wal",
+        "runner-open.db-shm",
+        "runner-open.db-journal",
+        "runner-open.db.lock",
         "fixtures.json",
         "ws-capture.json",
         "ws-replay.json",
@@ -1925,9 +2670,17 @@ def prepare_oracle_env(tmp_root: Path, oracle_root: Path, group: str = "base") -
         "API_KEY_STORE_SQLITE": str(tmp_root / "api_keys.db"),
         "STORE_BACKEND": "sqlite",
         "PYNE_SESSION_DB": str(tmp_root / "sessions.db"),
-        # No runner, no scheduler, no debug, no binary WS encoding.
-        "PYNE_RUNNER": "0",
+        # Runner: off by default; the runner groups turn it on with their own
+        # temp SQLite store.  The scheduler is always off and never starts a
+        # thread.  MPLCONFIGDIR keeps the Agg font cache under the temp root.
+        "PYNE_RUNNER": "1" if GROUP_CONFIGS[group].get("runner") == "1" else "0",
         "PYNE_RUNNER_SCHEDULER": "0",
+        "PYNE_RUNNER_STORE_BACKEND": "sqlite",
+        "PYNE_RUNNER_WORKERS": "1",
+        "PYNE_RUNNER_DB": str(
+            tmp_root / GROUP_CONFIGS[group].get("runner_db", "runner.db")
+        ),
+        "MPLCONFIGDIR": str(tmp_root / "mpl"),
         "PYNE_DEBUG": "0",
         "PYNE_AXB1_ENABLED": "0",
         "FREE_TIER_LIMITS": "0",
@@ -2007,6 +2760,34 @@ def validate_against_schema(payload: Any, ref: str, case_id: str) -> None:
         first = errors[0]
         where = "$" + "".join(f"[{p!r}]" for p in first.path)
         raise SystemExit(f"{case_id}: response does not match {ref} at {where}: {first.message}")
+
+
+def assert_png_payload(payload: Any, case_id: str) -> None:
+    """Prove a preview/backtest image field is a real base64 PNG.
+
+    The schema only says ``type: string`` plus the ``contentEncoding``
+    annotation; jsonschema does not decode it.  Normalization then replaces the
+    bytes with ``<png>``, so the raw payload is checked here, before that.
+    """
+    def walk(value: Any, key: str | None = None) -> None:
+        if isinstance(value, dict):
+            for child_key, child in value.items():
+                walk(child, child_key)
+            return
+        if isinstance(value, list):
+            for child in value:
+                walk(child, key)
+            return
+        if key not in IMAGE_KEYS or not isinstance(value, str) or not value:
+            return
+        try:
+            raw = base64.b64decode(value, validate=True)
+        except Exception as exc:  # noqa: BLE001 - report the field, not the decoder
+            raise SystemExit(f"{case_id}: {key} is not valid base64: {exc}") from exc
+        if not raw.startswith(b"\x89PNG\r\n\x1a\n"):
+            raise SystemExit(f"{case_id}: {key} is base64 but not a PNG")
+
+    walk(payload)
 
 
 # ---------------------------------------------------------------------------
@@ -2174,6 +2955,7 @@ def _run_cases(cases: list[dict], group: str, tmp_root: Path, oracle_root: Path,
     prepare_oracle_env(tmp_root, oracle_root, group)
     app = import_app_for_group(group, oracle_root)
     _install_group_fakes(group)
+    _assert_runner_offline(group)
     client = app.test_client()
     ctx: dict[str, Any] = _fixture_ctx(fixtures)
 
@@ -2185,6 +2967,8 @@ def _run_cases(cases: list[dict], group: str, tmp_root: Path, oracle_root: Path,
         raw = resp.get_json(silent=True)
         if raw is not None and spec.get("response_schema"):
             validate_against_schema(raw, spec["response_schema"], spec["id"])
+        if raw is not None and spec.get("assert_png"):
+            assert_png_payload(raw, spec["id"])
         apply_extract(spec, raw or {}, ctx)
 
         record = {
@@ -2225,6 +3009,7 @@ def replay_group(group: str, out_path: Path, oracle_root: Path, tmp_root: Path) 
     prepare_oracle_env(tmp_root, oracle_root, group)
     app = import_app_for_group(group, oracle_root)
     _install_group_fakes(group)
+    _assert_runner_offline(group)
     client = app.test_client()
     ctx: dict[str, Any] = _fixture_ctx(fixtures)
 
@@ -2236,6 +3021,8 @@ def replay_group(group: str, out_path: Path, oracle_root: Path, tmp_root: Path) 
         raw = resp.get_json(silent=True)
         if raw is not None and spec.get("response_schema"):
             validate_against_schema(raw, spec["response_schema"], spec["id"])
+        if raw is not None and spec.get("assert_png"):
+            assert_png_payload(raw, spec["id"])
         apply_extract(spec, raw or {}, ctx)
         actual[spec["id"]] = response_record(resp, tmp_root)
 
@@ -2319,8 +3106,8 @@ def capture(cases: list[dict], out_dir: Path, oracle_root: Path, tmp_root: Path)
     write_corpus(ws_records)
 
     index = {
-        "contract": "pyne-zig backend phase 0d cases",
-        "version": 4,
+        "contract": "pyne-zig backend phase 0e cases",
+        "version": 5,
         "normalization": NORMALIZATION,
         "no_network": True,
         "oracle": "Flask app.test_client()",

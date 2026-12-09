@@ -97,5 +97,5 @@
     }
   },
   "response_schema": "response/health.schema.json",
-  "normalization": "rules-v4"
+  "normalization": "rules-v5"
 }

@@ -1,0 +1,51 @@
+{
+  "id": "post_runner_script_forbidden_wrong_token",
+  "description": "POST /scripts with ADMIN_TOKEN set and a wrong token: 403 FORBIDDEN.",
+  "group": "runner",
+  "order": 1020,
+  "route": "POST /scripts",
+  "app": "main",
+  "request": {
+    "method": "POST",
+    "path": "/scripts",
+    "query": {},
+    "headers": {
+      "Content-Type": "application/json",
+      "X-Admin-Token": "wrong-admin-token"
+    },
+    "json": {
+      "id": "contract-runner",
+      "script": "//@version=6\nindicator(\"Contract Runner\")\nplot(close)\n",
+      "name": "Contract Runner",
+      "symbol": "BTCUSDT",
+      "timeframe": "1d",
+      "mode": "interpret",
+      "enabled": true,
+      "data_source": "mock",
+      "data_options": {
+        "seed": 7
+      },
+      "period": "6mo",
+      "max_bars": 5000,
+      "webhook_url": "",
+      "forward_alerts": false,
+      "alert_last_bar": false,
+      "alert_batch": false,
+      "inputs": {},
+      "libraries": []
+    }
+  },
+  "expected": {
+    "status": 403,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "code": "FORBIDDEN",
+      "message": "<message>",
+      "status": "error"
+    }
+  },
+  "response_schema": "response/runner_script.schema.json",
+  "normalization": "rules-v5"
+}

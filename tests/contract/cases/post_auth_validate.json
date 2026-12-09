@@ -29,13 +29,13 @@
       "tier": "hobby",
       "tier_info": {
         "calls_limit": 5000,
-        "calls_remaining": 5000,
-        "calls_used": 0,
+        "calls_remaining": "<count>",
+        "calls_used": "<count>",
         "reset_at": "<timestamp>",
         "tier": "hobby"
       }
     }
   },
   "response_schema": "response/auth_validate.schema.json",
-  "normalization": "rules-v4"
+  "normalization": "rules-v5"
 }

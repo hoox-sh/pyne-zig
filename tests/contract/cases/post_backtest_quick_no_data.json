@@ -1,0 +1,36 @@
+{
+  "id": "post_backtest_quick_no_data",
+  "description": "POST /backtest/quick with a script but no data and mock_data false: 400 NO_DATA.",
+  "group": "base",
+  "order": 895,
+  "route": "POST /backtest/quick",
+  "app": "main",
+  "request": {
+    "method": "POST",
+    "path": "/backtest/quick",
+    "query": {},
+    "headers": {
+      "Content-Type": "application/json",
+      "Authorization": "Bearer $API_KEY"
+    },
+    "json": {
+      "script": "//@version=6\nstrategy(\"Contract HPO\", overlay=true)\nperiod = input.int(2, \"Period\", minval=1, maxval=6)\navg = ta.sma(close, period)\nif close > avg\n    strategy.entry(\"L\", strategy.long)\nif close < avg\n    strategy.close(\"L\")\n",
+      "data": {},
+      "initial_capital": 10000.0,
+      "mock_data": false
+    }
+  },
+  "expected": {
+    "status": 400,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "code": "NO_DATA",
+      "message": "<message>",
+      "status": "error"
+    }
+  },
+  "response_schema": "response/backtest_quick.schema.json",
+  "normalization": "rules-v5"
+}

@@ -30,5 +30,5 @@
     }
   },
   "response_schema": null,
-  "normalization": "rules-v4"
+  "normalization": "rules-v5"
 }

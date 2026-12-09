@@ -1,0 +1,50 @@
+{
+  "id": "get_runner_scripts_open_no_token",
+  "description": "GET /scripts with ADMIN_TOKEN unset: 200, one script, webhook_url empty.",
+  "group": "runner_open",
+  "order": 1310,
+  "route": "GET /scripts",
+  "app": "main",
+  "request": {
+    "method": "GET",
+    "path": "/scripts",
+    "query": {},
+    "headers": {},
+    "json": null
+  },
+  "expected": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "count": 1,
+      "scripts": [
+        {
+          "alert_batch": false,
+          "alert_last_bar": false,
+          "data_options": {
+            "seed": 7
+          },
+          "data_source": "mock",
+          "enabled": true,
+          "forward_alerts": false,
+          "id": "contract-runner-open",
+          "inputs": {},
+          "libraries": [],
+          "max_bars": 5000,
+          "mode": "interpret",
+          "name": "Contract Runner Open",
+          "period": "6mo",
+          "symbol": "BTCUSDT",
+          "timeframe": "1d",
+          "updated_at": "<timestamp>",
+          "webhook_url": ""
+        }
+      ],
+      "status": "success"
+    }
+  },
+  "response_schema": "response/runner_scripts.schema.json",
+  "normalization": "rules-v5"
+}

@@ -1,0 +1,46 @@
+{
+  "id": "post_runner_cron_run",
+  "description": "POST /cron/run evaluates the seeded mock script: one ok job, 180 bars.",
+  "group": "runner",
+  "order": 1120,
+  "route": "POST /cron/run",
+  "app": "main",
+  "request": {
+    "method": "POST",
+    "path": "/cron/run",
+    "query": {},
+    "headers": {
+      "Content-Type": "application/json",
+      "X-Admin-Token": "contract-admin-token"
+    },
+    "json": {
+      "force": false,
+      "script_id": "contract-runner"
+    }
+  },
+  "expected": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "count": 1,
+      "jobs": [
+        {
+          "alerts": 0,
+          "count": 180,
+          "events": 0,
+          "last_bar_time": 1715465600000,
+          "mode": "interpret",
+          "script_id": "contract-runner",
+          "status": "ok",
+          "symbol": "BTCUSDT"
+        }
+      ],
+      "ok": 1,
+      "status": "success"
+    }
+  },
+  "response_schema": "response/cron_run.schema.json",
+  "normalization": "rules-v5"
+}

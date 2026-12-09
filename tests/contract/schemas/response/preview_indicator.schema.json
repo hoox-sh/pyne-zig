@@ -24,14 +24,10 @@
         "meta": {
           "type": "object",
           "required": [
-            "type",
             "bars",
             "expression"
           ],
           "properties": {
-            "type": {
-              "type": "string"
-            },
             "bars": {
               "type": "integer"
             },

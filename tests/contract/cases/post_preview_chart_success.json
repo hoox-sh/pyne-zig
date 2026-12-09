@@ -1,0 +1,92 @@
+{
+  "id": "post_preview_chart_success",
+  "description": "POST /preview/chart line render with five fixed bars; base64 PNG normalized.",
+  "group": "base",
+  "order": 820,
+  "route": "POST /preview/chart",
+  "app": "main",
+  "request": {
+    "method": "POST",
+    "path": "/preview/chart",
+    "query": {},
+    "headers": {
+      "Content-Type": "application/json",
+      "Authorization": "Bearer $API_KEY"
+    },
+    "json": {
+      "script": "plot(close)",
+      "data": {
+        "open": [
+          100.0,
+          101.0,
+          102.0,
+          103.0,
+          104.0
+        ],
+        "high": [
+          101.0,
+          102.0,
+          103.0,
+          104.0,
+          105.0
+        ],
+        "low": [
+          99.0,
+          100.0,
+          101.0,
+          102.0,
+          103.0
+        ],
+        "close": [
+          100.5,
+          101.5,
+          102.5,
+          103.5,
+          104.5
+        ],
+        "volume": [
+          1000.0,
+          1001.0,
+          1002.0,
+          1003.0,
+          1004.0
+        ]
+      },
+      "options": {
+        "type": "line",
+        "color": "#2196F3",
+        "show_volume": false,
+        "width": 600,
+        "height": 300
+      }
+    }
+  },
+  "expected": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "chart": "<png>",
+      "meta": {
+        "bars": 5,
+        "change": 4.0,
+        "change_pct": 3.98,
+        "first_value": 100.5,
+        "last_value": 104.5,
+        "rendered_at": "<timestamp>",
+        "type": "line"
+      },
+      "status": "success",
+      "tier_info": {
+        "calls_limit": 5000,
+        "calls_remaining": "<count>",
+        "calls_used": "<count>",
+        "reset_at": "<timestamp>",
+        "tier": "hobby"
+      }
+    }
+  },
+  "response_schema": "response/preview_chart.schema.json",
+  "normalization": "rules-v5"
+}

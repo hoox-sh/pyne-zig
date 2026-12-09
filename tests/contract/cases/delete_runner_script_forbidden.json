@@ -1,0 +1,28 @@
+{
+  "id": "delete_runner_script_forbidden",
+  "description": "DELETE /scripts/<id> with ADMIN_TOKEN set and no token: 403 FORBIDDEN.",
+  "group": "runner",
+  "order": 1170,
+  "route": "DELETE /scripts/<script_id>",
+  "app": "main",
+  "request": {
+    "method": "DELETE",
+    "path": "/scripts/contract-runner",
+    "query": {},
+    "headers": {},
+    "json": null
+  },
+  "expected": {
+    "status": 403,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "code": "FORBIDDEN",
+      "message": "<message>",
+      "status": "error"
+    }
+  },
+  "response_schema": "response/runner_delete.schema.json",
+  "normalization": "rules-v5"
+}

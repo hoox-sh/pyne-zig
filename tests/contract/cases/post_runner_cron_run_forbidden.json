@@ -1,0 +1,33 @@
+{
+  "id": "post_runner_cron_run_forbidden",
+  "description": "POST /cron/run with ADMIN_TOKEN set and no token: 403 FORBIDDEN.",
+  "group": "runner",
+  "order": 1110,
+  "route": "POST /cron/run",
+  "app": "main",
+  "request": {
+    "method": "POST",
+    "path": "/cron/run",
+    "query": {},
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "json": {
+      "force": false,
+      "script_id": "contract-runner"
+    }
+  },
+  "expected": {
+    "status": 403,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "code": "FORBIDDEN",
+      "message": "<message>",
+      "status": "error"
+    }
+  },
+  "response_schema": "response/cron_run.schema.json",
+  "normalization": "rules-v5"
+}

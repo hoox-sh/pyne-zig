@@ -1,0 +1,47 @@
+{
+  "id": "get_runner_cron_history",
+  "description": "GET /cron/history filters the one recorded ok run for the script.",
+  "group": "runner",
+  "order": 1150,
+  "route": "GET /cron/history",
+  "app": "main",
+  "request": {
+    "method": "GET",
+    "path": "/cron/history",
+    "query": {
+      "script_id": "contract-runner",
+      "limit": "10"
+    },
+    "headers": {
+      "X-Admin-Token": "contract-admin-token"
+    },
+    "json": null
+  },
+  "expected": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "count": 1,
+      "runs": [
+        {
+          "alerts": 0,
+          "error": "",
+          "events": 0,
+          "forward_status": "",
+          "id": 1,
+          "last_bar_time": 1715465600000,
+          "mode": "interpret",
+          "reason": "",
+          "script_id": "contract-runner",
+          "status": "ok",
+          "ts": "<timestamp>"
+        }
+      ],
+      "status": "success"
+    }
+  },
+  "response_schema": "response/cron_history.schema.json",
+  "normalization": "rules-v5"
+}

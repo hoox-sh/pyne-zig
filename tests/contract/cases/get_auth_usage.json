@@ -25,13 +25,13 @@
       "tier": "hobby",
       "usage": {
         "calls_limit": 5000,
-        "calls_remaining": 5000,
-        "calls_used": 0,
+        "calls_remaining": "<count>",
+        "calls_used": "<count>",
         "created_at": "<timestamp>",
         "last_used": "<timestamp>"
       }
     }
   },
   "response_schema": "response/auth_usage.schema.json",
-  "normalization": "rules-v4"
+  "normalization": "rules-v5"
 }

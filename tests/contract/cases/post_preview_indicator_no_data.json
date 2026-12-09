@@ -1,0 +1,31 @@
+{
+  "id": "post_preview_indicator_no_data",
+  "description": "POST /preview/indicator with an empty body: 400 NO_DATA.",
+  "group": "base",
+  "order": 870,
+  "route": "POST /preview/indicator",
+  "app": "main",
+  "request": {
+    "method": "POST",
+    "path": "/preview/indicator",
+    "query": {},
+    "headers": {
+      "Content-Type": "application/json",
+      "Authorization": "Bearer $API_KEY"
+    },
+    "json": {}
+  },
+  "expected": {
+    "status": 400,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "code": "NO_DATA",
+      "message": "<message>",
+      "status": "error"
+    }
+  },
+  "response_schema": "response/preview_indicator.schema.json",
+  "normalization": "rules-v5"
+}

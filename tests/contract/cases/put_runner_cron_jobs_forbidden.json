@@ -1,0 +1,37 @@
+{
+  "id": "put_runner_cron_jobs_forbidden",
+  "description": "PUT /cron/jobs with ADMIN_TOKEN set and no token: 403 FORBIDDEN.",
+  "group": "runner",
+  "order": 1100,
+  "route": "PUT /cron/jobs",
+  "app": "main",
+  "request": {
+    "method": "PUT",
+    "path": "/cron/jobs",
+    "query": {},
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "json": {
+      "jobs": [
+        {
+          "script_id": "contract-runner",
+          "enabled": false
+        }
+      ]
+    }
+  },
+  "expected": {
+    "status": 403,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "code": "FORBIDDEN",
+      "message": "<message>",
+      "status": "error"
+    }
+  },
+  "response_schema": "response/cron_jobs_update.schema.json",
+  "normalization": "rules-v5"
+}

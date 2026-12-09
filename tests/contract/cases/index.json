@@ -1,13 +1,15 @@
 {
-  "contract": "pyne-zig backend phase 0d cases",
-  "version": 4,
-  "normalization": "rules-v4",
+  "contract": "pyne-zig backend phase 0e cases",
+  "version": 5,
+  "normalization": "rules-v5",
   "no_network": true,
   "oracle": "Flask app.test_client()",
   "groups": [
     "admin",
     "base",
-    "datafeed"
+    "datafeed",
+    "runner",
+    "runner_open"
   ],
   "cases": [
     {
@@ -686,6 +688,96 @@
       "response_schema": "response/oauth_poll.schema.json"
     },
     {
+      "id": "post_preview_chart_success",
+      "description": "POST /preview/chart line render with five fixed bars; base64 PNG normalized.",
+      "group": "base",
+      "order": 820,
+      "route": "POST /preview/chart",
+      "app": "main",
+      "response_schema": "response/preview_chart.schema.json"
+    },
+    {
+      "id": "post_preview_chart_ohlcv_success",
+      "description": "POST /preview/chart OHLCV render with the same five fixed bars.",
+      "group": "base",
+      "order": 830,
+      "route": "POST /preview/chart",
+      "app": "main",
+      "response_schema": "response/preview_chart.schema.json"
+    },
+    {
+      "id": "post_preview_chart_no_data",
+      "description": "POST /preview/chart with an empty body: 400 NO_DATA.",
+      "group": "base",
+      "order": 840,
+      "route": "POST /preview/chart",
+      "app": "main",
+      "response_schema": "response/preview_chart.schema.json"
+    },
+    {
+      "id": "post_preview_chart_no_close",
+      "description": "POST /preview/chart with data but no close column: 400 NO_CLOSE_DATA.",
+      "group": "base",
+      "order": 850,
+      "route": "POST /preview/chart",
+      "app": "main",
+      "response_schema": "response/preview_chart.schema.json"
+    },
+    {
+      "id": "post_preview_indicator_success",
+      "description": "POST /preview/indicator SMA(3) over five fixed closes; base64 PNG normalized.",
+      "group": "base",
+      "order": 860,
+      "route": "POST /preview/indicator",
+      "app": "main",
+      "response_schema": "response/preview_indicator.schema.json"
+    },
+    {
+      "id": "post_preview_indicator_no_data",
+      "description": "POST /preview/indicator with an empty body: 400 NO_DATA.",
+      "group": "base",
+      "order": 870,
+      "route": "POST /preview/indicator",
+      "app": "main",
+      "response_schema": "response/preview_indicator.schema.json"
+    },
+    {
+      "id": "post_backtest_quick_success",
+      "description": "POST /backtest/quick over 30 fixed bars; one deterministic SMA-crossover trade.",
+      "group": "base",
+      "order": 880,
+      "route": "POST /backtest/quick",
+      "app": "main",
+      "response_schema": "response/backtest_quick.schema.json"
+    },
+    {
+      "id": "post_backtest_quick_no_script",
+      "description": "POST /backtest/quick with data but no script: 400 NO_SCRIPT.",
+      "group": "base",
+      "order": 890,
+      "route": "POST /backtest/quick",
+      "app": "main",
+      "response_schema": "response/backtest_quick.schema.json"
+    },
+    {
+      "id": "post_backtest_quick_no_data",
+      "description": "POST /backtest/quick with a script but no data and mock_data false: 400 NO_DATA.",
+      "group": "base",
+      "order": 895,
+      "route": "POST /backtest/quick",
+      "app": "main",
+      "response_schema": "response/backtest_quick.schema.json"
+    },
+    {
+      "id": "get_runner_scripts_disabled",
+      "description": "GET /scripts with PYNE_RUNNER=0: 404 RUNNER_DISABLED.",
+      "group": "base",
+      "order": 899,
+      "route": "GET /scripts",
+      "app": "main",
+      "response_schema": "response/runner_scripts.schema.json"
+    },
+    {
       "id": "get_datafeed_health",
       "description": "GET /datafeed/health on the standalone app: ok, ccxt false, no sessions.",
       "group": "datafeed",
@@ -846,6 +938,213 @@
       "route": "GET /",
       "app": "datafeed",
       "response_schema": "response/datafeed_health.schema.json"
+    },
+    {
+      "id": "get_runner_scripts_empty",
+      "description": "GET /scripts with an empty temp runner store: 200, count 0.",
+      "group": "runner",
+      "order": 1000,
+      "route": "GET /scripts",
+      "app": "main",
+      "response_schema": "response/runner_scripts.schema.json"
+    },
+    {
+      "id": "post_runner_script_forbidden_missing_token",
+      "description": "POST /scripts with ADMIN_TOKEN set and no token: 403 FORBIDDEN.",
+      "group": "runner",
+      "order": 1010,
+      "route": "POST /scripts",
+      "app": "main",
+      "response_schema": "response/runner_script.schema.json"
+    },
+    {
+      "id": "post_runner_script_forbidden_wrong_token",
+      "description": "POST /scripts with ADMIN_TOKEN set and a wrong token: 403 FORBIDDEN.",
+      "group": "runner",
+      "order": 1020,
+      "route": "POST /scripts",
+      "app": "main",
+      "response_schema": "response/runner_script.schema.json"
+    },
+    {
+      "id": "post_runner_script",
+      "description": "POST /scripts with the admin token: 201, canonical script record.",
+      "group": "runner",
+      "order": 1030,
+      "route": "POST /scripts",
+      "app": "main",
+      "response_schema": "response/runner_script.schema.json"
+    },
+    {
+      "id": "get_runner_script",
+      "description": "GET /scripts/<id> after create: source plus default cron state.",
+      "group": "runner",
+      "order": 1040,
+      "route": "GET /scripts/<script_id>",
+      "app": "main",
+      "response_schema": "response/runner_script.schema.json"
+    },
+    {
+      "id": "get_runner_scripts_list",
+      "description": "GET /scripts after create: one public script record, count 1.",
+      "group": "runner",
+      "order": 1050,
+      "route": "GET /scripts",
+      "app": "main",
+      "response_schema": "response/runner_scripts.schema.json"
+    },
+    {
+      "id": "get_runner_cron_jobs",
+      "description": "GET /cron/jobs after create: one job with default cron state.",
+      "group": "runner",
+      "order": 1060,
+      "route": "GET /cron/jobs",
+      "app": "main",
+      "response_schema": "response/cron_jobs.schema.json"
+    },
+    {
+      "id": "put_runner_cron_jobs_disable",
+      "description": "PUT /cron/jobs disables the contract script: updated enabled false.",
+      "group": "runner",
+      "order": 1070,
+      "route": "PUT /cron/jobs",
+      "app": "main",
+      "response_schema": "response/cron_jobs_update.schema.json"
+    },
+    {
+      "id": "get_runner_cron_jobs_disabled",
+      "description": "GET /cron/jobs after disable: the job reports enabled false.",
+      "group": "runner",
+      "order": 1080,
+      "route": "GET /cron/jobs",
+      "app": "main",
+      "response_schema": "response/cron_jobs.schema.json"
+    },
+    {
+      "id": "put_runner_cron_jobs_enable",
+      "description": "PUT /cron/jobs re-enables the contract script: updated enabled true.",
+      "group": "runner",
+      "order": 1090,
+      "route": "PUT /cron/jobs",
+      "app": "main",
+      "response_schema": "response/cron_jobs_update.schema.json"
+    },
+    {
+      "id": "put_runner_cron_jobs_forbidden",
+      "description": "PUT /cron/jobs with ADMIN_TOKEN set and no token: 403 FORBIDDEN.",
+      "group": "runner",
+      "order": 1100,
+      "route": "PUT /cron/jobs",
+      "app": "main",
+      "response_schema": "response/cron_jobs_update.schema.json"
+    },
+    {
+      "id": "post_runner_cron_run_forbidden",
+      "description": "POST /cron/run with ADMIN_TOKEN set and no token: 403 FORBIDDEN.",
+      "group": "runner",
+      "order": 1110,
+      "route": "POST /cron/run",
+      "app": "main",
+      "response_schema": "response/cron_run.schema.json"
+    },
+    {
+      "id": "post_runner_cron_run",
+      "description": "POST /cron/run evaluates the seeded mock script: one ok job, 180 bars.",
+      "group": "runner",
+      "order": 1120,
+      "route": "POST /cron/run",
+      "app": "main",
+      "response_schema": "response/cron_run.schema.json"
+    },
+    {
+      "id": "post_runner_cron_run_skipped",
+      "description": "POST /cron/run again: the fixed last bar is unchanged, skipped no_new_bar.",
+      "group": "runner",
+      "order": 1130,
+      "route": "POST /cron/run",
+      "app": "main",
+      "response_schema": "response/cron_run.schema.json"
+    },
+    {
+      "id": "get_runner_script_after_run",
+      "description": "GET /scripts/<id> after the ok run: cron last_status ok and last_bar_time set.",
+      "group": "runner",
+      "order": 1140,
+      "route": "GET /scripts/<script_id>",
+      "app": "main",
+      "response_schema": "response/runner_script.schema.json"
+    },
+    {
+      "id": "get_runner_cron_history",
+      "description": "GET /cron/history filters the one recorded ok run for the script.",
+      "group": "runner",
+      "order": 1150,
+      "route": "GET /cron/history",
+      "app": "main",
+      "response_schema": "response/cron_history.schema.json"
+    },
+    {
+      "id": "get_runner_cron_history_invalid",
+      "description": "GET /cron/history with an invalid script id: 400 INVALID_SCRIPT.",
+      "group": "runner",
+      "order": 1160,
+      "route": "GET /cron/history",
+      "app": "main",
+      "response_schema": "response/cron_history.schema.json"
+    },
+    {
+      "id": "delete_runner_script_forbidden",
+      "description": "DELETE /scripts/<id> with ADMIN_TOKEN set and no token: 403 FORBIDDEN.",
+      "group": "runner",
+      "order": 1170,
+      "route": "DELETE /scripts/<script_id>",
+      "app": "main",
+      "response_schema": "response/runner_delete.schema.json"
+    },
+    {
+      "id": "delete_runner_script",
+      "description": "DELETE /scripts/<id> with the admin token: 200, deleted id.",
+      "group": "runner",
+      "order": 1180,
+      "route": "DELETE /scripts/<script_id>",
+      "app": "main",
+      "response_schema": "response/runner_delete.schema.json"
+    },
+    {
+      "id": "get_runner_script_after_delete",
+      "description": "GET /scripts/<id> after delete: 404 NOT_FOUND.",
+      "group": "runner",
+      "order": 1190,
+      "route": "GET /scripts/<script_id>",
+      "app": "main",
+      "response_schema": "response/runner_script.schema.json"
+    },
+    {
+      "id": "delete_runner_script_missing",
+      "description": "DELETE /scripts/<id> after delete: 404 NOT_FOUND.",
+      "group": "runner",
+      "order": 1200,
+      "route": "DELETE /scripts/<script_id>",
+      "app": "main",
+      "response_schema": "response/runner_delete.schema.json"
+    },
+    {
+      "id": "post_runner_script_open_no_token",
+      "description": "POST /scripts with PYNE_RUNNER=1 and ADMIN_TOKEN unset: 201, writes open.",
+      "group": "runner_open",
+      "order": 1300,
+      "route": "POST /scripts",
+      "app": "main",
+      "response_schema": "response/runner_script.schema.json"
+    },
+    {
+      "id": "get_runner_scripts_open_no_token",
+      "description": "GET /scripts with ADMIN_TOKEN unset: 200, one script, webhook_url empty.",
+      "group": "runner_open",
+      "order": 1310,
+      "route": "GET /scripts",
+      "app": "main",
+      "response_schema": "response/runner_scripts.schema.json"
     }
   ]
 }

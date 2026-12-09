@@ -1,0 +1,31 @@
+{
+  "id": "post_preview_chart_no_data",
+  "description": "POST /preview/chart with an empty body: 400 NO_DATA.",
+  "group": "base",
+  "order": 840,
+  "route": "POST /preview/chart",
+  "app": "main",
+  "request": {
+    "method": "POST",
+    "path": "/preview/chart",
+    "query": {},
+    "headers": {
+      "Content-Type": "application/json",
+      "Authorization": "Bearer $API_KEY"
+    },
+    "json": {}
+  },
+  "expected": {
+    "status": 400,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "code": "NO_DATA",
+      "message": "<message>",
+      "status": "error"
+    }
+  },
+  "response_schema": "response/preview_chart.schema.json",
+  "normalization": "rules-v5"
+}

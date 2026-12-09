@@ -1,0 +1,32 @@
+{
+  "id": "get_runner_cron_history_invalid",
+  "description": "GET /cron/history with an invalid script id: 400 INVALID_SCRIPT.",
+  "group": "runner",
+  "order": 1160,
+  "route": "GET /cron/history",
+  "app": "main",
+  "request": {
+    "method": "GET",
+    "path": "/cron/history",
+    "query": {
+      "script_id": "bad!id"
+    },
+    "headers": {
+      "X-Admin-Token": "contract-admin-token"
+    },
+    "json": null
+  },
+  "expected": {
+    "status": 400,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "code": "INVALID_SCRIPT",
+      "message": "<message>",
+      "status": "error"
+    }
+  },
+  "response_schema": "response/cron_history.schema.json",
+  "normalization": "rules-v5"
+}

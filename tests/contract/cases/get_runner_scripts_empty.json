@@ -1,0 +1,30 @@
+{
+  "id": "get_runner_scripts_empty",
+  "description": "GET /scripts with an empty temp runner store: 200, count 0.",
+  "group": "runner",
+  "order": 1000,
+  "route": "GET /scripts",
+  "app": "main",
+  "request": {
+    "method": "GET",
+    "path": "/scripts",
+    "query": {},
+    "headers": {
+      "X-Admin-Token": "contract-admin-token"
+    },
+    "json": null
+  },
+  "expected": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "count": 0,
+      "scripts": [],
+      "status": "success"
+    }
+  },
+  "response_schema": "response/runner_scripts.schema.json",
+  "normalization": "rules-v5"
+}

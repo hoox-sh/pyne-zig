@@ -75,5 +75,5 @@
     }
   },
   "response_schema": "response/data_series_provide.schema.json",
-  "normalization": "rules-v4"
+  "normalization": "rules-v5"
 }

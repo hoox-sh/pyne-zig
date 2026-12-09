@@ -146,5 +146,5 @@
     }
   },
   "response_schema": "response/run.schema.json",
-  "normalization": "rules-v4"
+  "normalization": "rules-v5"
 }

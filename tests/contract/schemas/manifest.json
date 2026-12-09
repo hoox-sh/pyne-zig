@@ -1,0 +1,456 @@
+{
+  "contract": "pyne-zig backend request/response schemas",
+  "version": 1,
+  "json_schema_dialect": "https://json-schema.org/draft/2020-12/schema",
+  "notes": [
+    "One file per schema; each file is self-contained (no cross-file $ref).",
+    "x-* keywords are documented extensions; they do not change validation.",
+    "Request schemas mirror the Python validator: unknown fields rejected, optional null uses the default, types checked.",
+    "Response schemas require stable fields; additionalProperties stays true because optional envelope fields vary by route.",
+    "status and code are exact (const/enum); message is best-effort per owner decision 5.",
+    "Non-finite floats are normalized to <nan>/<inf>/<-inf> at the harness boundary."
+  ],
+  "counts": {
+    "total": 62,
+    "request": 19,
+    "response": 37,
+    "common": 3,
+    "ws": 3
+  },
+  "schemas": [
+    {
+      "path": "common/error_envelope.schema.json",
+      "title": "error_envelope",
+      "kind": "common",
+      "source": "BACKEND-PLAN §1.2/§1.3 + oracle observation",
+      "status": "frozen"
+    },
+    {
+      "path": "common/session_envelope.schema.json",
+      "title": "session_envelope",
+      "kind": "common",
+      "source": "BACKEND-PLAN §1.2/§1.3 + oracle observation",
+      "status": "frozen"
+    },
+    {
+      "path": "common/tier_info.schema.json",
+      "title": "tier_info",
+      "kind": "common",
+      "source": "BACKEND-PLAN §1.2/§1.3 + oracle observation",
+      "status": "frozen"
+    },
+    {
+      "path": "request/backtest_quick.schema.json",
+      "title": "backtest_quick",
+      "kind": "request",
+      "source": "BACKEND-PLAN §1.4",
+      "status": "frozen"
+    },
+    {
+      "path": "request/create_key.schema.json",
+      "title": "create_key",
+      "kind": "request",
+      "source": "BACKEND-PLAN §1.4",
+      "status": "frozen"
+    },
+    {
+      "path": "request/cron_jobs.schema.json",
+      "title": "cron_jobs",
+      "kind": "request",
+      "source": "BACKEND-PLAN §1.4",
+      "status": "frozen"
+    },
+    {
+      "path": "request/cron_run.schema.json",
+      "title": "cron_run",
+      "kind": "request",
+      "source": "BACKEND-PLAN §1.4",
+      "status": "frozen"
+    },
+    {
+      "path": "request/data_series_fetch.schema.json",
+      "title": "data_series_fetch",
+      "kind": "request",
+      "source": "BACKEND-PLAN §1.4",
+      "status": "frozen"
+    },
+    {
+      "path": "request/data_series_key.schema.json",
+      "title": "data_series_key",
+      "kind": "request",
+      "source": "BACKEND-PLAN §1.4",
+      "status": "frozen"
+    },
+    {
+      "path": "request/data_series_provide.schema.json",
+      "title": "data_series_provide",
+      "kind": "request",
+      "source": "BACKEND-PLAN §1.4",
+      "status": "frozen"
+    },
+    {
+      "path": "request/data_session_create.schema.json",
+      "title": "data_session_create",
+      "kind": "request",
+      "source": "BACKEND-PLAN §1.4",
+      "status": "frozen"
+    },
+    {
+      "path": "request/data_session_tick.schema.json",
+      "title": "data_session_tick",
+      "kind": "request",
+      "source": "BACKEND-PLAN §1.4",
+      "status": "frozen"
+    },
+    {
+      "path": "request/optimize.schema.json",
+      "title": "optimize",
+      "kind": "request",
+      "source": "BACKEND-PLAN §1.4",
+      "status": "frozen"
+    },
+    {
+      "path": "request/preview_chart.schema.json",
+      "title": "preview_chart",
+      "kind": "request",
+      "source": "BACKEND-PLAN §1.4",
+      "status": "frozen"
+    },
+    {
+      "path": "request/preview_indicator.schema.json",
+      "title": "preview_indicator",
+      "kind": "request",
+      "source": "BACKEND-PLAN §1.4",
+      "status": "frozen"
+    },
+    {
+      "path": "request/run.schema.json",
+      "title": "run",
+      "kind": "request",
+      "source": "BACKEND-PLAN §1.4",
+      "status": "frozen"
+    },
+    {
+      "path": "request/run_batch.schema.json",
+      "title": "run_batch",
+      "kind": "request",
+      "source": "BACKEND-PLAN §1.4",
+      "status": "frozen"
+    },
+    {
+      "path": "request/script_put.schema.json",
+      "title": "script_put",
+      "kind": "request",
+      "source": "BACKEND-PLAN §1.4",
+      "status": "frozen"
+    },
+    {
+      "path": "request/session_append.schema.json",
+      "title": "session_append",
+      "kind": "request",
+      "source": "BACKEND-PLAN §1.4",
+      "status": "frozen"
+    },
+    {
+      "path": "request/session_create.schema.json",
+      "title": "session_create",
+      "kind": "request",
+      "source": "BACKEND-PLAN §1.4",
+      "status": "frozen"
+    },
+    {
+      "path": "request/session_tick.schema.json",
+      "title": "session_tick",
+      "kind": "request",
+      "source": "BACKEND-PLAN §1.4",
+      "status": "frozen"
+    },
+    {
+      "path": "request/validate_key.schema.json",
+      "title": "validate_key",
+      "kind": "request",
+      "source": "BACKEND-PLAN §1.4",
+      "status": "frozen"
+    },
+    {
+      "path": "response/auth_create.schema.json",
+      "title": "auth_create",
+      "kind": "response",
+      "source": "BACKEND-PLAN §1.2/§1.3 + oracle observation",
+      "status": "frozen"
+    },
+    {
+      "path": "response/auth_usage.schema.json",
+      "title": "auth_usage",
+      "kind": "response",
+      "source": "BACKEND-PLAN §1.2/§1.3 + oracle observation",
+      "status": "frozen"
+    },
+    {
+      "path": "response/auth_validate.schema.json",
+      "title": "auth_validate",
+      "kind": "response",
+      "source": "BACKEND-PLAN §1.2/§1.3 + oracle observation",
+      "status": "frozen"
+    },
+    {
+      "path": "response/backtest_quick.schema.json",
+      "title": "backtest_quick",
+      "kind": "response",
+      "source": "BACKEND-PLAN §1.2/§1.3 + oracle observation",
+      "status": "frozen"
+    },
+    {
+      "path": "response/cron_history.schema.json",
+      "title": "cron_history",
+      "kind": "response",
+      "source": "BACKEND-PLAN §1.2/§1.3 + oracle observation",
+      "status": "frozen"
+    },
+    {
+      "path": "response/cron_jobs.schema.json",
+      "title": "cron_jobs",
+      "kind": "response",
+      "source": "BACKEND-PLAN §1.2/§1.3 + oracle observation",
+      "status": "frozen"
+    },
+    {
+      "path": "response/cron_jobs_update.schema.json",
+      "title": "cron_jobs_update",
+      "kind": "response",
+      "source": "BACKEND-PLAN §1.2/§1.3 + oracle observation",
+      "status": "frozen"
+    },
+    {
+      "path": "response/cron_run.schema.json",
+      "title": "cron_run",
+      "kind": "response",
+      "source": "BACKEND-PLAN §1.2/§1.3 + oracle observation",
+      "status": "frozen"
+    },
+    {
+      "path": "response/data_series_bars.schema.json",
+      "title": "data_series_bars",
+      "kind": "response",
+      "source": "BACKEND-PLAN §1.2/§1.3 + oracle observation",
+      "status": "frozen"
+    },
+    {
+      "path": "response/data_series_fetch.schema.json",
+      "title": "data_series_fetch",
+      "kind": "response",
+      "source": "BACKEND-PLAN §1.2/§1.3 + oracle observation",
+      "status": "frozen"
+    },
+    {
+      "path": "response/data_series_provide.schema.json",
+      "title": "data_series_provide",
+      "kind": "response",
+      "source": "BACKEND-PLAN §1.2/§1.3 + oracle observation",
+      "status": "frozen"
+    },
+    {
+      "path": "response/data_series_purge.schema.json",
+      "title": "data_series_purge",
+      "kind": "response",
+      "source": "BACKEND-PLAN §1.2/§1.3 + oracle observation",
+      "status": "frozen"
+    },
+    {
+      "path": "response/data_series_status.schema.json",
+      "title": "data_series_status",
+      "kind": "response",
+      "source": "BACKEND-PLAN §1.2/§1.3 + oracle observation",
+      "status": "frozen"
+    },
+    {
+      "path": "response/data_session.schema.json",
+      "title": "data_session",
+      "kind": "response",
+      "source": "BACKEND-PLAN §1.2/§1.3 + oracle observation",
+      "status": "frozen"
+    },
+    {
+      "path": "response/datafeed_bars.schema.json",
+      "title": "datafeed_bars",
+      "kind": "response",
+      "source": "BACKEND-PLAN §1.2/§1.3 + oracle observation",
+      "status": "frozen"
+    },
+    {
+      "path": "response/datafeed_health.schema.json",
+      "title": "datafeed_health",
+      "kind": "response",
+      "source": "BACKEND-PLAN §1.2/§1.3 + oracle observation",
+      "status": "frozen"
+    },
+    {
+      "path": "response/datafeed_markets.schema.json",
+      "title": "datafeed_markets",
+      "kind": "response",
+      "source": "BACKEND-PLAN §1.2/§1.3 + oracle observation",
+      "status": "frozen"
+    },
+    {
+      "path": "response/health.schema.json",
+      "title": "health",
+      "kind": "response",
+      "source": "BACKEND-PLAN §1.2/§1.3 + oracle observation",
+      "status": "frozen"
+    },
+    {
+      "path": "response/lsp_completion.schema.json",
+      "title": "lsp_completion",
+      "kind": "response",
+      "source": "BACKEND-PLAN §1.2/§1.3 + oracle observation",
+      "status": "frozen"
+    },
+    {
+      "path": "response/lsp_convert.schema.json",
+      "title": "lsp_convert",
+      "kind": "response",
+      "source": "BACKEND-PLAN §1.2/§1.3 + oracle observation",
+      "status": "frozen"
+    },
+    {
+      "path": "response/lsp_diagnostics.schema.json",
+      "title": "lsp_diagnostics",
+      "kind": "response",
+      "source": "BACKEND-PLAN §1.2/§1.3 + oracle observation",
+      "status": "frozen"
+    },
+    {
+      "path": "response/lsp_hover.schema.json",
+      "title": "lsp_hover",
+      "kind": "response",
+      "source": "BACKEND-PLAN §1.2/§1.3 + oracle observation",
+      "status": "frozen"
+    },
+    {
+      "path": "response/oauth_poll.schema.json",
+      "title": "oauth_poll",
+      "kind": "response",
+      "source": "BACKEND-PLAN §1.2/§1.3 + oracle observation",
+      "status": "frozen"
+    },
+    {
+      "path": "response/oauth_start.schema.json",
+      "title": "oauth_start",
+      "kind": "response",
+      "source": "BACKEND-PLAN §1.2/§1.3 + oracle observation",
+      "status": "frozen"
+    },
+    {
+      "path": "response/optimize.schema.json",
+      "title": "optimize",
+      "kind": "response",
+      "source": "BACKEND-PLAN §1.2/§1.3 + oracle observation",
+      "status": "frozen"
+    },
+    {
+      "path": "response/preview_chart.schema.json",
+      "title": "preview_chart",
+      "kind": "response",
+      "source": "BACKEND-PLAN §1.2/§1.3 + oracle observation",
+      "status": "frozen"
+    },
+    {
+      "path": "response/preview_indicator.schema.json",
+      "title": "preview_indicator",
+      "kind": "response",
+      "source": "BACKEND-PLAN §1.2/§1.3 + oracle observation",
+      "status": "frozen"
+    },
+    {
+      "path": "response/prewarm.schema.json",
+      "title": "prewarm",
+      "kind": "response",
+      "source": "BACKEND-PLAN §1.2/§1.3 + oracle observation",
+      "status": "frozen"
+    },
+    {
+      "path": "response/run.schema.json",
+      "title": "run",
+      "kind": "response",
+      "source": "BACKEND-PLAN §1.2/§1.3 + oracle observation",
+      "status": "frozen"
+    },
+    {
+      "path": "response/run_batch.schema.json",
+      "title": "run_batch",
+      "kind": "response",
+      "source": "BACKEND-PLAN §1.2/§1.3 + oracle observation",
+      "status": "frozen"
+    },
+    {
+      "path": "response/runner_delete.schema.json",
+      "title": "runner_delete",
+      "kind": "response",
+      "source": "BACKEND-PLAN §1.2/§1.3 + oracle observation",
+      "status": "frozen"
+    },
+    {
+      "path": "response/runner_script.schema.json",
+      "title": "runner_script",
+      "kind": "response",
+      "source": "BACKEND-PLAN §1.2/§1.3 + oracle observation",
+      "status": "frozen"
+    },
+    {
+      "path": "response/runner_scripts.schema.json",
+      "title": "runner_scripts",
+      "kind": "response",
+      "source": "BACKEND-PLAN §1.2/§1.3 + oracle observation",
+      "status": "frozen"
+    },
+    {
+      "path": "response/session_delete.schema.json",
+      "title": "session_delete",
+      "kind": "response",
+      "source": "BACKEND-PLAN §1.2/§1.3 + oracle observation",
+      "status": "frozen"
+    },
+    {
+      "path": "response/session_status.schema.json",
+      "title": "session_status",
+      "kind": "response",
+      "source": "BACKEND-PLAN §1.2/§1.3 + oracle observation",
+      "status": "frozen"
+    },
+    {
+      "path": "response/session_tail.schema.json",
+      "title": "session_tail",
+      "kind": "response",
+      "source": "BACKEND-PLAN §1.2/§1.3 + oracle observation",
+      "status": "frozen"
+    },
+    {
+      "path": "response/stats.schema.json",
+      "title": "stats",
+      "kind": "response",
+      "source": "BACKEND-PLAN §1.2/§1.3 + oracle observation",
+      "status": "frozen"
+    },
+    {
+      "path": "ws/datafeed_watch_frames.schema.json",
+      "title": "datafeed_watch_frames",
+      "kind": "ws",
+      "source": "BACKEND-PLAN §1.2/§1.3 + oracle observation",
+      "status": "frozen"
+    },
+    {
+      "path": "ws/live_frames.schema.json",
+      "title": "ws_live_frames",
+      "kind": "ws",
+      "source": "BACKEND-PLAN §1.2/§1.3 + oracle observation",
+      "status": "frozen"
+    },
+    {
+      "path": "ws/run_frames.schema.json",
+      "title": "ws_run_frames",
+      "kind": "ws",
+      "source": "BACKEND-PLAN §1.2/§1.3 + oracle observation",
+      "status": "frozen"
+    }
+  ]
+}

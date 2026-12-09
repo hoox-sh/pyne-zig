@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pyne-zig.local/contract/schemas/response/auth_create.schema.json",
+  "title": "auth_create",
+  "description": "POST /auth/create_key. api_key is shown once and is volatile.",
+  "x-contract-kind": "response",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "status",
+        "api_key",
+        "key_id",
+        "tier",
+        "message"
+      ],
+      "properties": {
+        "status": {
+          "const": "success"
+        },
+        "api_key": {
+          "type": "string"
+        },
+        "key_id": {
+          "type": "string"
+        },
+        "tier": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "description": "Shared error envelope. status and code are exact; message is best-effort (owner decision 5).",
+      "required": [
+        "status",
+        "code",
+        "message"
+      ],
+      "properties": {
+        "status": {
+          "const": "error"
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "message": {
+          "type": "string"
+        },
+        "error_kind": {
+          "type": "string"
+        },
+        "error_type": {
+          "type": "string"
+        },
+        "error_bar": {
+          "type": "integer"
+        },
+        "timed_out": {
+          "type": "boolean"
+        },
+        "logs": {
+          "type": "array",
+          "items": {}
+        },
+        "profile": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "meta": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": true
+    }
+  ]
+}

@@ -1,0 +1,150 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pyne-zig.local/contract/schemas/request/script_put.schema.json",
+  "title": "script_put",
+  "description": "SCRIPT_PUT_SCHEMA Python validator semantics: unknown fields rejected (400 UNKNOWN_FIELDS), optional null treated as the default, types checked (400 INVALID_FIELD).",
+  "x-contract-kind": "request",
+  "type": "object",
+  "x-location": "body",
+  "x-unknown-fields": "reject",
+  "x-optional-null-uses-default": true,
+  "required": [
+    "id",
+    "script"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "maxLength": 64
+    },
+    "script": {
+      "type": "string",
+      "maxLength": 100000
+    },
+    "name": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": ""
+    },
+    "symbol": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": "BTCUSDT"
+    },
+    "timeframe": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": "1d"
+    },
+    "mode": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": "auto"
+    },
+    "enabled": {
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "default": true
+    },
+    "data_source": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": "mock"
+    },
+    "data_options": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "default": {}
+    },
+    "period": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": "6mo"
+    },
+    "max_bars": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "default": 5000
+    },
+    "webhook_url": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": ""
+    },
+    "forward_alerts": {
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "default": true
+    },
+    "alert_last_bar": {
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "default": true
+    },
+    "alert_batch": {
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "default": true
+    },
+    "inputs": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "default": {}
+    },
+    "libraries": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "object",
+        "description": "AXIS git-publish library record; route parsing is best-effort.",
+        "properties": {
+          "namespace": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      },
+      "default": []
+    }
+  },
+  "additionalProperties": false
+}

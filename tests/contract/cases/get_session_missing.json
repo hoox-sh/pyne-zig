@@ -1,0 +1,24 @@
+{
+  "id": "get_session_missing",
+  "description": "GET /session/<id> for an unknown id: 404 NO_SESSION.",
+  "request": {
+    "method": "GET",
+    "path": "/session/contract-missing",
+    "query": {},
+    "headers": {},
+    "json": null
+  },
+  "expected": {
+    "status": 404,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "code": "NO_SESSION",
+      "message": "Unknown session 'contract-missing'.",
+      "status": "error"
+    }
+  },
+  "response_schema": "response/session_status.schema.json",
+  "normalization": "rules-v1"
+}

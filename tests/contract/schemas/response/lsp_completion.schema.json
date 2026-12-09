@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pyne-zig.local/contract/schemas/response/lsp_completion.schema.json",
+  "title": "lsp_completion",
+  "description": "POST /lsp/completion. LSP errors carry status+message only (no code).",
+  "x-contract-kind": "response",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "status",
+        "items",
+        "isIncomplete",
+        "source"
+      ],
+      "properties": {
+        "status": {
+          "const": "success"
+        },
+        "items": {
+          "type": "array",
+          "maxItems": 120,
+          "items": {
+            "type": "object",
+            "required": [
+              "label",
+              "detail",
+              "documentation",
+              "insertText",
+              "insertTextFormat",
+              "kind"
+            ],
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "detail": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "documentation": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "insertText": {
+                "type": "string"
+              },
+              "insertTextFormat": {
+                "enum": [
+                  "plaintext",
+                  "snippet"
+                ]
+              },
+              "kind": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": true
+          }
+        },
+        "isIncomplete": {
+          "type": "boolean"
+        },
+        "source": {
+          "const": "lsp"
+        }
+      },
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "required": [
+        "status",
+        "message"
+      ],
+      "properties": {
+        "status": {
+          "const": "error"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    }
+  ]
+}

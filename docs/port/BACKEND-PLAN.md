@@ -608,6 +608,12 @@ new recorded owner decision.
 
 ## Changelog
 
+- **2026-12-09** — phase 0a landed: `tests/contract/routes.json` (49 main-app
+  rules + datafeed root), 62 frozen schemas with a manifest, five offline
+  `test_client()` cases, and the no-network capture/check harness
+  (`--oracle --twice` identical). No Zig endpoints; no `src/` or `build.zig`
+  edits. WebSocket transcripts, auth/session fixtures, and the full route
+  corpus remain phase 0b/0c.
 - **2026-12-04** — drafted from the working tree: 49 main-app rules (46 HTTP +
   3 WS), 47 distinct handlers, 19 named schemas, Flask/gunicorn correction,
   Option B recommendation, phases 0–7 with no-network parity gates, dependency

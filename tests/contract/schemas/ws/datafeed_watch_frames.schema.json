@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pyne-zig.local/contract/schemas/ws/datafeed_watch_frames.schema.json",
+  "title": "datafeed_watch_frames",
+  "description": "OHLCV bar; time is unix seconds. The engine consumes numeric OHLC and optional volume.",
+  "x-contract-kind": "ws",
+  "type": "object",
+  "required": [
+    "time",
+    "open",
+    "high",
+    "low",
+    "close"
+  ],
+  "properties": {
+    "time": {
+      "type": "integer"
+    },
+    "open": {
+      "type": "number"
+    },
+    "high": {
+      "type": "number"
+    },
+    "low": {
+      "type": "number"
+    },
+    "close": {
+      "type": "number"
+    },
+    "volume": {
+      "type": "number"
+    }
+  },
+  "additionalProperties": true
+}

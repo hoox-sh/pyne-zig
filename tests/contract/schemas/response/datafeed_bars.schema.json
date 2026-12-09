@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pyne-zig.local/contract/schemas/response/datafeed_bars.schema.json",
+  "title": "datafeed_bars",
+  "description": "GET /datafeed/ohlcv: a bare JSON array of bars in unix seconds. Errors use the sidecar legacy {\"error\": string} shape, not the shared envelope.",
+  "x-contract-kind": "response",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "description": "OHLCV bar; time is unix seconds. The engine consumes numeric OHLC and optional volume.",
+    "required": [
+      "time",
+      "open",
+      "high",
+      "low",
+      "close"
+    ],
+    "properties": {
+      "time": {
+        "type": "integer"
+      },
+      "open": {
+        "type": "number"
+      },
+      "high": {
+        "type": "number"
+      },
+      "low": {
+        "type": "number"
+      },
+      "close": {
+        "type": "number"
+      },
+      "volume": {
+        "type": "number"
+      }
+    },
+    "additionalProperties": true
+  }
+}

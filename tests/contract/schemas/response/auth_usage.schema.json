@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pyne-zig.local/contract/schemas/response/auth_usage.schema.json",
+  "title": "auth_usage",
+  "description": "GET /auth/usage. last_used/created_at are unix timestamps.",
+  "x-contract-kind": "response",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "status",
+        "key_id",
+        "tier",
+        "usage"
+      ],
+      "properties": {
+        "status": {
+          "const": "success"
+        },
+        "key_id": {
+          "type": "string"
+        },
+        "tier": {
+          "type": "string"
+        },
+        "usage": {
+          "type": "object",
+          "required": [
+            "calls_used",
+            "calls_limit",
+            "calls_remaining",
+            "last_used",
+            "created_at"
+          ],
+          "properties": {
+            "calls_used": {
+              "type": "integer"
+            },
+            "calls_limit": {
+              "type": "integer"
+            },
+            "calls_remaining": {
+              "type": "integer"
+            },
+            "last_used": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "created_at": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "description": "Shared error envelope. status and code are exact; message is best-effort (owner decision 5).",
+      "required": [
+        "status",
+        "code",
+        "message"
+      ],
+      "properties": {
+        "status": {
+          "const": "error"
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "message": {
+          "type": "string"
+        },
+        "error_kind": {
+          "type": "string"
+        },
+        "error_type": {
+          "type": "string"
+        },
+        "error_bar": {
+          "type": "integer"
+        },
+        "timed_out": {
+          "type": "boolean"
+        },
+        "logs": {
+          "type": "array",
+          "items": {}
+        },
+        "profile": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "meta": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": true
+    }
+  ]
+}

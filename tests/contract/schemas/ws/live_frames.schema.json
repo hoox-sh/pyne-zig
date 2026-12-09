@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pyne-zig.local/contract/schemas/ws/live_frames.schema.json",
+  "title": "ws_live_frames",
+  "description": "WS /ws/live JSON text frames (optional AXB1 binary when PYNE_AXB1_ENABLED=1). One socket multiplexes N subscriptions: auth -> auth.ok; subscribe/resume/repair/unsubscribe/ping; server status/full/delta/close/pong/error. frame.type is exact; payload keys are the stable contract.",
+  "x-contract-kind": "ws",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "auth",
+            "subscribe",
+            "resume",
+            "repair",
+            "unsubscribe",
+            "ping"
+          ]
+        },
+        "id": {
+          "type": [
+            "string",
+            "integer",
+            "null"
+          ]
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "auth.ok",
+            "status",
+            "full",
+            "delta",
+            "close",
+            "pong",
+            "error"
+          ]
+        },
+        "id": {
+          "type": [
+            "string",
+            "integer",
+            "null"
+          ]
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "code": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    }
+  ]
+}

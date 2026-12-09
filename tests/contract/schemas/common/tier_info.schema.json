@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pyne-zig.local/contract/schemas/common/tier_info.schema.json",
+  "title": "tier_info",
+  "description": "Public tier/usage snapshot attached to Pro responses.",
+  "x-contract-kind": "common",
+  "type": "object",
+  "required": [
+    "tier",
+    "calls_used",
+    "calls_limit",
+    "calls_remaining",
+    "reset_at"
+  ],
+  "properties": {
+    "tier": {
+      "type": "string"
+    },
+    "calls_used": {
+      "type": "integer"
+    },
+    "calls_limit": {
+      "type": "integer",
+      "description": "0 means unlimited."
+    },
+    "calls_remaining": {
+      "type": "integer"
+    },
+    "reset_at": {
+      "type": "integer"
+    }
+  },
+  "additionalProperties": true
+}

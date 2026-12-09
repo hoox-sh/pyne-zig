@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pyne-zig.local/contract/schemas/response/cron_jobs_update.schema.json",
+  "title": "cron_jobs_update",
+  "description": "PUT /cron/jobs.",
+  "x-contract-kind": "response",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "status",
+        "updated",
+        "count"
+      ],
+      "properties": {
+        "status": {
+          "const": "success"
+        },
+        "updated": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "script_id",
+              "enabled"
+            ],
+            "properties": {
+              "script_id": {
+                "type": "string"
+              },
+              "enabled": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": true
+          }
+        },
+        "count": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "description": "Shared error envelope. status and code are exact; message is best-effort (owner decision 5).",
+      "required": [
+        "status",
+        "code",
+        "message"
+      ],
+      "properties": {
+        "status": {
+          "const": "error"
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "message": {
+          "type": "string"
+        },
+        "error_kind": {
+          "type": "string"
+        },
+        "error_type": {
+          "type": "string"
+        },
+        "error_bar": {
+          "type": "integer"
+        },
+        "timed_out": {
+          "type": "boolean"
+        },
+        "logs": {
+          "type": "array",
+          "items": {}
+        },
+        "profile": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "meta": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": true
+    }
+  ]
+}

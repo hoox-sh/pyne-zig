@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pyne-zig.local/contract/schemas/request/session_append.schema.json",
+  "title": "session_append",
+  "description": "SESSION_APPEND_SCHEMA Python validator semantics: unknown fields rejected (400 UNKNOWN_FIELDS), optional null treated as the default, types checked (400 INVALID_FIELD).",
+  "x-contract-kind": "request",
+  "type": "object",
+  "x-location": "body",
+  "x-unknown-fields": "reject",
+  "x-optional-null-uses-default": true,
+  "required": [
+    "bars"
+  ],
+  "properties": {
+    "bars": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "OHLCV bar; time is unix seconds. The engine consumes numeric OHLC and optional volume.",
+        "required": [
+          "time",
+          "open",
+          "high",
+          "low",
+          "close"
+        ],
+        "properties": {
+          "time": {
+            "type": "integer"
+          },
+          "open": {
+            "type": "number"
+          },
+          "high": {
+            "type": "number"
+          },
+          "low": {
+            "type": "number"
+          },
+          "close": {
+            "type": "number"
+          },
+          "volume": {
+            "type": "number"
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    "realtime_ticks": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "default": 1
+    },
+    "from_bar": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "default": null
+    },
+    "to_bar": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "default": null
+    },
+    "delta": {
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "default": false
+    }
+  },
+  "additionalProperties": false
+}

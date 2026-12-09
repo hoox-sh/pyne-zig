@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pyne-zig.local/contract/schemas/response/lsp_convert.schema.json",
+  "title": "lsp_convert",
+  "description": "POST /lsp/convert.",
+  "x-contract-kind": "response",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "status",
+        "source",
+        "from_version",
+        "to_version",
+        "changed"
+      ],
+      "properties": {
+        "status": {
+          "const": "success"
+        },
+        "source": {
+          "type": "string"
+        },
+        "from_version": {
+          "type": "integer"
+        },
+        "to_version": {
+          "type": "integer"
+        },
+        "changed": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "required": [
+        "status",
+        "message"
+      ],
+      "properties": {
+        "status": {
+          "const": "error"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    }
+  ]
+}

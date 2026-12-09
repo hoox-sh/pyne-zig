@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pyne-zig.local/contract/schemas/response/lsp_diagnostics.schema.json",
+  "title": "lsp_diagnostics",
+  "description": "POST /lsp/diagnostics and its /lsp/preevaluate alias. Diagnostics are 1-based line, 0-based character; ok is false when any severity=error.",
+  "x-contract-kind": "response",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "status",
+        "ok",
+        "diagnostics",
+        "source"
+      ],
+      "properties": {
+        "status": {
+          "const": "success"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "diagnostics": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "line",
+              "character",
+              "endLine",
+              "endCharacter",
+              "message",
+              "severity",
+              "code",
+              "source"
+            ],
+            "properties": {
+              "line": {
+                "type": "integer"
+              },
+              "character": {
+                "type": "integer"
+              },
+              "endLine": {
+                "type": "integer"
+              },
+              "endCharacter": {
+                "type": "integer"
+              },
+              "message": {
+                "type": "string"
+              },
+              "severity": {
+                "enum": [
+                  "error",
+                  "warning",
+                  "info"
+                ]
+              },
+              "code": {
+                "type": "string"
+              },
+              "source": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": true
+          }
+        },
+        "source": {
+          "const": "lsp"
+        }
+      },
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "required": [
+        "status",
+        "message"
+      ],
+      "properties": {
+        "status": {
+          "const": "error"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    }
+  ]
+}

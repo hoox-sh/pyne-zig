@@ -1,0 +1,144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pyne-zig.local/contract/schemas/response/optimize.schema.json",
+  "title": "optimize",
+  "description": "POST /optimize. The success status is the StudyResult status (completed / cancelled / ...), not 'success'. User-input failures are HTTP 400 with an error envelope; engine crashes are 500 OPTIMIZE_ERROR.",
+  "x-contract-kind": "response",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "status",
+        "sampler",
+        "objective",
+        "validation",
+        "n_trials",
+        "trials",
+        "best_index",
+        "best_params",
+        "best_is_score",
+        "best_oos_score",
+        "engine_runs",
+        "ms",
+        "warning",
+        "error"
+      ],
+      "properties": {
+        "status": {
+          "type": "string"
+        },
+        "sampler": {
+          "type": "string"
+        },
+        "objective": {
+          "type": "string"
+        },
+        "validation": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "n_trials": {
+          "type": "integer"
+        },
+        "trials": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "best_index": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "best_params": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": true
+        },
+        "best_is_score": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "best_oos_score": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "engine_runs": {
+          "type": "integer"
+        },
+        "ms": {
+          "type": "number"
+        },
+        "warning": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "description": "Shared error envelope. status and code are exact; message is best-effort (owner decision 5).",
+      "required": [
+        "status",
+        "code",
+        "message"
+      ],
+      "properties": {
+        "status": {
+          "const": "error"
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "message": {
+          "type": "string"
+        },
+        "error_kind": {
+          "type": "string"
+        },
+        "error_type": {
+          "type": "string"
+        },
+        "error_bar": {
+          "type": "integer"
+        },
+        "timed_out": {
+          "type": "boolean"
+        },
+        "logs": {
+          "type": "array",
+          "items": {}
+        },
+        "profile": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "meta": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": true
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pyne-zig.local/contract/schemas/request/session_tick.schema.json",
+  "title": "session_tick",
+  "description": "SESSION_TICK_SCHEMA Python validator semantics: unknown fields rejected (400 UNKNOWN_FIELDS), optional null treated as the default, types checked (400 INVALID_FIELD).",
+  "x-contract-kind": "request",
+  "type": "object",
+  "x-location": "body",
+  "x-unknown-fields": "reject",
+  "x-optional-null-uses-default": true,
+  "required": [
+    "bar"
+  ],
+  "properties": {
+    "bar": {
+      "type": "object",
+      "description": "OHLCV object validated structurally by the route."
+    },
+    "from_bar": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "default": null
+    },
+    "to_bar": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "default": null
+    },
+    "delta": {
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "default": false
+    }
+  },
+  "additionalProperties": false
+}

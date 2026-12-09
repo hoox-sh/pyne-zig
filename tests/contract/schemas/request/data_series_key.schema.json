@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pyne-zig.local/contract/schemas/request/data_series_key.schema.json",
+  "title": "data_series_key",
+  "description": "DATA_SERIES_KEY_FIELDS Python validator semantics: unknown fields rejected (400 UNKNOWN_FIELDS), optional null treated as the default, types checked (400 INVALID_FIELD).",
+  "x-contract-kind": "request",
+  "type": "object",
+  "x-location": "query",
+  "x-unknown-fields": "reject",
+  "x-optional-null-uses-default": true,
+  "required": [
+    "exchange",
+    "symbol",
+    "interval"
+  ],
+  "properties": {
+    "exchange": {
+      "type": "string"
+    },
+    "market": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": "spot",
+      "x-accepted-values": [
+        "spot",
+        "swap",
+        "future"
+      ]
+    },
+    "symbol": {
+      "type": "string"
+    },
+    "interval": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": false
+}

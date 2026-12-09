@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pyne-zig.local/contract/schemas/common/error_envelope.schema.json",
+  "title": "error_envelope",
+  "description": "Shared error envelope. status and code are exact; message is best-effort (owner decision 5).",
+  "x-contract-kind": "common",
+  "type": "object",
+  "required": [
+    "status",
+    "code",
+    "message"
+  ],
+  "properties": {
+    "status": {
+      "const": "error"
+    },
+    "code": {
+      "type": "string",
+      "minLength": 1
+    },
+    "message": {
+      "type": "string"
+    },
+    "error_kind": {
+      "type": "string"
+    },
+    "error_type": {
+      "type": "string"
+    },
+    "error_bar": {
+      "type": "integer"
+    },
+    "timed_out": {
+      "type": "boolean"
+    },
+    "logs": {
+      "type": "array",
+      "items": {}
+    },
+    "profile": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "meta": {
+      "type": "object"
+    }
+  },
+  "additionalProperties": true
+}

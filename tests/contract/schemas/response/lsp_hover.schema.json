@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pyne-zig.local/contract/schemas/response/lsp_hover.schema.json",
+  "title": "lsp_hover",
+  "description": "POST /lsp/hover. hover is null when there is nothing to show.",
+  "x-contract-kind": "response",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "status",
+        "hover",
+        "source"
+      ],
+      "properties": {
+        "status": {
+          "const": "success"
+        },
+        "hover": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "contents": {},
+            "range": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "additionalProperties": true
+        },
+        "source": {
+          "const": "lsp"
+        }
+      },
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "required": [
+        "status",
+        "message"
+      ],
+      "properties": {
+        "status": {
+          "const": "error"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    }
+  ]
+}

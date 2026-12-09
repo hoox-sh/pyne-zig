@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pyne-zig.local/contract/schemas/response/stats.schema.json",
+  "title": "stats",
+  "description": "GET /stats process-wide in-process counters (reset on restart).",
+  "x-contract-kind": "response",
+  "type": "object",
+  "required": [
+    "status",
+    "service",
+    "version",
+    "api_version",
+    "git_sha",
+    "timestamp",
+    "debug",
+    "counters",
+    "latencies",
+    "gauges",
+    "compile_cache",
+    "sessions",
+    "gap_healer",
+    "notes"
+  ],
+  "properties": {
+    "status": {
+      "const": "ok"
+    },
+    "service": {
+      "const": "pynescript-pro-api"
+    },
+    "version": {
+      "type": "string"
+    },
+    "api_version": {
+      "const": "1.0.0"
+    },
+    "git_sha": {
+      "type": "string"
+    },
+    "timestamp": {
+      "type": "integer"
+    },
+    "debug": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "counters": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "latencies": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "gauges": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "compile_cache": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "sessions": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "gap_healer": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "notes": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": true
+}

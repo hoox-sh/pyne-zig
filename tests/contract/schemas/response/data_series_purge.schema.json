@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pyne-zig.local/contract/schemas/response/data_series_purge.schema.json",
+  "title": "data_series_purge",
+  "description": "DELETE /data/series.",
+  "x-contract-kind": "response",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "status",
+        "key",
+        "removed",
+        "sessions_dropped"
+      ],
+      "properties": {
+        "status": {
+          "const": "success"
+        },
+        "key": {
+          "type": "string"
+        },
+        "removed": {
+          "type": "integer"
+        },
+        "sessions_dropped": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "description": "Shared error envelope. status and code are exact; message is best-effort (owner decision 5).",
+      "required": [
+        "status",
+        "code",
+        "message"
+      ],
+      "properties": {
+        "status": {
+          "const": "error"
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "message": {
+          "type": "string"
+        },
+        "error_kind": {
+          "type": "string"
+        },
+        "error_type": {
+          "type": "string"
+        },
+        "error_bar": {
+          "type": "integer"
+        },
+        "timed_out": {
+          "type": "boolean"
+        },
+        "logs": {
+          "type": "array",
+          "items": {}
+        },
+        "profile": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "meta": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": true
+    }
+  ]
+}

@@ -1,0 +1,124 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pyne-zig.local/contract/schemas/response/prewarm.schema.json",
+  "title": "prewarm",
+  "description": "POST /compile/prewarm success payload (prewarm_scripts result plus status/prewarm_ms).",
+  "x-contract-kind": "response",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "status",
+        "prewarm_ms",
+        "has_numba",
+        "parser_warmed",
+        "builtins_warmed",
+        "disk_cache_enabled",
+        "disk_cache_dir",
+        "source_entries",
+        "ir_entries",
+        "scripts_ok",
+        "scripts_failed",
+        "errors"
+      ],
+      "properties": {
+        "status": {
+          "const": "success"
+        },
+        "prewarm_ms": {
+          "type": "number"
+        },
+        "has_numba": {
+          "type": "boolean"
+        },
+        "parser_warmed": {
+          "type": "boolean"
+        },
+        "builtins_warmed": {
+          "type": "boolean"
+        },
+        "disk_cache_enabled": {
+          "type": "boolean"
+        },
+        "disk_cache_dir": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source_entries": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "ir_entries": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "scripts_ok": {
+          "type": "integer"
+        },
+        "scripts_failed": {
+          "type": "integer"
+        },
+        "errors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "description": "Shared error envelope. status and code are exact; message is best-effort (owner decision 5).",
+      "required": [
+        "status",
+        "code",
+        "message"
+      ],
+      "properties": {
+        "status": {
+          "const": "error"
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "message": {
+          "type": "string"
+        },
+        "error_kind": {
+          "type": "string"
+        },
+        "error_type": {
+          "type": "string"
+        },
+        "error_bar": {
+          "type": "integer"
+        },
+        "timed_out": {
+          "type": "boolean"
+        },
+        "logs": {
+          "type": "array",
+          "items": {}
+        },
+        "profile": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "meta": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": true
+    }
+  ]
+}

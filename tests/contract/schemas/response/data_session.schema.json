@@ -1,0 +1,246 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pyne-zig.local/contract/schemas/response/data_session.schema.json",
+  "title": "data_session",
+  "description": "POST /data/session. Success is a session envelope with cache:'hit' and data{key,count,newest}; a short series answers 409 status:'miss' with have/need so the client can provide or fetch first.",
+  "x-contract-kind": "response",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "status",
+        "session_id",
+        "plots",
+        "series",
+        "plot_meta",
+        "events",
+        "drawings",
+        "alerts",
+        "inputs",
+        "count",
+        "mode",
+        "overlay",
+        "script_name",
+        "logs",
+        "times",
+        "meta",
+        "cache",
+        "data",
+        "sessions"
+      ],
+      "properties": {
+        "status": {
+          "const": "success"
+        },
+        "session_id": {
+          "type": "string"
+        },
+        "plots": {
+          "type": "array",
+          "items": {}
+        },
+        "series": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {}
+          }
+        },
+        "plot_meta": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "events": {
+          "type": "array",
+          "items": {}
+        },
+        "drawings": {
+          "type": "array",
+          "items": {}
+        },
+        "alerts": {
+          "type": "array",
+          "items": {}
+        },
+        "inputs": {
+          "type": "array",
+          "items": {}
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "mode": {
+          "type": "string"
+        },
+        "overlay": {
+          "type": "boolean"
+        },
+        "script_name": {
+          "type": "string"
+        },
+        "logs": {
+          "type": "array",
+          "items": {}
+        },
+        "times": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        },
+        "meta": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "alert_conditions": {
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "window": {
+          "type": "object"
+        },
+        "delta": {
+          "type": "object",
+          "required": [
+            "base_index",
+            "count",
+            "tail_len"
+          ],
+          "properties": {
+            "base_index": {
+              "type": "integer"
+            },
+            "count": {
+              "type": "integer"
+            },
+            "tail_len": {
+              "type": "integer"
+            }
+          },
+          "additionalProperties": false
+        },
+        "sessions": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "cache": {
+          "const": "hit"
+        },
+        "data": {
+          "type": "object",
+          "required": [
+            "key",
+            "count",
+            "newest"
+          ],
+          "properties": {
+            "key": {
+              "type": "string"
+            },
+            "count": {
+              "type": "integer"
+            },
+            "newest": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          "additionalProperties": true
+        },
+        "appended": {
+          "type": "integer"
+        },
+        "forming": {
+          "type": "boolean"
+        },
+        "unchanged": {
+          "type": "boolean"
+        },
+        "stale": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "required": [
+        "status",
+        "code",
+        "key",
+        "have",
+        "need"
+      ],
+      "properties": {
+        "status": {
+          "const": "miss"
+        },
+        "code": {
+          "const": "DATA_MISS"
+        },
+        "key": {
+          "type": "string"
+        },
+        "have": {
+          "type": "integer"
+        },
+        "need": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "description": "Shared error envelope. status and code are exact; message is best-effort (owner decision 5).",
+      "required": [
+        "status",
+        "code",
+        "message"
+      ],
+      "properties": {
+        "status": {
+          "const": "error"
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "message": {
+          "type": "string"
+        },
+        "error_kind": {
+          "type": "string"
+        },
+        "error_type": {
+          "type": "string"
+        },
+        "error_bar": {
+          "type": "integer"
+        },
+        "timed_out": {
+          "type": "boolean"
+        },
+        "logs": {
+          "type": "array",
+          "items": {}
+        },
+        "profile": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "meta": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": true
+    }
+  ]
+}

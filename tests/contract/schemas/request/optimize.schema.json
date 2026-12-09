@@ -1,0 +1,149 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pyne-zig.local/contract/schemas/request/optimize.schema.json",
+  "title": "optimize",
+  "description": "OPTIMIZE_SCHEMA Python validator semantics: unknown fields rejected (400 UNKNOWN_FIELDS), optional null treated as the default, types checked (400 INVALID_FIELD).",
+  "x-contract-kind": "request",
+  "type": "object",
+  "x-location": "body",
+  "x-unknown-fields": "reject",
+  "x-optional-null-uses-default": true,
+  "required": [
+    "script",
+    "data",
+    "space"
+  ],
+  "properties": {
+    "script": {
+      "type": "string"
+    },
+    "data": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "OHLCV bar; time is unix seconds. The engine consumes numeric OHLC and optional volume.",
+        "required": [
+          "time",
+          "open",
+          "high",
+          "low",
+          "close"
+        ],
+        "properties": {
+          "time": {
+            "type": "integer"
+          },
+          "open": {
+            "type": "number"
+          },
+          "high": {
+            "type": "number"
+          },
+          "low": {
+            "type": "number"
+          },
+          "close": {
+            "type": "number"
+          },
+          "volume": {
+            "type": "number"
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    "space": {
+      "type": "object"
+    },
+    "n_trials": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "default": 30
+    },
+    "sampler": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": "auto"
+    },
+    "objective": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": "composite"
+    },
+    "validation": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "default": {}
+    },
+    "min_trades": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "default": 5
+    },
+    "seed": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "default": null
+    },
+    "symbol": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": "CHART"
+    },
+    "oos_every_trial": {
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "default": true
+    },
+    "libraries": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "object",
+        "description": "AXIS git-publish library record; route parsing is best-effort.",
+        "properties": {
+          "namespace": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      },
+      "default": []
+    },
+    "fixed_inputs": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "default": {}
+    }
+  },
+  "additionalProperties": false
+}

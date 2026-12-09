@@ -15,5 +15,9 @@ tmp/
 cache/
 .DS_Store
 
+# Python bytecode (contract harness imports a sibling module)
+__pycache__/
+*.pyc
+
 # Agent context & project docs (AGENTS.md, DESIGN.md, okf/, opencode.jsonc)
 # are tracked in git. The paired .ignore file only widens agent search.

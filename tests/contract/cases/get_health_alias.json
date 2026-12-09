@@ -1,0 +1,97 @@
+{
+  "id": "get_health_alias",
+  "description": "Health alias shares the GET / handler.",
+  "request": {
+    "method": "GET",
+    "path": "/health",
+    "query": {},
+    "headers": {},
+    "json": null
+  },
+  "expected": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "api_version": "1.0.0",
+      "compile": {
+        "builtins_warmed": false,
+        "default_mode": "auto",
+        "disk_cache_dir": "<path>",
+        "disk_cache_enabled": true,
+        "has_numba": true,
+        "host_prewarmed": false,
+        "ir_entries": "<count>",
+        "prewarm_enabled": true,
+        "source_entries": "<count>"
+      },
+      "endpoints": {
+        "DELETE /data/series": "Drop one stored series (client dataset flush)",
+        "DELETE /session/<session_id>": "Release a session (else idle TTL)",
+        "GET /": "This health check",
+        "GET /auth/usage": "Get usage stats (Pro)",
+        "GET /data/series": "Stored OHLCV series bounds (engine-owned data)",
+        "GET /data/series/bars": "Newest stored bars for a series (chart paint)",
+        "GET /datafeed/health": "Datafeed gateway + ccxt_exchanges",
+        "GET /datafeed/markets": "CCXT markets for an exchange",
+        "GET /datafeed/ohlcv": "CCXT historical OHLCV (AXIS ccxt-rest)",
+        "GET /health": "Alias of GET /",
+        "GET /session/<session_id>": "Live session status (bars, idle, TTL)",
+        "GET /session/<session_id>/tail": "Bars after a cursor (degraded WS fallback)",
+        "GET /stats": "Process runtime stats (engine, deltas, datafeed, http)",
+        "POST /auth/create_key": "Create API key (requires admin)",
+        "POST /backtest/quick": "Quick backtest (Pro)",
+        "POST /compile/prewarm": "Warm Numba builtins / optional scripts (free)",
+        "POST /data/series/fetch": "Fetch history via CCXT into the series store",
+        "POST /data/series/provide": "Upload closed bars into the series store (max 5000)",
+        "POST /data/session": "Create a live session bound to a stored series (DATA_MISS 409)",
+        "POST /data/session/<session_id>/tick": "Advance a bound session from the engine feed",
+        "POST /lsp/completion": "Pine completion (free, AXIS editor)",
+        "POST /lsp/convert": "Rewrite older Pine toward v6 (free, AXIS editor)",
+        "POST /lsp/diagnostics": "Pine parse+lint pre-eval (free, AXIS editor)",
+        "POST /lsp/hover": "Pine hover docs (free, AXIS editor)",
+        "POST /lsp/preevaluate": "Alias of /lsp/diagnostics",
+        "POST /optimize": "Strategy hyperparameter search (free; interpret + inputs)",
+        "POST /preview/chart": "Chart thumbnail (Pro)",
+        "POST /preview/indicator": "Indicator preview (Pro)",
+        "POST /run": "Run Pine Script (free; mode default auto = warm compile)",
+        "POST /run/batch": "Run multiple Pine scripts on shared OHLCV (free)",
+        "POST /session": "Create a live session (interpret only; O(1) re-tick)",
+        "POST /session/<session_id>/append": "Append closed bars — O(delta)",
+        "POST /session/<session_id>/tick": "Re-tick the forming bar — O(1)",
+        "WS /datafeed/watch": "CCXT Pro OHLCV stream (AXIS ccxt-ws)",
+        "WS /ws/live": "Engine-owned subscriptions: subscribe → status → full → delta → close",
+        "WS /ws/run": "Run Pine Script over WebSocket (prefer WSS when available)"
+      },
+      "features": {
+        "alert_webhook_default": false,
+        "alert_webhooks": true,
+        "alerts": true,
+        "data_session": true,
+        "default_run_mode": "auto",
+        "free_tier_limits": false,
+        "gap_healer": true,
+        "live_modes": [
+          "every-tick",
+          "bar-close"
+        ],
+        "live_stream": true,
+        "optimize": true,
+        "script_runner": false,
+        "script_runner_scheduler": false,
+        "script_runner_store": "sqlite",
+        "session_delta": true,
+        "warm_compile": true
+      },
+      "git_sha": "<git_sha>",
+      "service": "pynescript-pro-api",
+      "status": "healthy",
+      "timestamp": "<timestamp>",
+      "version": "<version>",
+      "websocket": true
+    }
+  },
+  "response_schema": "response/health.schema.json",
+  "normalization": "rules-v1"
+}

@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pyne-zig.local/contract/schemas/response/session_tail.schema.json",
+  "title": "session_tail",
+  "description": "GET /session/<id>/tail?since_count=N; at most 5000 bars. closed_upto is null for sessions without a series binding.",
+  "x-contract-kind": "response",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "status",
+        "count",
+        "closed_upto",
+        "tail"
+      ],
+      "properties": {
+        "status": {
+          "const": "success"
+        },
+        "count": {
+          "type": "integer"
+        },
+        "closed_upto": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "tail": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "description": "OHLCV bar; time is unix seconds. The engine consumes numeric OHLC and optional volume.",
+            "required": [
+              "time",
+              "open",
+              "high",
+              "low",
+              "close"
+            ],
+            "properties": {
+              "time": {
+                "type": "integer"
+              },
+              "open": {
+                "type": "number"
+              },
+              "high": {
+                "type": "number"
+              },
+              "low": {
+                "type": "number"
+              },
+              "close": {
+                "type": "number"
+              },
+              "volume": {
+                "type": "number"
+              }
+            },
+            "additionalProperties": true
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "description": "Shared error envelope. status and code are exact; message is best-effort (owner decision 5).",
+      "required": [
+        "status",
+        "code",
+        "message"
+      ],
+      "properties": {
+        "status": {
+          "const": "error"
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "message": {
+          "type": "string"
+        },
+        "error_kind": {
+          "type": "string"
+        },
+        "error_type": {
+          "type": "string"
+        },
+        "error_bar": {
+          "type": "integer"
+        },
+        "timed_out": {
+          "type": "boolean"
+        },
+        "logs": {
+          "type": "array",
+          "items": {}
+        },
+        "profile": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "meta": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": true
+    }
+  ]
+}

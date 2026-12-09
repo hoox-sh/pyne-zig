@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pyne-zig.local/contract/schemas/request/create_key.schema.json",
+  "title": "create_key",
+  "description": "CREATE_KEY_SCHEMA Python validator semantics: unknown fields rejected (400 UNKNOWN_FIELDS), optional null treated as the default, types checked (400 INVALID_FIELD).",
+  "x-contract-kind": "request",
+  "type": "object",
+  "x-location": "body",
+  "x-unknown-fields": "reject",
+  "x-optional-null-uses-default": true,
+  "required": [],
+  "properties": {
+    "tier": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": "hobby",
+      "x-accepted-values": [
+        "free",
+        "hobby",
+        "pro",
+        "team",
+        "enterprise"
+      ]
+    }
+  },
+  "additionalProperties": false
+}

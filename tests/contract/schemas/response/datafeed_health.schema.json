@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pyne-zig.local/contract/schemas/response/datafeed_health.schema.json",
+  "title": "datafeed_health",
+  "description": "GET /datafeed/health and the standalone datafeed root.",
+  "x-contract-kind": "response",
+  "type": "object",
+  "required": [
+    "status",
+    "ccxt",
+    "exchanges",
+    "active_sessions"
+  ],
+  "properties": {
+    "status": {
+      "const": "ok"
+    },
+    "ccxt": {
+      "type": "boolean"
+    },
+    "exchanges": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "active_sessions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "ccxt_exchanges": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "additionalProperties": true
+}

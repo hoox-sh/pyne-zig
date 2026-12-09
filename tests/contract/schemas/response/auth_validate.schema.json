@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pyne-zig.local/contract/schemas/response/auth_validate.schema.json",
+  "title": "auth_validate",
+  "description": "POST /auth/validate. Invalid keys are 401 INVALID_KEY; rate limits are 429.",
+  "x-contract-kind": "response",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "status",
+        "key_id",
+        "tier",
+        "active",
+        "rate_limited",
+        "tier_info"
+      ],
+      "properties": {
+        "status": {
+          "const": "success"
+        },
+        "key_id": {
+          "type": "string"
+        },
+        "tier": {
+          "type": "string"
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "rate_limited": {
+          "type": "boolean"
+        },
+        "tier_info": {
+          "type": "object",
+          "required": [
+            "tier",
+            "calls_used",
+            "calls_limit",
+            "calls_remaining",
+            "reset_at"
+          ],
+          "properties": {
+            "tier": {
+              "type": "string"
+            },
+            "calls_used": {
+              "type": "integer"
+            },
+            "calls_limit": {
+              "type": "integer",
+              "description": "0 means unlimited."
+            },
+            "calls_remaining": {
+              "type": "integer"
+            },
+            "reset_at": {
+              "type": "integer"
+            }
+          },
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "description": "Shared error envelope. status and code are exact; message is best-effort (owner decision 5).",
+      "required": [
+        "status",
+        "code",
+        "message"
+      ],
+      "properties": {
+        "status": {
+          "const": "error"
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "message": {
+          "type": "string"
+        },
+        "error_kind": {
+          "type": "string"
+        },
+        "error_type": {
+          "type": "string"
+        },
+        "error_bar": {
+          "type": "integer"
+        },
+        "timed_out": {
+          "type": "boolean"
+        },
+        "logs": {
+          "type": "array",
+          "items": {}
+        },
+        "profile": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "meta": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": true
+    }
+  ]
+}

@@ -1,0 +1,198 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pyne-zig.local/contract/schemas/response/run_batch.schema.json",
+  "title": "run_batch",
+  "description": "POST /run/batch. status is success when every script succeeded, partial otherwise; per-script errors carry EXECUTION_ERROR.",
+  "x-contract-kind": "response",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "status",
+        "results",
+        "count",
+        "ok",
+        "data_source"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "success",
+            "partial"
+          ]
+        },
+        "results": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "required": [
+                  "id",
+                  "status",
+                  "plots",
+                  "series",
+                  "plot_meta",
+                  "events",
+                  "drawings",
+                  "alerts",
+                  "script_id",
+                  "run_id",
+                  "count",
+                  "mode"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "const": "success"
+                  },
+                  "plots": {
+                    "type": "array",
+                    "items": {}
+                  },
+                  "series": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "plot_meta": {
+                    "type": "object",
+                    "additionalProperties": true
+                  },
+                  "events": {
+                    "type": "array",
+                    "items": {}
+                  },
+                  "drawings": {
+                    "type": "array",
+                    "items": {}
+                  },
+                  "alerts": {
+                    "type": "array",
+                    "items": {}
+                  },
+                  "script_id": {
+                    "type": "string"
+                  },
+                  "run_id": {
+                    "type": "string"
+                  },
+                  "count": {
+                    "type": "integer"
+                  },
+                  "mode": {
+                    "type": "string"
+                  },
+                  "alert_conditions": {
+                    "type": [
+                      "array",
+                      "null"
+                    ]
+                  },
+                  "timed_out": {
+                    "type": "boolean"
+                  },
+                  "alert_forward": {
+                    "type": "object"
+                  },
+                  "alert_forward_error": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": true
+              },
+              {
+                "type": "object",
+                "required": [
+                  "id",
+                  "status",
+                  "code",
+                  "message"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "const": "error"
+                  },
+                  "code": {
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string"
+                  },
+                  "timed_out": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": true
+              }
+            ]
+          }
+        },
+        "count": {
+          "type": "integer"
+        },
+        "ok": {
+          "type": "integer"
+        },
+        "data_source": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "description": "Shared error envelope. status and code are exact; message is best-effort (owner decision 5).",
+      "required": [
+        "status",
+        "code",
+        "message"
+      ],
+      "properties": {
+        "status": {
+          "const": "error"
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "message": {
+          "type": "string"
+        },
+        "error_kind": {
+          "type": "string"
+        },
+        "error_type": {
+          "type": "string"
+        },
+        "error_bar": {
+          "type": "integer"
+        },
+        "timed_out": {
+          "type": "boolean"
+        },
+        "logs": {
+          "type": "array",
+          "items": {}
+        },
+        "profile": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "meta": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": true
+    }
+  ]
+}

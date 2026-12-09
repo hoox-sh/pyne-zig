@@ -1,0 +1,185 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pyne-zig.local/contract/schemas/request/run.schema.json",
+  "title": "run",
+  "description": "RUN_SCHEMA Python validator semantics: unknown fields rejected (400 UNKNOWN_FIELDS), optional null treated as the default, types checked (400 INVALID_FIELD).",
+  "x-contract-kind": "request",
+  "type": "object",
+  "x-location": "body",
+  "x-unknown-fields": "reject",
+  "x-optional-null-uses-default": true,
+  "required": [
+    "script",
+    "data"
+  ],
+  "properties": {
+    "script": {
+      "type": "string"
+    },
+    "data": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "OHLCV bar; time is unix seconds. The engine consumes numeric OHLC and optional volume.",
+        "required": [
+          "time",
+          "open",
+          "high",
+          "low",
+          "close"
+        ],
+        "properties": {
+          "time": {
+            "type": "integer"
+          },
+          "open": {
+            "type": "number"
+          },
+          "high": {
+            "type": "number"
+          },
+          "low": {
+            "type": "number"
+          },
+          "close": {
+            "type": "number"
+          },
+          "volume": {
+            "type": "number"
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    "symbol": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": "CHART"
+    },
+    "data_source": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": ""
+    },
+    "data_options": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "default": {}
+    },
+    "mode": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": "auto",
+      "x-accepted-values": [
+        "auto",
+        "interpret",
+        "compile"
+      ]
+    },
+    "inputs": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "default": {}
+    },
+    "profiler": {
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "default": false
+    },
+    "webhook_url": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": ""
+    },
+    "forward_alerts": {
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "default": true
+    },
+    "alert_last_bar": {
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "default": true
+    },
+    "alert_batch": {
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "default": true
+    },
+    "libraries": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "object",
+        "description": "AXIS git-publish library record; route parsing is best-effort.",
+        "properties": {
+          "namespace": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      },
+      "default": []
+    },
+    "timeout_seconds": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "default": null
+    },
+    "from_bar": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "default": null
+    },
+    "to_bar": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "default": null
+    },
+    "timeframe": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": ""
+    }
+  },
+  "additionalProperties": false
+}

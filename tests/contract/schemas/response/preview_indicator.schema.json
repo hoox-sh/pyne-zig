@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pyne-zig.local/contract/schemas/response/preview_indicator.schema.json",
+  "title": "preview_indicator",
+  "description": "POST /preview/indicator. meta also carries the expression.",
+  "x-contract-kind": "response",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "status",
+        "chart",
+        "meta",
+        "tier_info"
+      ],
+      "properties": {
+        "status": {
+          "const": "success"
+        },
+        "chart": {
+          "type": "string",
+          "contentEncoding": "base64"
+        },
+        "meta": {
+          "type": "object",
+          "required": [
+            "type",
+            "bars",
+            "expression"
+          ],
+          "properties": {
+            "type": {
+              "type": "string"
+            },
+            "bars": {
+              "type": "integer"
+            },
+            "last_value": {
+              "type": "number"
+            },
+            "first_value": {
+              "type": "number"
+            },
+            "change": {
+              "type": "number"
+            },
+            "change_pct": {
+              "type": "number"
+            },
+            "rendered_at": {
+              "type": "integer"
+            },
+            "expression": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": true
+        },
+        "tier_info": {
+          "type": "object",
+          "required": [
+            "tier",
+            "calls_used",
+            "calls_limit",
+            "calls_remaining",
+            "reset_at"
+          ],
+          "properties": {
+            "tier": {
+              "type": "string"
+            },
+            "calls_used": {
+              "type": "integer"
+            },
+            "calls_limit": {
+              "type": "integer",
+              "description": "0 means unlimited."
+            },
+            "calls_remaining": {
+              "type": "integer"
+            },
+            "reset_at": {
+              "type": "integer"
+            }
+          },
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "description": "Shared error envelope. status and code are exact; message is best-effort (owner decision 5).",
+      "required": [
+        "status",
+        "code",
+        "message"
+      ],
+      "properties": {
+        "status": {
+          "const": "error"
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "message": {
+          "type": "string"
+        },
+        "error_kind": {
+          "type": "string"
+        },
+        "error_type": {
+          "type": "string"
+        },
+        "error_bar": {
+          "type": "integer"
+        },
+        "timed_out": {
+          "type": "boolean"
+        },
+        "logs": {
+          "type": "array",
+          "items": {}
+        },
+        "profile": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "meta": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": true
+    }
+  ]
+}

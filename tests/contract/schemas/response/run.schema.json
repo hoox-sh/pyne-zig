@@ -1,0 +1,208 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pyne-zig.local/contract/schemas/response/run.schema.json",
+  "title": "run",
+  "description": "POST /run success envelope or the shared error envelope. Status/code exact; message best-effort. run_id and profile timings are volatile.",
+  "x-contract-kind": "response",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "status",
+        "plots",
+        "series",
+        "plot_meta",
+        "events",
+        "drawings",
+        "alerts",
+        "inputs",
+        "script_id",
+        "run_id",
+        "count",
+        "mode",
+        "data_source",
+        "overlay",
+        "script_name",
+        "logs",
+        "profile",
+        "meta"
+      ],
+      "properties": {
+        "status": {
+          "const": "success"
+        },
+        "plots": {
+          "type": "array",
+          "items": {}
+        },
+        "series": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {}
+          }
+        },
+        "plot_meta": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "events": {
+          "type": "array",
+          "items": {}
+        },
+        "drawings": {
+          "type": "array",
+          "items": {}
+        },
+        "alerts": {
+          "type": "array",
+          "items": {}
+        },
+        "inputs": {
+          "type": "array",
+          "items": {}
+        },
+        "script_id": {
+          "type": "string"
+        },
+        "run_id": {
+          "type": "string"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "mode": {
+          "type": "string"
+        },
+        "data_source": {
+          "type": "string"
+        },
+        "overlay": {
+          "type": "boolean"
+        },
+        "script_name": {
+          "type": "string"
+        },
+        "logs": {
+          "type": "array",
+          "items": {}
+        },
+        "profile": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "bars": {
+              "type": "integer"
+            },
+            "lines": {
+              "type": "array",
+              "items": {}
+            },
+            "mode": {
+              "type": "string"
+            },
+            "phases": {
+              "type": "object",
+              "additionalProperties": true
+            },
+            "total_ms": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": true
+        },
+        "meta": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "alert_conditions": {
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "timed_out": {
+          "type": "boolean"
+        },
+        "window": {
+          "type": "object"
+        },
+        "auto_backend": {
+          "type": "string"
+        },
+        "compile_fallback_reason": {
+          "type": "string"
+        },
+        "compile_cached": {
+          "type": "boolean"
+        },
+        "compile_ms": {
+          "type": "number"
+        },
+        "nopython_fallback_reason": {
+          "type": "string"
+        },
+        "object_mode": {
+          "type": "string"
+        },
+        "alert_forward": {
+          "type": "object"
+        },
+        "alert_forward_error": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "description": "Shared error envelope. status and code are exact; message is best-effort (owner decision 5).",
+      "required": [
+        "status",
+        "code",
+        "message"
+      ],
+      "properties": {
+        "status": {
+          "const": "error"
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "message": {
+          "type": "string"
+        },
+        "error_kind": {
+          "type": "string"
+        },
+        "error_type": {
+          "type": "string"
+        },
+        "error_bar": {
+          "type": "integer"
+        },
+        "timed_out": {
+          "type": "boolean"
+        },
+        "logs": {
+          "type": "array",
+          "items": {}
+        },
+        "profile": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "meta": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": true
+    }
+  ]
+}

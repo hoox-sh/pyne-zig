@@ -1,0 +1,158 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pyne-zig.local/contract/schemas/response/runner_scripts.schema.json",
+  "title": "runner_scripts",
+  "description": "GET /scripts. Off unless PYNE_RUNNER (404 RUNNER_DISABLED); webhook_url is redacted unless admin.",
+  "x-contract-kind": "response",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "status",
+        "scripts",
+        "count"
+      ],
+      "properties": {
+        "status": {
+          "const": "success"
+        },
+        "scripts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "symbol",
+              "timeframe",
+              "mode",
+              "enabled",
+              "data_source"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "script": {
+                "type": "string"
+              },
+              "symbol": {
+                "type": "string"
+              },
+              "timeframe": {
+                "type": "string"
+              },
+              "mode": {
+                "type": "string"
+              },
+              "enabled": {
+                "type": "boolean"
+              },
+              "data_source": {
+                "type": "string"
+              },
+              "data_options": {
+                "type": "object"
+              },
+              "period": {
+                "type": "string"
+              },
+              "max_bars": {
+                "type": "integer"
+              },
+              "webhook_url": {
+                "type": "string"
+              },
+              "forward_alerts": {
+                "type": "boolean"
+              },
+              "alert_last_bar": {
+                "type": "boolean"
+              },
+              "alert_batch": {
+                "type": "boolean"
+              },
+              "inputs": {
+                "type": "object"
+              },
+              "libraries": {
+                "type": "array",
+                "items": {}
+              },
+              "created_at": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "updated_at": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "cron": {
+                "type": "object"
+              }
+            },
+            "additionalProperties": true
+          }
+        },
+        "count": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "description": "Shared error envelope. status and code are exact; message is best-effort (owner decision 5).",
+      "required": [
+        "status",
+        "code",
+        "message"
+      ],
+      "properties": {
+        "status": {
+          "const": "error"
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "message": {
+          "type": "string"
+        },
+        "error_kind": {
+          "type": "string"
+        },
+        "error_type": {
+          "type": "string"
+        },
+        "error_bar": {
+          "type": "integer"
+        },
+        "timed_out": {
+          "type": "boolean"
+        },
+        "logs": {
+          "type": "array",
+          "items": {}
+        },
+        "profile": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "meta": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": true
+    }
+  ]
+}

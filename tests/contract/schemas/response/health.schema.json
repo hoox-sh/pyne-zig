@@ -1,0 +1,171 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pyne-zig.local/contract/schemas/response/health.schema.json",
+  "title": "health",
+  "description": "GET / and GET /health (same handler). status is exactly 'healthy'; version/git_sha/timestamp and compile cache counters are volatile.",
+  "x-contract-kind": "response",
+  "type": "object",
+  "required": [
+    "status",
+    "service",
+    "version",
+    "api_version",
+    "git_sha",
+    "timestamp",
+    "websocket",
+    "features",
+    "compile",
+    "endpoints"
+  ],
+  "properties": {
+    "status": {
+      "const": "healthy"
+    },
+    "service": {
+      "const": "pynescript-pro-api"
+    },
+    "version": {
+      "type": "string"
+    },
+    "api_version": {
+      "const": "1.0.0"
+    },
+    "git_sha": {
+      "type": "string"
+    },
+    "timestamp": {
+      "type": "integer"
+    },
+    "websocket": {
+      "type": "boolean"
+    },
+    "features": {
+      "type": "object",
+      "required": [
+        "alerts",
+        "alert_webhooks",
+        "alert_webhook_default",
+        "warm_compile",
+        "default_run_mode",
+        "optimize",
+        "free_tier_limits",
+        "script_runner",
+        "script_runner_scheduler",
+        "script_runner_store",
+        "live_modes",
+        "data_session",
+        "session_delta",
+        "live_stream",
+        "gap_healer"
+      ],
+      "properties": {
+        "alerts": {
+          "type": "boolean"
+        },
+        "alert_webhooks": {
+          "type": "boolean"
+        },
+        "alert_webhook_default": {
+          "type": "boolean"
+        },
+        "warm_compile": {
+          "type": "boolean"
+        },
+        "default_run_mode": {
+          "type": "string"
+        },
+        "optimize": {
+          "type": "boolean"
+        },
+        "free_tier_limits": {
+          "type": "boolean"
+        },
+        "script_runner": {
+          "type": "boolean"
+        },
+        "script_runner_scheduler": {
+          "type": "boolean"
+        },
+        "script_runner_store": {
+          "type": "string"
+        },
+        "live_modes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "data_session": {
+          "type": "boolean"
+        },
+        "session_delta": {
+          "type": "boolean"
+        },
+        "live_stream": {
+          "type": "boolean"
+        },
+        "gap_healer": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": true
+    },
+    "compile": {
+      "type": "object",
+      "required": [
+        "has_numba",
+        "default_mode",
+        "host_prewarmed"
+      ],
+      "properties": {
+        "has_numba": {
+          "type": "boolean"
+        },
+        "builtins_warmed": {
+          "type": "boolean"
+        },
+        "disk_cache_enabled": {
+          "type": "boolean"
+        },
+        "disk_cache_dir": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "prewarm_enabled": {
+          "type": "boolean"
+        },
+        "source_entries": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "ir_entries": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "default_mode": {
+          "type": "string"
+        },
+        "host_prewarmed": {
+          "type": "boolean"
+        },
+        "error": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    "endpoints": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    }
+  },
+  "additionalProperties": true
+}

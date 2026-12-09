@@ -1,0 +1,34 @@
+{
+  "contract": "pyne-zig backend phase 0a cases",
+  "version": 1,
+  "normalization": "rules-v1",
+  "no_network": true,
+  "oracle": "Flask app.test_client()",
+  "cases": [
+    {
+      "id": "get_health",
+      "description": "Main health envelope (GET /).",
+      "response_schema": "response/health.schema.json"
+    },
+    {
+      "id": "get_health_alias",
+      "description": "Health alias shares the GET / handler.",
+      "response_schema": "response/health.schema.json"
+    },
+    {
+      "id": "post_run_interpret",
+      "description": "POST /run, interpret mode, minimal script and inline bars; no feed.",
+      "response_schema": "response/run.schema.json"
+    },
+    {
+      "id": "post_run_unknown_fields",
+      "description": "POST /run validation error: unknown fields are rejected before execution.",
+      "response_schema": "response/run.schema.json"
+    },
+    {
+      "id": "get_session_missing",
+      "description": "GET /session/<id> for an unknown id: 404 NO_SESSION.",
+      "response_schema": "response/session_status.schema.json"
+    }
+  ]
+}

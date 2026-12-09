@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pyne-zig.local/contract/schemas/response/session_status.schema.json",
+  "title": "session_status",
+  "description": "GET /session/<id>. 404 NO_SESSION uses the shared error envelope.",
+  "x-contract-kind": "response",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "status",
+        "session_id",
+        "bars",
+        "idle_seconds",
+        "ttl_seconds"
+      ],
+      "properties": {
+        "status": {
+          "const": "success"
+        },
+        "session_id": {
+          "type": "string"
+        },
+        "bars": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "idle_seconds": {
+          "type": "number"
+        },
+        "ttl_seconds": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "description": "Shared error envelope. status and code are exact; message is best-effort (owner decision 5).",
+      "required": [
+        "status",
+        "code",
+        "message"
+      ],
+      "properties": {
+        "status": {
+          "const": "error"
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "message": {
+          "type": "string"
+        },
+        "error_kind": {
+          "type": "string"
+        },
+        "error_type": {
+          "type": "string"
+        },
+        "error_bar": {
+          "type": "integer"
+        },
+        "timed_out": {
+          "type": "boolean"
+        },
+        "logs": {
+          "type": "array",
+          "items": {}
+        },
+        "profile": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "meta": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": true
+    }
+  ]
+}

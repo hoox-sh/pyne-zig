@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pyne-zig.local/contract/schemas/response/datafeed_markets.schema.json",
+  "title": "datafeed_markets",
+  "description": "GET /datafeed/markets: a bare JSON array of simplified markets.",
+  "x-contract-kind": "response",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": [
+      "symbol",
+      "base",
+      "quote",
+      "active"
+    ],
+    "properties": {
+      "symbol": {
+        "type": "string"
+      },
+      "base": {
+        "type": "string"
+      },
+      "quote": {
+        "type": "string"
+      },
+      "active": {
+        "type": "boolean"
+      }
+    },
+    "additionalProperties": true
+  }
+}

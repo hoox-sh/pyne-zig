@@ -541,6 +541,9 @@ fn isRateLimited(record: *const key_store.KeyRecord) bool {
 fn writeCallsRemaining(js: *std.json.Stringify, calls_limit: i64, calls_used: i64) !void {
     if (calls_limit == 0) {
         // Unlimited tier: Python's Infinity is normalized to JSON null.
+        // Rules-v5 records non-finite floats as `<inf>`; the unlimited replay
+        // in tests/backend_auth_test.zig maps this null to that placeholder
+        // before comparison, without changing the corpus.
         try js.write(null);
         return;
     }

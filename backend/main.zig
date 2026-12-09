@@ -1,18 +1,23 @@
 // Copyright (C) 2026 jango-blockchained (hoox-sh)
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial
-//! `pyne-backend` entry point (phase 1 HTTP/WS skeleton, phase 2c auth store).
+//! `pyne-backend` entry point (phase 1 HTTP/WS skeleton, phase 2c auth store,
+//! phase 2d auth rate limiter).
 //!
 //! Binds `PYNE_BACKEND_ADDR` (default `127.0.0.1:8080`), serves HTTP/1.1 with
 //! no TLS, and stops accepting on SIGINT after the in-flight request finishes.
 //! The SQLite key store opens from `API_KEY_STORE_SQLITE` (default
 //! `/data/api_keys.db`); auth reads `ADMIN_TOKEN` and `ALLOW_API_KEY_QUERY`.
-//! Tests never start this server; they call `app.handleRequest` and `ws` over
-//! an in-memory transport.
+//! Phase 2d installs the per-IP limiter from `AUTH_RATE_LIMIT` (default 30,
+//! `0` disables) and `AUTH_RATE_WINDOW_SEC` (default 60). The client IP is
+//! resolved per request with `X-Real-IP`, then the rightmost
+//! `X-Forwarded-For` hop, then the socket peer. Tests never start this server;
+//! they call `app.handleRequest` and `ws` over an in-memory transport.
 
 const std = @import("std");
 const app = @import("app");
 const db = @import("backend_db");
 const key_store = @import("backend_key_store");
+const rate_limit = @import("backend_rate_limit");
 
 const default_addr = "127.0.0.1:8080";
 const default_key_store_path = "/data/api_keys.db";
@@ -73,6 +78,23 @@ pub fn main(init: std.process.Init) !void {
         .admin_token = init.environ_map.get("ADMIN_TOKEN"),
         .allow_api_key_query = envTruthy(init.environ_map.get("ALLOW_API_KEY_QUERY")),
     };
+
+    // Phase 2d: always install the limiter. `AUTH_RATE_LIMIT=0` still installs
+    // it; `allow` returns true immediately, matching the Python `max_req <= 0`
+    // disabled path. Non-positive/invalid windows fall back to 60.
+    const auth_max_requests = rate_limit.envMaxRequests(
+        init.environ_map.get("AUTH_RATE_LIMIT"),
+    );
+    const auth_window_seconds = rate_limit.envWindowSeconds(
+        init.environ_map.get("AUTH_RATE_WINDOW_SEC"),
+    );
+    var auth_limiter = rate_limit.RateLimiter.init(
+        gpa,
+        auth_max_requests,
+        @floatFromInt(auth_window_seconds),
+    );
+    defer auth_limiter.deinit();
+    config.auth_rate_limiter = &auth_limiter;
 
     installSigint();
 
@@ -145,13 +167,18 @@ fn handleConnection(
     var stream_reader = connection.reader(io, &input_buffer);
     var stream_writer = connection.writer(io, &output_buffer);
 
+    // The peer address is fixed for the life of the connection; resolve it
+    // once and reuse it across keep-alive requests.
+    var peer_buffer: [64]u8 = undefined;
+    const peer_ip = peerIpText(connection, &peer_buffer);
+
     var server = std.http.Server.init(&stream_reader.interface, &stream_writer.interface);
     while (true) {
         var request = server.receiveHead() catch |err| switch (err) {
             error.HttpConnectionClosing, error.HttpRequestTruncated, error.ReadFailed => return,
             else => return err,
         };
-        const keep_alive = try respond(gpa, &request, config);
+        const keep_alive = try respond(gpa, &request, config, peer_ip);
         try stream_writer.interface.flush();
         if (!keep_alive) return;
     }
@@ -161,6 +188,7 @@ fn respond(
     gpa: std.mem.Allocator,
     request: *std.http.Server.Request,
     config: app.Config,
+    peer_ip: []const u8,
 ) !bool {
     const request_keep_alive = request.head.keep_alive;
     const method = request.head.method;
@@ -203,6 +231,9 @@ fn respond(
         };
     }
 
+    var effective_config = config;
+    effective_config.client_ip = rate_limit.clientIp(headers.items, peer_ip);
+
     const pure_request: app.Request = .{
         .method = method,
         .target = target,
@@ -210,7 +241,7 @@ fn respond(
         .body = body,
     };
 
-    const response = app.handleRequestWithConfig(allocator, pure_request, config) catch |err| switch (err) {
+    const response = app.handleRequestWithConfig(allocator, pure_request, effective_config) catch |err| switch (err) {
         error.OutOfMemory, error.WriteFailed => {
             const envelope =
                 "{\"status\":\"error\",\"code\":\"INTERNAL\"," ++
@@ -233,4 +264,58 @@ fn respond(
         .extra_headers = response.headers,
     });
     return keep_alive;
+}
+
+/// Socket peer as an IP literal (no port), or `"unknown"` when the address
+/// family is unsupported or `getpeername` fails. Python uses
+/// `request.remote_addr`, which is the same peer address.
+fn peerIpText(connection: std.Io.net.Stream, buffer: []u8) []const u8 {
+    var storage: std.posix.sockaddr.storage = undefined;
+    var length: std.posix.socklen_t = @sizeOf(std.posix.sockaddr.storage);
+    std.posix.getpeername(connection.socket.handle, @ptrCast(&storage), &length) catch
+        return "unknown";
+
+    const family = @as(*const std.posix.sockaddr, @ptrCast(&storage)).family;
+    const address: std.Io.net.IpAddress = switch (family) {
+        std.posix.AF.INET => blk: {
+            const in: *const std.posix.sockaddr.in = @ptrCast(@alignCast(&storage));
+            const bytes: *const [4]u8 = @ptrCast(&in.addr);
+            break :blk .{ .ip4 = .{
+                .bytes = bytes.*,
+                .port = std.mem.bigToNative(u16, in.port),
+            } };
+        },
+        std.posix.AF.INET6 => blk: {
+            const in6: *const std.posix.sockaddr.in6 = @ptrCast(@alignCast(&storage));
+            break :blk .{ .ip6 = .{
+                .bytes = in6.addr,
+                .port = std.mem.bigToNative(u16, in6.port),
+                .flow = in6.flowinfo,
+                .interface = .{ .index = in6.scope_id },
+            } };
+        },
+        else => return "unknown",
+    };
+
+    return formatPeerIp(address, buffer);
+}
+
+fn formatPeerIp(address: std.Io.net.IpAddress, buffer: []u8) []const u8 {
+    var writer: std.Io.Writer = .fixed(buffer);
+    switch (address) {
+        .ip4 => |ip4| writer.print("{d}.{d}.{d}.{d}", .{
+            ip4.bytes[0],
+            ip4.bytes[1],
+            ip4.bytes[2],
+            ip4.bytes[3],
+        }) catch return "unknown",
+        .ip6 => |ip6| {
+            const unresolved: std.Io.net.Ip6Address.Unresolved = .{
+                .bytes = ip6.bytes,
+                .interface_name = null,
+            };
+            writer.print("{f}", .{unresolved}) catch return "unknown";
+        },
+    }
+    return writer.buffered();
 }

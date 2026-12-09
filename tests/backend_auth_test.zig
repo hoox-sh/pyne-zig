@@ -10,6 +10,9 @@
 //!
 //! Deliberate wire divergence (owner decision 5): unlimited tiers emit
 //! `calls_remaining: null` instead of Python's non-finite `Infinity`.
+//! Rules-v5 records non-finite floats as `<inf>` at the harness boundary, so
+//! the free/enterprise unlimited replay maps the live Zig `null` to `<inf>`
+//! before semantic comparison; the corpus files are not modified.
 
 const std = @import("std");
 const app = @import("backend_app");
@@ -88,6 +91,16 @@ fn parseJson(allocator: std.mem.Allocator, text: []const u8) !std.json.Parsed(st
 
 fn field(value: std.json.Value, name: []const u8) std.json.Value {
     return value.object.get(name).?;
+}
+
+fn setStringField(value: std.json.Value, name: []const u8, text: []const u8) !void {
+    const slot = value.object.getPtr(name) orelse return error.TestMissingField;
+    slot.* = .{ .string = text };
+}
+
+fn setIntegerField(value: std.json.Value, name: []const u8, number: i64) !void {
+    const slot = value.object.getPtr(name) orelse return error.TestMissingField;
+    slot.* = .{ .integer = number };
 }
 
 fn expectStringField(value: std.json.Value, name: []const u8, expected: []const u8) !void {
@@ -242,6 +255,37 @@ fn expectNormalized(expected: std.json.Value, actual: std.json.Value) !void {
                 return error.TestJsonMismatch;
             }
         },
+    }
+}
+
+/// Rules-v5 records Python's non-finite floats as `<inf>` at the harness
+/// boundary. Python emits `calls_remaining = Infinity` for the unlimited
+/// free/enterprise tiers; the Zig boundary emits `null` (owner decision 5).
+/// Rewrite the live value to the corpus placeholder only where the expected
+/// value is `<inf>`, leaving every other null and every corpus file untouched.
+fn normalizeUnlimitedCallsRemaining(expected: std.json.Value, actual: *std.json.Value) void {
+    switch (expected) {
+        .object => |object| {
+            if (actual.* != .object) return;
+            var iterator = object.iterator();
+            while (iterator.next()) |entry| {
+                const actual_value = actual.object.getPtr(entry.key_ptr.*) orelse continue;
+                normalizeUnlimitedCallsRemaining(entry.value_ptr.*, actual_value);
+            }
+        },
+        .array => |array| {
+            if (actual.* != .array) return;
+            const limit = @min(array.items.len, actual.array.items.len);
+            for (array.items[0..limit], actual.array.items[0..limit]) |expected_item, *actual_item| {
+                normalizeUnlimitedCallsRemaining(expected_item, actual_item);
+            }
+        },
+        .string => |text| {
+            if (std.mem.eql(u8, text, "<inf>") and actual.* == .null) {
+                actual.* = .{ .string = "<inf>" };
+            }
+        },
+        else => {},
     }
 }
 
@@ -885,6 +929,60 @@ test "validate: free tier tier_info calls_remaining is null" {
     try expectNullField(tier_info, "calls_remaining");
     try std.testing.expect(field(parsed.value, "rate_limited") == .bool);
     try std.testing.expect(!field(parsed.value, "rate_limited").bool);
+}
+
+test "validate: free/enterprise unlimited calls_remaining maps null to the corpus <inf> placeholder" {
+    var database: db.Db = undefined;
+    var store: key_store.KeyStore = undefined;
+    try openTestStore(&database, &store);
+    defer closeTestStore(&database, &store);
+
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const allocator = arena.allocator();
+
+    const tiers = [_][]const u8{ "free", "enterprise" };
+    for (tiers) |tier| {
+        const created = try store.createKey(tier);
+        const body = try std.fmt.allocPrint(
+            allocator,
+            "{{\"api_key\":\"{s}\"}}",
+            .{created.raw_key[0..]},
+        );
+        const response = try call(
+            allocator,
+            &store,
+            .POST,
+            "/auth/validate",
+            &json_headers,
+            body,
+            authConfig(admin, false),
+        );
+        try std.testing.expectEqual(.ok, response.status);
+
+        var actual = try parseJson(allocator, response.body);
+        defer actual.deinit();
+        const actual_tier_info = field(actual.value, "tier_info");
+        try expectIntegerField(actual_tier_info, "calls_limit", 0);
+        // The live wire value is null: Zig never emits non-finite JSON.
+        try expectNullField(actual_tier_info, "calls_remaining");
+
+        // The corpus has no unlimited-tier case. Derive the expected envelope
+        // from the recorded validate case and retarget the tier fields; the
+        // corpus file itself is not modified.
+        var case = try parseJson(allocator, validate_case);
+        defer case.deinit();
+        const expected = field(case.value, "expected");
+        const expected_json = field(expected, "json");
+        try setStringField(expected_json, "tier", tier);
+        const expected_tier_info = field(expected_json, "tier_info");
+        try setStringField(expected_tier_info, "tier", tier);
+        try setIntegerField(expected_tier_info, "calls_limit", 0);
+        try setStringField(expected_tier_info, "calls_remaining", "<inf>");
+
+        normalizeUnlimitedCallsRemaining(expected_json, &actual.value);
+        try expectNormalized(expected_json, actual.value);
+    }
 }
 
 // ---------------------------------------------------------------------------

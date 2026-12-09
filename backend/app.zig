@@ -8,6 +8,9 @@
 //! `GET /auth/usage`, and `POST /auth/validate`, backed by an optional
 //! `backend_key_store.KeyStore`. The auth routes are always registered; when
 //! the store is absent they fail closed with 503 SERVICE_UNAVAILABLE.
+//! Phase 2d adds the per-IP auth rate limiter on `POST /auth/validate`, checked
+//! before body parsing and before the store lookup. The limiter is optional in
+//! `Config` so pure tests default to unlimited; `main.zig` always installs one.
 //! There is no socket code here: `main.zig` adapts `std.http.Server` to this
 //! interface and tests call it directly.
 //!
@@ -23,6 +26,7 @@
 const std = @import("std");
 const auth_routes = @import("backend_auth");
 const key_store = @import("backend_key_store");
+const rate_limit = @import("backend_rate_limit");
 
 const Allocator = std.mem.Allocator;
 const Header = std.http.Header;
@@ -63,6 +67,12 @@ pub const Config = struct {
     /// condition; the Python oracle always has a key store).
     key_store: ?*key_store.KeyStore = null,
     auth: auth_routes.Config = .{},
+    /// Phase 2d: optional per-IP auth limiter. `null` means unlimited (tests
+    /// and embedders); `main.zig` always installs one. `client_ip` is the
+    /// already-extracted client address (`rate_limit.clientIp`); when absent
+    /// every request shares `"unknown"`.
+    auth_rate_limiter: ?*rate_limit.RateLimiter = null,
+    client_ip: []const u8 = "unknown",
 };
 
 /// Default entry point: deterministic except for the wall-clock timestamp.
@@ -150,6 +160,16 @@ pub fn handleRequestWithConfig(
 
     if (std.mem.eql(u8, path, "/auth/validate")) {
         if (req.method != .POST) return methodNotAllowed(allocator, request_id, cors, "POST, OPTIONS");
+
+        // Python `validate_api_key` calls `check_auth_rate_limit()` before
+        // `request.get_json()`. Keep that order: a throttled caller must not
+        // reach body parsing or the key store.
+        if (config.auth_rate_limiter) |limiter| {
+            if (!limiter.allow(config.client_ip, authRateNowMs())) {
+                return authRateLimited(allocator, limiter, request_id, cors);
+            }
+        }
+
         const store = config.key_store orelse return storeUnavailable(allocator, request_id, cors);
         const auth_request: auth_routes.Request = .{
             .target = req.target,
@@ -181,6 +201,42 @@ fn storeUnavailable(
         request_id,
         cors,
     );
+}
+
+/// Exact Python `check_auth_rate_limit` envelope:
+/// `{"status":"error","code":"RATE_LIMITED","message":"Auth rate limit
+/// exceeded (<max> requests / <window>s). Retry later."}`.
+fn authRateLimited(
+    allocator: Allocator,
+    limiter: *rate_limit.RateLimiter,
+    request_id: []const u8,
+    cors: []const Header,
+) Error!Response {
+    const message = try std.fmt.allocPrint(
+        allocator,
+        "Auth rate limit exceeded ({d} requests / {d}s). Retry later.",
+        .{ limiter.maxRequests(), limiter.windowSeconds() },
+    );
+    defer allocator.free(message);
+    return errorResponse(
+        allocator,
+        .too_many_requests,
+        "RATE_LIMITED",
+        message,
+        request_id,
+        cors,
+    );
+}
+
+/// Monotonic milliseconds for the limiter. Zig 0.17 removed
+/// `std.time.milliTimestamp`; `CLOCK_MONOTONIC` is the same source the Python
+/// limiter reads through `time.monotonic()`. A clock failure returns 0, which
+/// collapses the window to simultaneous hits and still enforces the cap.
+fn authRateNowMs() i64 {
+    var timestamp: std.c.timespec = undefined;
+    if (std.c.clock_gettime(std.c.CLOCK.MONOTONIC, &timestamp) != 0) return 0;
+    return @as(i64, @intCast(timestamp.sec)) * 1000 +
+        @divTrunc(@as(i64, @intCast(timestamp.nsec)), std.time.ns_per_ms);
 }
 
 /// Store/crypto failures are server faults, not auth results. Allocation and

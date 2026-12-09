@@ -433,6 +433,14 @@ pub fn build(b: *std.Build) void {
     });
     backend_key_store_mod.link_libc = true;
 
+    // Backend phase 2d: pure sliding-window limiter and client-IP extraction.
+    // No SQLite and no libc dependency; the clock is injected by the caller.
+    const backend_rate_limit_mod = b.createModule(.{
+        .root_source_file = b.path("backend/rate_limit.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+
     const backend_key_store_test_mod = b.createModule(.{
         .root_source_file = b.path("tests/backend_key_store_test.zig"),
         .target = target,
@@ -467,6 +475,7 @@ pub fn build(b: *std.Build) void {
         .imports = &.{
             .{ .name = "backend_auth", .module = backend_auth_mod },
             .{ .name = "backend_key_store", .module = backend_key_store_mod },
+            .{ .name = "backend_rate_limit", .module = backend_rate_limit_mod },
         },
     });
     backend_app_mod.link_libc = true;
@@ -479,6 +488,7 @@ pub fn build(b: *std.Build) void {
             .{ .name = "app", .module = backend_app_mod },
             .{ .name = "backend_db", .module = backend_db_mod },
             .{ .name = "backend_key_store", .module = backend_key_store_mod },
+            .{ .name = "backend_rate_limit", .module = backend_rate_limit_mod },
         },
     });
     // SQLite (and libc) arrive transitively through `backend_db`; adding the
@@ -523,6 +533,26 @@ pub fn build(b: *std.Build) void {
         .root_module = backend_auth_test_mod,
     });
     const run_backend_auth_tests = b.addRunArtifact(backend_auth_tests);
+
+    // Backend phase 2d: limiter semantics, header precedence, and the
+    // /auth/validate 429 path (including the before-body-parsing ordering).
+    const backend_rate_limit_test_mod = b.createModule(.{
+        .root_source_file = b.path("tests/backend_rate_limit_test.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "backend_rate_limit", .module = backend_rate_limit_mod },
+            .{ .name = "backend_app", .module = backend_app_mod },
+            .{ .name = "backend_auth", .module = backend_auth_mod },
+            .{ .name = "backend_key_store", .module = backend_key_store_mod },
+            .{ .name = "backend_db", .module = backend_db_mod },
+        },
+    });
+    backend_rate_limit_test_mod.link_libc = true;
+    const backend_rate_limit_tests = b.addTest(.{
+        .root_module = backend_rate_limit_test_mod,
+    });
+    const run_backend_rate_limit_tests = b.addRunArtifact(backend_rate_limit_tests);
 
     // Corpus benchmark runner (mirrors the Rust `pyne-bench` surface).
     // `zig build bench` installs `zig-out/bin/pyne-bench`; pass `-Dcorpus=…`
@@ -601,6 +631,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&run_backend_db_tests.step);
     test_step.dependOn(&run_backend_key_store_tests.step);
     test_step.dependOn(&run_backend_auth_tests.step);
+    test_step.dependOn(&run_backend_rate_limit_tests.step);
     // Compile the server entry point on every `zig build test`; it is never
     // started by the test step.
     test_step.dependOn(&install_backend.step);

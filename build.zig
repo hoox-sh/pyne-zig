@@ -338,6 +338,62 @@ pub fn build(b: *std.Build) void {
     });
     const run_ir_language_tests = b.addRunArtifact(ir_language_tests);
 
+    // Backend phase 1: pure request handler, WebSocket frame loop, and the
+    // `pyne-backend` server executable. The engine module (`pyne`) is not a
+    // dependency of the backend skeleton.
+    const backend_app_mod = b.createModule(.{
+        .root_source_file = b.path("backend/app.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const backend_ws_mod = b.createModule(.{
+        .root_source_file = b.path("backend/ws.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const backend_main_mod = b.createModule(.{
+        .root_source_file = b.path("backend/main.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "app", .module = backend_app_mod },
+        },
+    });
+    const backend_exe = b.addExecutable(.{
+        .name = "pyne-backend",
+        .root_module = backend_main_mod,
+    });
+    const install_backend = b.addInstallArtifact(backend_exe, .{});
+    const backend_step = b.step("backend", "Build the pyne-backend HTTP/WS server");
+    backend_step.dependOn(&install_backend.step);
+    b.getInstallStep().dependOn(&install_backend.step);
+
+    const backend_http_mod = b.createModule(.{
+        .root_source_file = b.path("tests/backend_http_test.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "backend_app", .module = backend_app_mod },
+        },
+    });
+    const backend_http_tests = b.addTest(.{
+        .root_module = backend_http_mod,
+    });
+    const run_backend_http_tests = b.addRunArtifact(backend_http_tests);
+
+    const backend_ws_mod_test = b.createModule(.{
+        .root_source_file = b.path("tests/backend_ws_test.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "backend_ws", .module = backend_ws_mod },
+        },
+    });
+    const backend_ws_tests = b.addTest(.{
+        .root_module = backend_ws_mod_test,
+    });
+    const run_backend_ws_tests = b.addRunArtifact(backend_ws_tests);
+
     // Corpus benchmark runner (mirrors the Rust `pyne-bench` surface).
     // `zig build bench` installs `zig-out/bin/pyne-bench`; pass `-Dcorpus=…`
     // and `-Dbars=…` to run it in the same step. The binary takes the full
@@ -410,4 +466,9 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&run_tail25_tests.step);
     test_step.dependOn(&run_enum_tests.step);
     test_step.dependOn(&run_ir_language_tests.step);
+    test_step.dependOn(&run_backend_http_tests.step);
+    test_step.dependOn(&run_backend_ws_tests.step);
+    // Compile the server entry point on every `zig build test`; it is never
+    // started by the test step.
+    test_step.dependOn(&install_backend.step);
 }

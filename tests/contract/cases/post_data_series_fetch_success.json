@@ -1,0 +1,39 @@
+{
+  "id": "post_data_series_fetch_success",
+  "description": "POST /data/series/fetch with the fixed provider source persists the five bars.",
+  "group": "base",
+  "order": 415,
+  "route": "POST /data/series/fetch",
+  "request": {
+    "method": "POST",
+    "path": "/data/series/fetch",
+    "query": {},
+    "headers": {
+      "Content-Type": "application/json",
+      "Authorization": "Bearer $API_KEY"
+    },
+    "json": {
+      "exchange": "contractex",
+      "symbol": "CONTRACT/USDT",
+      "interval": "1h",
+      "market": "spot",
+      "history_bars": 100000
+    }
+  },
+  "expected": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "count": 5,
+      "fetched": 5,
+      "key": "contractex|spot|CONTRACT/USDT|1h",
+      "newest": 1700345600,
+      "oldest": 1700000000,
+      "status": "success"
+    }
+  },
+  "response_schema": "response/data_series_fetch.schema.json",
+  "normalization": "rules-v2"
+}

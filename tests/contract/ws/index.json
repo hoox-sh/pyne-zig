@@ -1,0 +1,30 @@
+{
+  "contract": "pyne-zig backend phase 0c ws transcripts",
+  "no_network": true,
+  "normalization": "rules-v3-ws",
+  "routes": [
+    {
+      "file": "run.json",
+      "frames": 8,
+      "owner": "zig",
+      "route": "WS /ws/run",
+      "sessions": 1
+    },
+    {
+      "file": "live.json",
+      "frames": 29,
+      "owner": "zig",
+      "route": "WS /ws/live",
+      "sessions": 3
+    },
+    {
+      "file": "datafeed_watch.json",
+      "frames": 3,
+      "owner": "python-sidecar",
+      "route": "WS /datafeed/watch",
+      "sessions": 1
+    }
+  ],
+  "transport": "in-process fake ws",
+  "version": 3
+}

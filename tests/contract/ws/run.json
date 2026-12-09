@@ -1,0 +1,204 @@
+{
+  "contract": "pyne-zig backend phase 0c ws transcript",
+  "normalization": "rules-v3-ws",
+  "owner": "zig",
+  "route": "WS /ws/run",
+  "sessions": [
+    {
+      "frames": [
+        {
+          "dir": "c2s",
+          "frame": {
+            "id": "<id>",
+            "type": "ping"
+          },
+          "type": "ping"
+        },
+        {
+          "dir": "s2c",
+          "frame": {
+            "id": "<id>",
+            "type": "pong"
+          },
+          "type": "pong"
+        },
+        {
+          "dir": "c2s",
+          "frame": {
+            "data": [
+              {
+                "close": 100.5,
+                "high": 101.0,
+                "low": 99.0,
+                "open": 100.0,
+                "time": 1700000000,
+                "volume": 1000.0
+              },
+              {
+                "close": 101.5,
+                "high": 102.0,
+                "low": 100.0,
+                "open": 101.0,
+                "time": 1700086400,
+                "volume": 1001.0
+              },
+              {
+                "close": 102.5,
+                "high": 103.0,
+                "low": 101.0,
+                "open": 102.0,
+                "time": 1700172800,
+                "volume": 1002.0
+              },
+              {
+                "close": 103.5,
+                "high": 104.0,
+                "low": 102.0,
+                "open": 103.0,
+                "time": 1700259200,
+                "volume": 1003.0
+              },
+              {
+                "close": 104.5,
+                "high": 105.0,
+                "low": 103.0,
+                "open": 104.0,
+                "time": 1700345600,
+                "volume": 1004.0
+              }
+            ],
+            "id": "<id>",
+            "mode": "interpret",
+            "script": "plot(close)",
+            "type": "run"
+          },
+          "type": "run"
+        },
+        {
+          "dir": "s2c",
+          "frame": {
+            "alerts": [],
+            "count": 5,
+            "data_source": "chart",
+            "drawings": [],
+            "events": [],
+            "id": "<id>",
+            "inputs": [],
+            "logs": [],
+            "meta": {
+              "inputs": [],
+              "logs": [],
+              "max_boxes_count": 50,
+              "max_labels_count": 50,
+              "max_lines_count": 50,
+              "max_polylines_count": 50,
+              "overlay": true,
+              "plot_meta": {
+                "plot_0": {
+                  "color": null,
+                  "index": 0,
+                  "kind": "plot",
+                  "linewidth": 1,
+                  "title": "plot_0"
+                }
+              },
+              "profile": {
+                "bars": 5,
+                "lines": [],
+                "mode": "interpret",
+                "phases": {
+                  "eval_ms": "<duration>",
+                  "parse_ms": "<duration>"
+                },
+                "total_ms": "<duration>"
+              },
+              "script_name": "plot",
+              "script_type": "indicator"
+            },
+            "mode": "interpret",
+            "overlay": true,
+            "plot_meta": {
+              "plot_0": {
+                "color": null,
+                "index": 0,
+                "kind": "plot",
+                "linewidth": 1,
+                "title": "plot_0"
+              }
+            },
+            "plots": [
+              100.5,
+              101.5,
+              102.5,
+              103.5,
+              104.5
+            ],
+            "profile": {
+              "bars": 5,
+              "lines": [],
+              "mode": "interpret",
+              "phases": {
+                "eval_ms": "<duration>",
+                "parse_ms": "<duration>"
+              },
+              "total_ms": "<duration>"
+            },
+            "run_id": "<run_id>",
+            "script_id": "bbde21169efcad82",
+            "script_name": "plot",
+            "series": {
+              "plot_0": [
+                100.5,
+                101.5,
+                102.5,
+                103.5,
+                104.5
+              ]
+            },
+            "status": "success",
+            "type": "result"
+          },
+          "type": "result"
+        },
+        {
+          "dir": "c2s",
+          "frame": {
+            "id": "<id>",
+            "type": "bogus"
+          },
+          "type": "bogus"
+        },
+        {
+          "dir": "s2c",
+          "frame": {
+            "code": "UNKNOWN_TYPE",
+            "id": "<id>",
+            "message": "<message>",
+            "type": "error"
+          },
+          "type": "error"
+        },
+        {
+          "dir": "c2s",
+          "frame": {
+            "raw": "not json"
+          },
+          "type": "raw"
+        },
+        {
+          "dir": "s2c",
+          "frame": {
+            "code": "BAD_JSON",
+            "message": "<message>",
+            "type": "error"
+          },
+          "type": "error"
+        }
+      ],
+      "handshake": {},
+      "id": "run_ping_result_errors"
+    }
+  ],
+  "transport": "in-process fake ws (no socket)",
+  "version": 3
+}

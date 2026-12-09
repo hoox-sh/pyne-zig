@@ -108,9 +108,9 @@
     },
     {
       "type": "object",
+      "description": "Error frame. Run failures carry status:'error'; frame-shape errors (BAD_JSON, BAD_FRAME, UNKNOWN_TYPE) omit it, so status is optional.",
       "required": [
         "type",
-        "status",
         "message"
       ],
       "properties": {

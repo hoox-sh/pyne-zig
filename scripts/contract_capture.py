@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """Capture the Python backend contract with Flask's in-process test client.
 
-Phase 0b extends the phase-0a corpus to every Zig-owned HTTP route.  The
-script imports the oracle app, drives it through ``app.test_client()``,
-normalizes volatile fields, and writes the safe cases under
-``tests/contract/cases/``.  It never starts a server and never opens a
-network socket.
+Phase 0b extends the phase-0a corpus to every Zig-owned HTTP route; phase 0c
+adds the three WebSocket transcripts (driven with an in-process fake
+transport) and the provider-fake success paths for ``POST /data/series/fetch``
+and ``POST /data/session/<id>/tick``.  The script imports the oracle app,
+drives it through ``app.test_client()`` (HTTP) or the inner WS handler (fake
+socket), normalizes volatile fields, and writes the safe cases under
+``tests/contract/``.  It never starts a server and never opens a network
+socket.
 
 Cases are split into environment groups because Flask reads ``ADMIN_TOKEN``
 and the key-store backend at import/request time:
@@ -92,11 +95,62 @@ SERIES_QUERY = {
 }
 SERIES_BODY = {**SERIES_QUERY, "market": "spot"}
 
+# CCXT-shaped fixed candles for the provider fake.  Milliseconds, exactly what
+# ``datafeed._candle_to_bar`` expects; the five bars are the same fixture the
+# rest of the corpus uses, so the persisted bounds stay constant.
+FIXED_CANDLES = [
+    [bar["time"] * 1000, bar["open"], bar["high"], bar["low"], bar["close"], bar["volume"]]
+    for bar in BARS
+]
+
+
+class FixedProvider:
+    """Deterministic stand-in for the CCXT provider; data only, no network."""
+
+    def fetch_ohlcv(self, symbol, timeframe, since=None, limit=None):  # noqa: ANN001, ANN201
+        return [list(candle) for candle in FIXED_CANDLES]
+
+
+def install_provider_fake() -> None:
+    """Patch the oracle's provider seam inside this capture subprocess only.
+
+    The oracle at this commit calls ``datafeed._resolve_session(exchange, "")``
+    with two arguments while the function takes three
+    (``owner, exchange, cred``), so ``POST /data/series/fetch`` and
+    ``POST /data/session/<id>/tick`` raise ``TypeError`` before any provider
+    call.  Two minimal patches supply data and nothing else:
+
+    * ``_resolve_session`` becomes a variadic shim: a two-argument call gets
+      the missing ``owner`` (``"anonymous"``, the same owner the datafeed
+      gateway uses for public reads); three-argument calls pass through.
+    * ``_make_provider`` returns :class:`FixedProvider` instead of constructing
+      a real CCXT exchange object.
+
+    No route, status, code, envelope, or session code is touched.
+    """
+    from backend.api import datafeed  # noqa: PLC0415 - after the oracle import
+
+    real_resolve = datafeed._resolve_session
+
+    def resolve_shim(*args):  # noqa: ANN002, ANN202
+        if len(args) == 2:
+            return real_resolve("anonymous", args[0], args[1])
+        return real_resolve(*args)
+
+    datafeed._resolve_session = resolve_shim
+    datafeed._make_provider = (
+        lambda exchange, credentials=None, market="spot": FixedProvider()
+    )
+
+
 # Environment groups.  ADMIN_TOKEN is read per request by the oracle; each
 # group runs in a fresh process so fail-closed and success are both honest.
+# The ``ws`` group only drives the socket-free WS handlers and reads the key
+# store the admin group wrote.
 GROUP_CONFIGS: dict[str, dict[str, str]] = {
     "admin": {"ADMIN_TOKEN": ADMIN_TOKEN},
     "base": {"ADMIN_TOKEN": ""},
+    "ws": {"ADMIN_TOKEN": ""},
 }
 GROUP_ORDER = ["admin", "base"]
 
@@ -628,6 +682,21 @@ CASE_SPECS: list[dict[str, Any]] = [
         "response_schema": "response/data_series_provide.schema.json",
     },
     {
+        "id": "post_data_series_fetch_success",
+        "description": "POST /data/series/fetch with the fixed provider source persists the five bars.",
+        "group": "base",
+        "order": 415,
+        "route": "POST /data/series/fetch",
+        "request": {
+            "method": "POST",
+            "path": "/data/series/fetch",
+            "query": {},
+            "headers": {"Content-Type": "application/json", "Authorization": "Bearer $API_KEY"},
+            "json": {**SERIES_BODY, "history_bars": 100000},
+        },
+        "response_schema": "response/data_series_fetch.schema.json",
+    },
+    {
         "id": "get_data_series_status",
         "description": "GET /data/series reports the five stored bars.",
         "group": "base",
@@ -699,6 +768,21 @@ CASE_SPECS: list[dict[str, Any]] = [
             "path": "/data/session/$DATA_SESSION_ID/tick",
             "query": {},
             "headers": {"Content-Type": "application/json"},
+            "json": {"exchange": "contractex", "symbol": "CONTRACT/USDT"},
+        },
+        "response_schema": "common/session_envelope.schema.json",
+    },
+    {
+        "id": "post_data_session_tick_success",
+        "description": "POST /data/session/<id>/tick with the fixed provider source returns a stable unchanged tick.",
+        "group": "base",
+        "order": 465,
+        "route": "POST /data/session/<session_id>/tick",
+        "request": {
+            "method": "POST",
+            "path": "/data/session/$DATA_SESSION_ID/tick",
+            "query": {},
+            "headers": {"Content-Type": "application/json", "Authorization": "Bearer $API_KEY"},
             "json": {"exchange": "contractex", "symbol": "CONTRACT/USDT"},
         },
         "response_schema": "common/session_envelope.schema.json",
@@ -985,6 +1069,8 @@ def reset_tmp_state(tmp_root: Path) -> None:
         "sessions.db-wal",
         "sessions.db-shm",
         "fixtures.json",
+        "ws-capture.json",
+        "ws-replay.json",
     ):
         path = tmp_root / name
         if path.exists():
@@ -1214,6 +1300,7 @@ def _run_cases(cases: list[dict], group: str, tmp_root: Path, oracle_root: Path,
                fixtures: dict[str, Any]) -> list[dict]:
     prepare_oracle_env(tmp_root, oracle_root, group)
     app = import_oracle(oracle_root)
+    install_provider_fake()
     client = app.test_client()
     ctx: dict[str, Any] = _fixture_ctx(fixtures)
 
@@ -1262,6 +1349,7 @@ def replay_group(group: str, out_path: Path, oracle_root: Path, tmp_root: Path) 
     fixtures = load_fixtures(tmp_root)
     prepare_oracle_env(tmp_root, oracle_root, group)
     app = import_oracle(oracle_root)
+    install_provider_fake()
     client = app.test_client()
     ctx: dict[str, Any] = _fixture_ctx(fixtures)
 
@@ -1319,8 +1407,14 @@ def replay_groups(cases: list[dict], oracle_root: Path, tmp_root: Path,
 def emit_normalized(cases: list[dict], out_path: Path, oracle_root: Path, tmp_root: Path) -> None:
     reset_tmp_state(tmp_root)
     actual = replay_groups(cases, oracle_root, tmp_root, reset=False)
+    from contract_ws import replay_ws  # noqa: PLC0415 - avoid the import cycle
+
+    ws_actual = replay_ws(tmp_root, oracle_root)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(json.dumps(actual, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    out_path.write_text(
+        json.dumps({"http": actual, "ws": ws_actual}, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -1341,9 +1435,16 @@ def capture(cases: list[dict], out_dir: Path, oracle_root: Path, tmp_root: Path)
         path = out_dir / f"{record['id']}.json"
         path.write_text(json.dumps(record, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
+    # WebSocket transcripts need the admin-minted key, so they run after the
+    # HTTP groups against the same temp root.
+    from contract_ws import run_ws_subprocess, write_corpus  # noqa: PLC0415
+
+    ws_records = run_ws_subprocess(tmp_root / "ws-capture.json", tmp_root, oracle_root)
+    write_corpus(ws_records)
+
     index = {
-        "contract": "pyne-zig backend phase 0b cases",
-        "version": 2,
+        "contract": "pyne-zig backend phase 0c cases",
+        "version": 3,
         "normalization": NORMALIZATION,
         "no_network": True,
         "oracle": "Flask app.test_client()",
@@ -1375,10 +1476,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--capture-group", default=None, help=argparse.SUPPRESS)
     parser.add_argument("--replay-group", default=None, help=argparse.SUPPRESS)
     parser.add_argument("--group-out", default=None, help=argparse.SUPPRESS)
+    parser.add_argument("--ws-out", default=None, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
 
     oracle_root = resolve_oracle_root(args.oracle_root)
     tmp_root = ensure_tmp_root(args.tmp_root)
+
+    if args.ws_out:
+        from contract_ws import capture_ws  # noqa: PLC0415
+
+        capture_ws(Path(args.ws_out).resolve(), tmp_root, oracle_root)
+        return 0
 
     if args.capture_group or args.replay_group:
         group = args.capture_group or args.replay_group
@@ -1398,4 +1506,6 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    # Let ``contract_ws`` import this module by name without a second copy.
+    sys.modules.setdefault("contract_capture", sys.modules[__name__])
     raise SystemExit(main())

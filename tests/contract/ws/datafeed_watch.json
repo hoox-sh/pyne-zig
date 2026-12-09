@@ -1,0 +1,58 @@
+{
+  "contract": "pyne-zig backend phase 0c ws transcript",
+  "normalization": "rules-v3-ws",
+  "owner": "python-sidecar",
+  "route": "WS /datafeed/watch",
+  "sessions": [
+    {
+      "frames": [
+        {
+          "dir": "s2c",
+          "frame": {
+            "close": 100.5,
+            "high": 101.0,
+            "low": 99.0,
+            "open": 100.0,
+            "time": 1700000000,
+            "volume": 1000.0
+          },
+          "type": "bar"
+        },
+        {
+          "dir": "s2c",
+          "frame": {
+            "close": 101.5,
+            "high": 102.0,
+            "low": 100.0,
+            "open": 101.0,
+            "time": 1700086400,
+            "volume": 1001.0
+          },
+          "type": "bar"
+        },
+        {
+          "dir": "s2c",
+          "frame": {
+            "close": 102.5,
+            "high": 103.0,
+            "low": 101.0,
+            "open": 102.0,
+            "time": 1700172800,
+            "volume": 1002.0
+          },
+          "type": "bar"
+        }
+      ],
+      "handshake": {
+        "query": {
+          "exchange": "contractex",
+          "symbol": "CONTRACT/USDT",
+          "timeframe": "1h"
+        }
+      },
+      "id": "fixed_bar_stream"
+    }
+  ],
+  "transport": "in-process fake ws (no socket)",
+  "version": 3
+}

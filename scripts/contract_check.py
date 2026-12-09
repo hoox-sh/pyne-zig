@@ -30,6 +30,7 @@ if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
 import contract_capture as cc  # noqa: E402
+import contract_ws as cw  # noqa: E402
 
 CONTRACT_DIR = cc.CONTRACT_DIR
 CASES_DIR = cc.CASES_DIR
@@ -38,6 +39,10 @@ ROUTES_PATH = CONTRACT_DIR / "routes.json"
 MANIFEST_PATH = SCHEMAS_DIR / "manifest.json"
 
 EXPECTED_SCHEMA_COUNTS = {"total": 62, "request": 19, "response": 37, "common": 3, "ws": 3}
+PROVIDER_SUCCESS_CASES = {
+    "post_data_series_fetch_success": "POST /data/series/fetch",
+    "post_data_session_tick_success": "POST /data/session/<session_id>/tick",
+}
 
 
 def load_json(path: Path) -> Any:
@@ -265,6 +270,165 @@ def check_cases(cases: list[dict], routes: dict) -> list[str]:
     return errors
 
 
+def check_provider_success_paths(cases: list[dict]) -> list[str]:
+    """The two 0b provider-blocked routes must have a captured 200 success."""
+    errors: list[str] = []
+    by_id = {case.get("id"): case for case in cases}
+    for case_id, route in PROVIDER_SUCCESS_CASES.items():
+        case = by_id.get(case_id)
+        if case is None:
+            errors.append(f"provider success case missing: {case_id} ({route})")
+            continue
+        expected = case.get("expected") or {}
+        if expected.get("status") != 200:
+            errors.append(f"{case_id}: expected HTTP 200, got {expected.get('status')}")
+        body = expected.get("json") or {}
+        if body.get("status") != "success":
+            errors.append(f"{case_id}: expected json status success, got {body.get('status')!r}")
+    return errors
+
+
+# ---------------------------------------------------------------------------
+# WebSocket transcripts
+# ---------------------------------------------------------------------------
+
+
+def load_ws_corpus() -> dict[str, dict]:
+    index = load_json(cw.WS_DIR / "index.json")
+    corpus: dict[str, dict] = {}
+    for entry in index.get("routes", []):
+        corpus[entry["route"]] = load_json(cw.WS_DIR / entry["file"])
+    return corpus
+
+
+def check_ws_corpus(routes: dict) -> list[str]:
+    """Cross-check the WS index, schemas, echo ids and frame counts."""
+    errors: list[str] = []
+    try:
+        from jsonschema import Draft202012Validator
+    except ImportError:
+        return ["jsonschema is not installed; cannot validate WS schemas"]
+
+    rules = {f"WS {rule['path']}": rule for rule in routes["rules"] if rule.get("method") == "WS"}
+    if set(rules) != set(cw.ROUTE_FILES):
+        errors.append(
+            f"routes.json WS rules {sorted(rules)} != transcript routes {sorted(cw.ROUTE_FILES)}"
+        )
+
+    index_path = cw.WS_DIR / "index.json"
+    if not index_path.is_file():
+        return [f"ws index missing: {index_path}"]
+    index = load_json(index_path)
+    if index.get("normalization") != cw.WS_NORMALIZATION:
+        errors.append(
+            f"ws index normalization {index.get('normalization')!r} != {cw.WS_NORMALIZATION!r}"
+        )
+    listed = {entry["route"]: entry for entry in index.get("routes", [])}
+    if set(listed) != set(rules):
+        errors.append(f"ws index routes {sorted(listed)} != routes.json WS rules {sorted(rules)}")
+
+    for route, rule in sorted(rules.items()):
+        entry = listed.get(route)
+        if entry is None:
+            errors.append(f"ws route has no transcript entry: {route}")
+            continue
+        if entry.get("owner") != rule.get("owner"):
+            errors.append(f"{route}: owner {entry.get('owner')!r} != {rule.get('owner')!r}")
+        path = cw.WS_DIR / entry.get("file", "")
+        if not path.is_file():
+            errors.append(f"{route}: transcript file missing: {path.name}")
+            continue
+        record = load_json(path)
+        if record.get("route") != route:
+            errors.append(f"{path.name}: route {record.get('route')!r} != {route!r}")
+        if record.get("owner") != rule.get("owner"):
+            errors.append(f"{path.name}: owner {record.get('owner')!r} != {rule.get('owner')!r}")
+        if record.get("normalization") != cw.WS_NORMALIZATION:
+            errors.append(
+                f"{path.name}: normalization {record.get('normalization')!r} != {cw.WS_NORMALIZATION!r}"
+            )
+        sessions = record.get("sessions") or []
+        if not sessions:
+            errors.append(f"{path.name}: no sessions")
+            continue
+
+        schema = load_json(SCHEMAS_DIR / rule["response_schema"])
+        Draft202012Validator.check_schema(schema)
+        validator = Draft202012Validator(schema)
+        total_frames = 0
+        for session in sessions:
+            frames = session.get("frames") or []
+            total_frames += len(frames)
+            if not frames:
+                errors.append(f"{path.name}/{session.get('id')}: no frames")
+                continue
+            client_ids: set = set()
+            for idx, frame in enumerate(frames):
+                direction = frame.get("dir")
+                frame_type = frame.get("type")
+                payload = frame.get("frame")
+                where = f"{path.name}/{session.get('id')}[{idx}]"
+                if direction not in ("c2s", "s2c"):
+                    errors.append(f"{where}: bad direction {direction!r}")
+                    continue
+                if not isinstance(frame_type, str) or not frame_type:
+                    errors.append(f"{where}: missing frame type")
+                if direction == "c2s":
+                    if isinstance(payload, dict) and "id" in payload:
+                        client_ids.add(payload["id"])
+                    continue
+                if isinstance(payload, dict) and payload.get("id") is not None:
+                    if payload["id"] not in client_ids:
+                        errors.append(f"{where}: server id does not echo a client id")
+                for problem in validator.iter_errors(payload):
+                    location = "$" + "".join(f"[{p!r}]" for p in problem.path)
+                    errors.append(f"{where}: schema {location}: {problem.message}")
+        if entry.get("frames") != total_frames:
+            errors.append(f"{path.name}: index frames {entry.get('frames')} != {total_frames}")
+
+    return errors
+
+
+def compare_ws(expected: dict[str, dict], actual: dict[str, dict]) -> list[str]:
+    """Semantic diff of replayed WS transcripts (direction + type + frame)."""
+    errors: list[str] = []
+    for route, exp in expected.items():
+        act = actual.get(route)
+        if act is None:
+            errors.append(f"{route}: no ws replay result")
+            continue
+        for field in ("version", "normalization", "route", "owner", "transport"):
+            if exp.get(field) != act.get(field):
+                errors.append(f"{route}: {field} expected {exp.get(field)!r}, actual {act.get(field)!r}")
+        exp_sessions = exp.get("sessions") or []
+        act_sessions = act.get("sessions") or []
+        if len(exp_sessions) != len(act_sessions):
+            errors.append(f"{route}: session count {len(exp_sessions)} != {len(act_sessions)}")
+        for exp_session, act_session in zip(exp_sessions, act_sessions):
+            sid = exp_session.get("id")
+            if sid != act_session.get("id"):
+                errors.append(f"{route}: session id {sid!r} != {act_session.get('id')!r}")
+                continue
+            for problem in diff(exp_session.get("handshake"), act_session.get("handshake"), f"{route}.{sid}.handshake"):
+                errors.append(problem)
+            exp_frames = exp_session.get("frames") or []
+            act_frames = act_session.get("frames") or []
+            if len(exp_frames) != len(act_frames):
+                errors.append(f"{route}.{sid}: frame count {len(exp_frames)} != {len(act_frames)}")
+            for idx, (exp_frame, act_frame) in enumerate(zip(exp_frames, act_frames)):
+                where = f"{route}.{sid}[{idx}]"
+                if exp_frame.get("dir") != act_frame.get("dir"):
+                    errors.append(
+                        f"{where}: direction {exp_frame.get('dir')!r} != {act_frame.get('dir')!r}"
+                    )
+                if exp_frame.get("type") != act_frame.get("type"):
+                    errors.append(f"{where}: type {exp_frame.get('type')!r} != {act_frame.get('type')!r}")
+                for problem in diff(exp_frame.get("frame"), act_frame.get("frame"), where):
+                    errors.append(problem)
+    return errors
+
+
+
 # ---------------------------------------------------------------------------
 # Replay and semantic diff
 # ---------------------------------------------------------------------------
@@ -408,12 +572,15 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if not args.oracle:
-        print("phase 0b supports --oracle only (no network target)", file=sys.stderr)
+        print("phase 0c supports --oracle only (no network target)", file=sys.stderr)
         return 2
 
     errors: list[str] = []
     errors.extend(check_cases(cases, routes))
+    errors.extend(check_provider_success_paths(cases))
     errors.extend(check_schemas(routes))
+    errors.extend(check_ws_corpus(routes))
+    ws_expected = load_ws_corpus()
 
     cc.reset_tmp_state(tmp_root)
     cc.prepare_oracle_env(tmp_root, oracle_root, "base")
@@ -426,6 +593,13 @@ def main(argv: list[str] | None = None) -> int:
         errors.append(f"replay/schema failure: {exc}")
         actual = {}
     errors.extend(compare_cases(cases, actual))
+
+    try:
+        ws_actual = cw.replay_ws(tmp_root, oracle_root)
+    except SystemExit as exc:
+        errors.append(f"ws replay failure: {exc}")
+        ws_actual = {}
+    errors.extend(compare_ws(ws_expected, ws_actual))
 
     twice_errors: list[str] = []
     if args.twice:
@@ -443,8 +617,18 @@ def main(argv: list[str] | None = None) -> int:
         for case in cases
         if isinstance(case.get("route"), str) and " " in case["route"]
     }
+    ws_frames = sum(
+        len(session["frames"])
+        for record in ws_expected.values()
+        for session in record.get("sessions", [])
+    )
     print(f"cases: {len(cases)}")
     print(f"routes covered: {len(covered)}/23 Zig-owned HTTP")
+    print(f"ws routes covered: {len(ws_expected)}/3 ({ws_frames} frames)")
+    print(
+        "provider success: "
+        + ", ".join(f"{route} ({case_id})" for case_id, route in PROVIDER_SUCCESS_CASES.items())
+    )
     print(f"replay: {len(actual)}/{len(cases)}")
     if args.twice:
         print("twice: " + ("identical" if not twice_errors else "DIFF"))

@@ -1,6 +1,6 @@
 {
-  "contract": "pyne-zig backend phase 0b cases",
-  "version": 2,
+  "contract": "pyne-zig backend phase 0c cases",
+  "version": 3,
   "normalization": "rules-v2",
   "no_network": true,
   "oracle": "Flask app.test_client()",
@@ -298,6 +298,14 @@
       "response_schema": "response/data_series_provide.schema.json"
     },
     {
+      "id": "post_data_series_fetch_success",
+      "description": "POST /data/series/fetch with the fixed provider source persists the five bars.",
+      "group": "base",
+      "order": 415,
+      "route": "POST /data/series/fetch",
+      "response_schema": "response/data_series_fetch.schema.json"
+    },
+    {
       "id": "get_data_series_status",
       "description": "GET /data/series reports the five stored bars.",
       "group": "base",
@@ -334,6 +342,14 @@
       "description": "POST /data/session/<id>/tick without a key: 401 UNAUTHORIZED.",
       "group": "base",
       "order": 460,
+      "route": "POST /data/session/<session_id>/tick",
+      "response_schema": "common/session_envelope.schema.json"
+    },
+    {
+      "id": "post_data_session_tick_success",
+      "description": "POST /data/session/<id>/tick with the fixed provider source returns a stable unchanged tick.",
+      "group": "base",
+      "order": 465,
       "route": "POST /data/session/<session_id>/tick",
       "response_schema": "common/session_envelope.schema.json"
     },

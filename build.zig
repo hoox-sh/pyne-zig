@@ -441,6 +441,18 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
 
+    // Backend phase 3a-1: POST /run body validation. It borrows the engine's
+    // `eval.Bar` shape for the inline-bar conversion; the engine stays
+    // libc-free (the backend executable links libc for SQLite).
+    const backend_run_mod = b.createModule(.{
+        .root_source_file = b.path("backend/run.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "pyne", .module = pyne_mod },
+        },
+    });
+
     const backend_key_store_test_mod = b.createModule(.{
         .root_source_file = b.path("tests/backend_key_store_test.zig"),
         .target = target,
@@ -476,6 +488,7 @@ pub fn build(b: *std.Build) void {
             .{ .name = "backend_auth", .module = backend_auth_mod },
             .{ .name = "backend_key_store", .module = backend_key_store_mod },
             .{ .name = "backend_rate_limit", .module = backend_rate_limit_mod },
+            .{ .name = "backend_run", .module = backend_run_mod },
         },
     });
     backend_app_mod.link_libc = true;
@@ -553,6 +566,23 @@ pub fn build(b: *std.Build) void {
         .root_module = backend_rate_limit_test_mod,
     });
     const run_backend_rate_limit_tests = b.addRunArtifact(backend_rate_limit_tests);
+
+    // Backend phase 3a-1: POST /run validation replay + direct parser tests.
+    const backend_run_test_mod = b.createModule(.{
+        .root_source_file = b.path("tests/backend_run_test.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "backend_run", .module = backend_run_mod },
+            .{ .name = "backend_app", .module = backend_app_mod },
+            .{ .name = "pyne", .module = pyne_mod },
+        },
+    });
+    backend_run_test_mod.link_libc = true;
+    const backend_run_tests = b.addTest(.{
+        .root_module = backend_run_test_mod,
+    });
+    const run_backend_run_tests = b.addRunArtifact(backend_run_tests);
 
     // Corpus benchmark runner (mirrors the Rust `pyne-bench` surface).
     // `zig build bench` installs `zig-out/bin/pyne-bench`; pass `-Dcorpus=…`
@@ -632,6 +662,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&run_backend_key_store_tests.step);
     test_step.dependOn(&run_backend_auth_tests.step);
     test_step.dependOn(&run_backend_rate_limit_tests.step);
+    test_step.dependOn(&run_backend_run_tests.step);
     // Compile the server entry point on every `zig build test`; it is never
     // started by the test step.
     test_step.dependOn(&install_backend.step);

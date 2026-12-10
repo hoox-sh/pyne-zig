@@ -11,6 +11,9 @@
 //! Phase 2d adds the per-IP auth rate limiter on `POST /auth/validate`, checked
 //! before body parsing and before the store lookup. The limiter is optional in
 //! `Config` so pure tests default to unlimited; `main.zig` always installs one.
+//! Phase 3a-1 adds `POST /run` request validation (`backend/run.zig`); a valid
+//! body answers the temporary `501 NOT_IMPLEMENTED` placeholder until phase
+//! 3a-2 wires the evaluator and response envelope.
 //! There is no socket code here: `main.zig` adapts `std.http.Server` to this
 //! interface and tests call it directly.
 //!
@@ -27,6 +30,7 @@ const std = @import("std");
 const auth_routes = @import("backend_auth");
 const key_store = @import("backend_key_store");
 const rate_limit = @import("backend_rate_limit");
+const run_routes = @import("backend_run");
 
 const Allocator = std.mem.Allocator;
 const Header = std.http.Header;
@@ -124,6 +128,11 @@ pub fn handleRequestWithConfig(
         return jsonResponse(allocator, .ok, body, request_id, cors);
     }
 
+    if (std.mem.eql(u8, path, "/run")) {
+        if (req.method != .POST) return methodNotAllowed(allocator, request_id, cors, "POST, OPTIONS");
+        return handleRun(allocator, req, request_id, cors);
+    }
+
     if (std.mem.eql(u8, path, "/auth/create_key")) {
         if (req.method != .POST) return methodNotAllowed(allocator, request_id, cors, "POST, OPTIONS");
         const store = config.key_store orelse return storeUnavailable(allocator, request_id, cors);
@@ -186,6 +195,52 @@ pub fn handleRequestWithConfig(
     }
 
     return errorResponse(allocator, .not_found, "NOT_FOUND", "no such route", request_id, cors);
+}
+
+/// Phase 3a-1 `POST /run`: decode + validate only. A valid body is a
+/// temporary 501 until phase 3a-2 evaluates and serializes the result.
+fn handleRun(
+    allocator: Allocator,
+    req: Request,
+    request_id: []const u8,
+    cors: []const Header,
+) Error!Response {
+    const content_type = findHeader(req.headers, "content-type");
+    const body = try run_routes.parseBody(allocator, req.body, content_type);
+
+    const result = switch (body) {
+        .invalid => return errorResponse(
+            allocator,
+            .bad_request,
+            "INVALID_BODY",
+            "Request body must be a JSON object.",
+            request_id,
+            cors,
+        ),
+        // Flask `request.get_json(silent=True) or {}` turns an absent/invalid
+        // body into an empty object, so the schema reports the missing field.
+        .empty => try run_routes.parseRunRequest(allocator, .{ .object = .empty }),
+        .object => |object| try run_routes.parseRunRequest(allocator, .{ .object = object }),
+    };
+
+    switch (result) {
+        .err => |validation| return errorResponse(
+            allocator,
+            .bad_request,
+            validation.code.text(),
+            validation.message,
+            request_id,
+            cors,
+        ),
+        .ok => return errorResponse(
+            allocator,
+            .not_implemented,
+            "NOT_IMPLEMENTED",
+            "/run evaluation lands in phase 3a-2",
+            request_id,
+            cors,
+        ),
+    }
 }
 
 fn storeUnavailable(
@@ -364,6 +419,7 @@ fn isHealthPath(path: []const u8) bool {
 fn isKnownPath(path: []const u8) bool {
     return isHealthPath(path) or
         std.mem.eql(u8, path, "/stats") or
+        std.mem.eql(u8, path, "/run") or
         std.mem.eql(u8, path, "/auth/create_key") or
         std.mem.eql(u8, path, "/auth/usage") or
         std.mem.eql(u8, path, "/auth/validate");

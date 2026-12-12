@@ -11,9 +11,9 @@
 //! Phase 2d adds the per-IP auth rate limiter on `POST /auth/validate`, checked
 //! before body parsing and before the store lookup. The limiter is optional in
 //! `Config` so pure tests default to unlimited; `main.zig` always installs one.
-//! Phase 3a-1 adds `POST /run` request validation (`backend/run.zig`); a valid
-//! body answers the temporary `501 NOT_IMPLEMENTED` placeholder until phase
-//! 3a-2 wires the evaluator and response envelope.
+//! Phase 3a-1 adds `POST /run` request validation (`backend/run.zig`); phase
+//! 3a-2 completes the route with interpret evaluation and the frozen
+//! `run.schema.json` response envelope (`run.executeRun`).
 //! There is no socket code here: `main.zig` adapts `std.http.Server` to this
 //! interface and tests call it directly.
 //!
@@ -77,6 +77,9 @@ pub const Config = struct {
     /// every request shares `"unknown"`.
     auth_rate_limiter: ?*rate_limit.RateLimiter = null,
     client_ip: []const u8 = "unknown",
+    /// Phase 3a-2: `POST /run` evaluation knobs (env-shaped; `main.zig`
+    /// reads the environment once per process).
+    run: run_routes.Config = .{},
 };
 
 /// Default entry point: deterministic except for the wall-clock timestamp.
@@ -130,7 +133,7 @@ pub fn handleRequestWithConfig(
 
     if (std.mem.eql(u8, path, "/run")) {
         if (req.method != .POST) return methodNotAllowed(allocator, request_id, cors, "POST, OPTIONS");
-        return handleRun(allocator, req, request_id, cors);
+        return handleRun(allocator, req, request_id, cors, config);
     }
 
     if (std.mem.eql(u8, path, "/auth/create_key")) {
@@ -197,13 +200,14 @@ pub fn handleRequestWithConfig(
     return errorResponse(allocator, .not_found, "NOT_FOUND", "no such route", request_id, cors);
 }
 
-/// Phase 3a-1 `POST /run`: decode + validate only. A valid body is a
-/// temporary 501 until phase 3a-2 evaluates and serializes the result.
+/// Phase 3a `POST /run`: schema validation, then interpret evaluation and
+/// the frozen `run.schema.json` envelope (`run.executeRun`).
 fn handleRun(
     allocator: Allocator,
     req: Request,
     request_id: []const u8,
     cors: []const Header,
+    config: Config,
 ) Error!Response {
     const content_type = findHeader(req.headers, "content-type");
     const body = try run_routes.parseBody(allocator, req.body, content_type);
@@ -232,14 +236,10 @@ fn handleRun(
             request_id,
             cors,
         ),
-        .ok => return errorResponse(
-            allocator,
-            .not_implemented,
-            "NOT_IMPLEMENTED",
-            "/run evaluation lands in phase 3a-2",
-            request_id,
-            cors,
-        ),
+        .ok => |request| {
+            const parsed = try run_routes.executeRun(allocator, request, config.run);
+            return jsonResponse(allocator, parsed.status, parsed.body, request_id, cors);
+        },
     }
 }
 

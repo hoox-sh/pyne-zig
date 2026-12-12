@@ -443,7 +443,9 @@ pub fn build(b: *std.Build) void {
 
     // Backend phase 3a-1: POST /run body validation. It borrows the engine's
     // `eval.Bar` shape for the inline-bar conversion; the engine stays
-    // libc-free (the backend executable links libc for SQLite).
+    // libc-free (the backend executable links libc for SQLite; run.zig reads
+    // the monotonic clock and the OS CSPRNG through libc like app.zig and
+    // key_store.zig).
     const backend_run_mod = b.createModule(.{
         .root_source_file = b.path("backend/run.zig"),
         .target = target,
@@ -452,6 +454,7 @@ pub fn build(b: *std.Build) void {
             .{ .name = "pyne", .module = pyne_mod },
         },
     });
+    backend_run_mod.link_libc = true;
 
     const backend_key_store_test_mod = b.createModule(.{
         .root_source_file = b.path("tests/backend_key_store_test.zig"),

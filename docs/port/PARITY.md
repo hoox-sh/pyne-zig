@@ -308,6 +308,13 @@ plot family (a series or OHLC tuple recorded in `EvalOutput.plots` plus the
 returned plot-column int; no rendering), `alertcondition`'s per-bar
 title+message fire key, and the declaration forms (`strategy(...)` applies its
 settings to the ledger; `indicator` / `study` / `library` record nothing).
+Backend phase 3a-2 extends the plot record with the capture fields the host
+response packer needs — `kind` (the plot family), `color`, `linewidth`
+(PYNE's `_as_int(v, 1)` coercion) and the wire `style` — and aligns the
+`plot` title default with PYNE's `_builtin_plot` capture: an omitted `title=`
+records the **empty** string (the host packer turns it into `plot_<index>`),
+where the engine previously recorded `"plot"` and could not distinguish an
+omitted title from an explicit `title="plot"`.
 
 The E9c2 tail declares the 24-name batch. Four `array.*` kernels:
 `array.covariance` (biased-population default, `biased=false` sample, legacy

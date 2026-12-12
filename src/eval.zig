@@ -84,12 +84,31 @@ pub const Bar = struct {
     bar_index: i64 = 0,
 };
 
+/// Per-column plot-family metadata, mirroring the PYNE `Plot` capture fields
+/// the host response packer needs (`_capture_plot` in `runtime/evaluator.py`).
+/// `kind` is the family name (`plot`, `hline`, `bgcolor`, …); `color` is the
+/// raw `color=` argument (`na` when absent); `linewidth` is PYNE's
+/// `_as_int(v, 1)` coercion; `style` is the wire style (`""` = absent, so a
+/// plain `plot` column emits no `style` key, exactly like PYNE).
+pub const PlotMeta = struct {
+    kind: []const u8 = "plot",
+    color: Value = .na,
+    linewidth: i64 = 1,
+    style: []const u8 = "",
+};
+
 /// One plot call-site column: `values.len == output.bar_count`, `na` on bars
 /// where the call site did not run. `site` is the stable AST call-site id.
 pub const PlotRecord = struct {
     site: usize,
     name: []const u8,
     values: []const Value,
+    /// Backend phase 3a-2: plot-family metadata for the host packer. The
+    /// record-only E-phase columns keep the `plot` defaults.
+    kind: []const u8 = "plot",
+    color: Value = .na,
+    linewidth: i64 = 1,
+    style: []const u8 = "",
 };
 
 /// `fill(plot1, plot2, …)` record. No rendering.
@@ -437,6 +456,10 @@ const PlotBuilder = struct {
     site: usize,
     name: []const u8,
     values: std.ArrayListUnmanaged(Value) = .empty,
+    kind: []const u8 = "plot",
+    color: Value = .na,
+    linewidth: i64 = 1,
+    style: []const u8 = "",
 };
 
 const Flow = enum { normal, break_, continue_ };
@@ -594,6 +617,18 @@ pub const Context = struct {
     /// padded with `na` for bars where the site did not execute. Returns the
     /// plot column index (stable per call site across bars).
     pub fn addPlotValue(self: *Context, site: usize, name: []const u8, value: Value) EvalError!usize {
+        return self.addPlotValueMeta(site, name, value, .{});
+    }
+
+    /// `addPlotValue` with explicit plot-family metadata (backend phase 3a-2).
+    /// The meta is captured once, on the column's first bar.
+    pub fn addPlotValueMeta(
+        self: *Context,
+        site: usize,
+        name: []const u8,
+        value: Value,
+        meta: PlotMeta,
+    ) EvalError!usize {
         const bar_idx = self.bar_ordinal;
         for (self.plot_builders.items, 0..) |*builder, index| {
             if (builder.site != site) continue;
@@ -609,6 +644,10 @@ pub const Context = struct {
         var builder = PlotBuilder{
             .site = site,
             .name = try self.runAlloc().dupe(u8, name),
+            .kind = meta.kind,
+            .color = try meta.color.clone(self.runAlloc()),
+            .linewidth = meta.linewidth,
+            .style = try self.runAlloc().dupe(u8, meta.style),
         };
         var i: usize = 0;
         while (i < bar_idx) : (i += 1) try builder.values.append(self.runAlloc(), .na);
@@ -936,7 +975,15 @@ pub const Context = struct {
         }
         const plot_records = try self.runAlloc().alloc(PlotRecord, self.plot_builders.items.len);
         for (self.plot_builders.items, 0..) |builder, i| {
-            plot_records[i] = .{ .site = builder.site, .name = builder.name, .values = builder.values.items };
+            plot_records[i] = .{
+                .site = builder.site,
+                .name = builder.name,
+                .values = builder.values.items,
+                .kind = builder.kind,
+                .color = builder.color,
+                .linewidth = builder.linewidth,
+                .style = builder.style,
+            };
         }
         return .{
             .values = self.values.items,

@@ -96,6 +96,13 @@ pub fn main(init: std.process.Init) !void {
     defer auth_limiter.deinit();
     config.auth_rate_limiter = &auth_limiter;
 
+    // Phase 3a-2: `/run` env-shaped knobs (both default to the oracle's
+    // env-unset behavior).
+    config.run = .{
+        .allow_inline_keys = envTruthy(init.environ_map.get("DATAFEED_ALLOW_INLINE_KEYS")),
+        .allow_private_webhook = envTruthy(init.environ_map.get("ALERT_WEBHOOK_ALLOW_PRIVATE")),
+    };
+
     installSigint();
 
     var listener = try address.listen(io, .{ .reuse_address = true });

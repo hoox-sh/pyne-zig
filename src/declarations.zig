@@ -124,17 +124,97 @@ pub fn call(ctx: *Context, call_site: *const CallSite) EvalError!Value {
 
 const PlotKind = enum { plot, plotshape, plotchar, plotarrow, plotcandle, plotbar, hline };
 
-/// PYNE `DEFAULT_VISUAL_TITLES` (and the per-handler literal defaults) used
-/// when the call omits `title=`.
+/// PYNE's capture-time title defaults (the per-handler literal defaults in
+/// `plotting.py`). `plot` captures `_EMPTY`: the omission is itself data, and
+/// the host packer turns it into `plot_<index>` (`_pack_interpret_plot_columns`
+/// in `runtime/host.py`). `DEFAULT_VISUAL_TITLES` applies to the compile path,
+/// not this capture.
 fn defaultTitle(kind: PlotKind) []const u8 {
     return switch (kind) {
-        .plot => "plot",
+        .plot => "",
         .plotshape => "shape",
         .plotchar => "char",
         .plotarrow => "arrow",
         .plotcandle => "candles",
         .plotbar => "bars",
         .hline => "hline",
+    };
+}
+
+/// Per-kind wire metadata, mirroring the oracle's `_capture_plot` /
+/// `_register_ohlc_site` columns: the `color=` argument slot, the `linewidth`
+/// slot (`plot` and `hline` only — every other family captures 1), and the
+/// `style` value (families with a constant style never read a style argument;
+/// `plot` reads slot 4 and `plotshape` slot 2, both defaulting like PYNE).
+fn plotMeta(kind: PlotKind, call_site: *const CallSite) eval.PlotMeta {
+    return switch (kind) {
+        .plot => .{
+            .kind = "plot",
+            .color = call_site.arg(2, "color"),
+            .linewidth = lineWidthOf(call_site.arg(3, "linewidth")),
+            .style = styleText(call_site.arg(4, "style"), ""),
+        },
+        .plotshape => .{
+            .kind = "plotshape",
+            .color = call_site.arg(4, "color"),
+            .style = styleText(call_site.arg(2, "style"), "shape"),
+        },
+        .plotchar => .{
+            .kind = "plotchar",
+            .color = call_site.arg(4, "color"),
+            .style = "char",
+        },
+        .plotarrow => .{
+            .kind = "plotarrow",
+            .color = call_site.arg(2, "color"),
+            .style = "arrow",
+        },
+        .plotcandle => .{
+            .kind = "plotcandle",
+            .color = call_site.arg(5, "color"),
+            .style = "candles",
+        },
+        .plotbar => .{
+            .kind = "plotbar",
+            .color = call_site.arg(5, "color"),
+            .style = "bars",
+        },
+        .hline => .{
+            .kind = "hline",
+            .color = call_site.arg(2, "color"),
+            .linewidth = lineWidthOf(call_site.arg(4, "linewidth")),
+        },
+    };
+}
+
+/// PYNE `_as_int(v, 1)` for the wire `linewidth`: ints pass through, bools
+/// widen to 0/1, floats truncate (NaN falls back to 1), numeric strings parse,
+/// everything else is 1.
+fn lineWidthOf(v: Value) i64 {
+    return switch (v) {
+        .na => 1,
+        .int => |i| i,
+        .bool => |b| if (b) 1 else 0,
+        .float => |f| blk: {
+            if (std.math.isNan(f) or !std.math.isFinite(f)) break :blk 1;
+            if (f < @as(f64, @floatFromInt(std.math.minInt(i64))) or
+                f >= @as(f64, @floatFromInt(std.math.maxInt(i64))))
+            {
+                break :blk 1;
+            }
+            break :blk @intFromFloat(@trunc(f));
+        },
+        .string => |s| std.fmt.parseInt(i64, std.mem.trim(u8, s, " \t\r\n"), 10) catch 1,
+        else => 1,
+    };
+}
+
+/// PYNE `_as_str(v, default)` for the wire `style`: strings pass through,
+/// `na` (and anything the engine cannot stringify) takes the default.
+fn styleText(v: Value, default: []const u8) []const u8 {
+    return switch (v) {
+        .string => |s| s,
+        else => default,
     };
 }
 
@@ -168,7 +248,7 @@ fn plot(ctx: *Context, call_site: *const CallSite, kind: PlotKind) EvalError!Val
         .plotbar => 4,
         .hline => 1,
     }, defaultTitle(kind));
-    const index = try ctx.addPlotValue(call_site.id, title, value);
+    const index = try ctx.addPlotValueMeta(call_site.id, title, value, plotMeta(kind, call_site));
     return .{ .int = @intCast(index) };
 }
 
@@ -203,7 +283,11 @@ fn colorBand(ctx: *Context, call_site: *const CallSite, kind: ColorBandKind) Eva
         // positional is `offset`, never a title.
         .barcolor => try namedTitleOf(ctx, call_site, "barcolor"),
     };
-    _ = try ctx.addPlotValue(call_site.id, title, value);
+    const meta: eval.PlotMeta = switch (kind) {
+        .bgcolor => .{ .kind = "bgcolor", .color = value, .style = "bgcolor" },
+        .barcolor => .{ .kind = "barcolor", .color = value, .style = "barcolor" },
+    };
+    _ = try ctx.addPlotValueMeta(call_site.id, title, value, meta);
     return .na;
 }
 

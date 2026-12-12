@@ -275,7 +275,11 @@ test "E9c2 plot: records the column, returns the plot-column index" {
         // plot returns the plot-column int: 0 for the first call site.
         try expectValues(&.{ .{ .int = 0 }, .{ .int = 0 }, .{ .int = 0 } }, output.values);
         try testing.expectEqual(@as(usize, 1), output.plots.len);
-        try testing.expectEqualStrings("plot", output.plots[0].name);
+        // PYNE's `plot` capture stores an empty title when the call omits
+        // `title=` (`_builtin_plot` fast path); the host packer turns it into
+        // `plot_<index>`.
+        try testing.expectEqualStrings("", output.plots[0].name);
+        try testing.expectEqualStrings("plot", output.plots[0].kind);
         try expectValues(&closes, output.plots[0].values);
     }
 }
@@ -299,11 +303,55 @@ test "E9c2 plot: title comes from positional string or title= kwarg" {
     }
     for ([_]eval.EvalOutput{ second.interp.output, second.ir_result.eval.output }) |output| {
         try testing.expectEqual(@as(usize, 2), output.plots.len);
-        try testing.expectEqualStrings("plot", output.plots[0].name);
-        try testing.expectEqualStrings("plot", output.plots[1].name);
+        try testing.expectEqualStrings("", output.plots[0].name);
+        try testing.expectEqualStrings("", output.plots[1].name);
         // Second call site is column 1; the run's value is the last statement.
         try expectValues(&.{ .{ .int = 1 }, .{ .int = 1 }, .{ .int = 1 } }, output.values);
         try expectValues(&.{ .{ .float = 20.0 }, .{ .float = 22.0 }, .{ .float = 24.0 } }, output.plots[1].values);
+    }
+}
+
+test "E9c2 plot: wire metadata (kind/color/linewidth/style) is captured per family" {
+    const alloc = testing.allocator;
+    var registry = try makeRegistry(alloc);
+    defer registry.deinit(alloc);
+
+    var plain = try runBoth(alloc, "plot(close)", &registry, .{});
+    defer plain.deinit();
+    var styled = try runBoth(
+        alloc,
+        "plot(close, \"t\", color=color.red, linewidth=3, style=plot.style_histogram)",
+        &registry,
+        .{},
+    );
+    defer styled.deinit();
+    var band = try runBoth(alloc, "bgcolor(color.green)", &registry, .{});
+    defer band.deinit();
+    var level = try runBoth(alloc, "hline(42.0, \"lvl\", color=color.blue, linewidth=2)", &registry, .{});
+    defer level.deinit();
+
+    for ([_]eval.EvalOutput{ plain.interp.output, plain.ir_result.eval.output }) |output| {
+        try testing.expectEqualStrings("plot", output.plots[0].kind);
+        try testing.expect(output.plots[0].color == .na);
+        try testing.expectEqual(@as(i64, 1), output.plots[0].linewidth);
+        try testing.expectEqualStrings("", output.plots[0].style);
+    }
+    for ([_]eval.EvalOutput{ styled.interp.output, styled.ir_result.eval.output }) |output| {
+        try testing.expectEqualStrings("plot", output.plots[0].kind);
+        // `color.red` resolves to PYNE's context-constant string.
+        try testing.expectEqualStrings("#F23645", output.plots[0].color.string);
+        try testing.expectEqual(@as(i64, 3), output.plots[0].linewidth);
+        try testing.expectEqualStrings("style_histogram", output.plots[0].style);
+    }
+    for ([_]eval.EvalOutput{ band.interp.output, band.ir_result.eval.output }) |output| {
+        try testing.expectEqualStrings("bgcolor", output.plots[0].kind);
+        try testing.expectEqualStrings("bgcolor", output.plots[0].style);
+    }
+    for ([_]eval.EvalOutput{ level.interp.output, level.ir_result.eval.output }) |output| {
+        try testing.expectEqualStrings("hline", output.plots[0].kind);
+        try testing.expectEqual(@as(i64, 2), output.plots[0].linewidth);
+        // hline captures no wire style.
+        try testing.expectEqualStrings("", output.plots[0].style);
     }
 }
 

@@ -495,12 +495,20 @@ harness every later phase reuses.
 
 ### Phase 3 — Core run plane
 
+**Status: 3a complete (2026-12-12); batch/optimize/prewarm/WS pending.**
+`POST /run` interpret is fully wired: schema validation (3a-1) plus guard
+ordering, mode dispatch, engine evaluation, plot packaging and the frozen
+`run.schema.json` envelope (3a-2). Both frozen `/run` corpus cases replay
+(`post_run_unknown_fields` as the exact 400, `post_run_interpret`
+end-to-end against the frozen expected JSON with the rules-v5 volatile
+placeholders).
+
 - **Endpoints:** `POST /run`, `POST /run/batch`, `POST /optimize`,
   `POST /compile/prewarm`, `WS /ws/run`.
 - **Schemas:** `RUN_SCHEMA`, `RUN_BATCH_SCHEMA`, `OPTIMIZE_SCHEMA`; windowing
   (`from_bar`/`to_bar`); error-code mapping (`NO_SCRIPT`, `NO_DATA`,
-  `INVALID_BODY`, `UNKNOWN_FIELDS`, `EXECUTION_ERROR`, `OPTIMIZE_ERROR`,
-  `WEBHOOK_URL_BLOCKED`, `INLINE_KEYS_NOT_ALLOWED`, `DATA_SOURCE_ERROR`).
+  `INVALID_BODY`, `UNKNOWN_FIELDS`, `EXECUTION_ERROR`, `INLINE_KEYS_NOT_ALLOWED`,
+  `WEBHOOK_URL_BLOCKED`, `DATA_SOURCE_ERROR`, `OPTIMIZE_ERROR`).
 - **Parity tests:** the golden corpus across modes (`interpret`, `compile`,
   `auto`), script sizes, bar counts, inputs, libraries, profiler on/off,
   windows, and error scripts; compare status, code, and every stable field.
@@ -511,6 +519,42 @@ harness every later phase reuses.
   enforced in the bar loop and IR VM, and an exhausted budget returns `504`
   (the 504 parity test); `/run` p95 within an agreed factor of Python on the
   fixed corpus; no network (mock data only); no alert delivery in tests.
+
+**3a evidence (2026-12-12):**
+
+- **Engine seam:** `src/eval.zig` `PlotRecord` gains the capture fields the
+  packer needs (`kind`, `color`, `linewidth`, `style`, via
+  `Context.addPlotValueMeta`), and `src/declarations.zig` aligns the `plot`
+  title default with PYNE's `_builtin_plot` capture — an omitted `title=`
+  records the empty string (the packer turns it into `plot_<index>`), so an
+  explicit `title="plot"` is distinguishable again.
+- **Run route:** `backend/run.zig::executeRun` — guards in oracle order
+  (inline keys → `NO_SCRIPT` → `NO_DATA` → webhook SSRF → data source);
+  mode dispatch (`interpret` runs; `compile` answers the oracle's
+  no-compiler `EXECUTION_ERROR` with `error_kind=compile`; `auto` falls back
+  to interpret with `auto_backend` + `compile_fallback_reason`, inputs short-circuit
+  like the oracle); parse diagnostics → `Parse Error` 500 and evaluation
+  diagnostics → `EXECUTION_ERROR` `error_kind=runtime` (the engine's
+  record-only diagnostics are PYNE's raised exceptions); plot packaging with
+  title dedupe, per-kind JSON cells, `plotcandle`/`plotbar` four-slot columns,
+  `hline` constant fill and `fill` plot1/plot2 resolution; response windowing
+  (`window` meta, windowed `meta.profile`, unsliced `count`); logs/alerts in
+  the oracle export shapes; `script_id` = sha256 prefix (pinned by the corpus),
+  crypto-random `run_id`; `main.zig` reads `DATAFEED_ALLOW_INLINE_KEYS` /
+  `ALERT_WEBHOOK_ALLOW_PRIVATE` into the run config.
+- **Deliberate divergences (no frozen case pins them):** `drawings` is always
+  `[]` (AXIS overlay export is a later phase); `inputs` is always `[]` and
+  overrides are accepted but not applied (the engine records no `input.*`
+  declarations); `events` carries the engine's record fields, not the oracle's
+  full `StrategyEvent.to_dict` set; `script_name`/`script_type`/`overlay`
+  keep the no-declaration defaults; webhook URLs pass shape + literal-IP checks
+  only (no DNS: no network in tests, delivery is the sidecar's job);
+  `alertcondition` evaluation records (`alert_conditions`) are not exported;
+  non-empty `data_source` fails closed with `DATA_SOURCE_ERROR` until the
+  datafeed sidecar (phase 6).
+- **Gates:** `zig build test` green (68/68 steps; the `/run` test binary alone
+  is 33 cases), ReleaseSafe green, `./scripts/verify.sh` exit 0, manifest
+  942/942.
 
 ### Phase 4 — Sessions and live subscription plane
 

@@ -1,15 +1,11 @@
 // Copyright (C) 2026 jango-blockchained (hoox-sh)
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial
-//! `POST /run` request validation (backend phase 3a-1).
+//! `POST /run` — request validation (phase 3a-1) and interpret evaluation +
+//! response serialization (phase 3a-2).
 //!
-//! This module owns the wire contract only: body decoding, `RUN_SCHEMA`
-//! validation, and the inline-bar conversion to `eval.Bar`. Evaluation and
-//! response serialization land in phase 3a-2; the HTTP adapter answers a
-//! valid request with the temporary `501 NOT_IMPLEMENTED` placeholder.
-//!
-//! Oracle: `pynescript/backend/app.py::run_pine_script` ->
-//! `_execute_run_payload_inner` -> `backend/middleware/schemas.py::validate`
-//! with `RUN_SCHEMA`. The validator semantics are:
+//! Validation owns the wire contract: body decoding, `RUN_SCHEMA` validation,
+//! and the inline-bar conversion to `eval.Bar`. The oracle's validator
+//! semantics are:
 //!
 //!   1. a non-object body is `400 INVALID_BODY`;
 //!   2. schema fields are checked in declaration order — a missing required
@@ -26,6 +22,43 @@
 //! this boundary is deliberately stricter so a malformed bar is a clean 400
 //! instead of a later engine surprise.
 //!
+//! Evaluation mirrors `run_pine_script` -> `_execute_run_payload_inner` ->
+//! `Runtime.run(mode=interpret)`:
+//!
+//!   * guards in oracle order: inline API keys, `NO_SCRIPT`, `NO_DATA`,
+//!     `WEBHOOK_URL_BLOCKED` (SSRF shape checks), `DATA_SOURCE_ERROR`
+//!     (fail-closed: this build has no datafeed sidecar yet);
+//!   * `mode` resolution: `interpret` runs; `compile` fails like the oracle
+//!     without the compiler package (`EXECUTION_ERROR`, `error_kind=compile`);
+//!     `auto` falls back to interpret with
+//!     `auto_backend=interpret` + `compile_fallback_reason`; unknown modes
+//!     answer `EXECUTION_ERROR` with `error_kind=mode`;
+//!   * parse diagnostics map to the oracle's `Parse Error` 500; evaluation
+//!     diagnostics (PYNE's raised exceptions) map to `EXECUTION_ERROR` with
+//!     `error_kind=runtime`;
+//!   * the success envelope is serialized against the frozen
+//!     `response/run.schema.json` shape, with the plot-column packaging of
+//!     PYNE's `_pack_interpret_plot_columns` (empty title -> `plot_<index>`,
+//!     title dedupe, per-kind JSON cells, `plotcandle`/`plotbar` OHLC
+//!     sub-columns, `hline` constant fill) and the response windowing of
+//!     `backend/middleware/window.py`.
+//!
+//! Documented divergences (no frozen corpus case pins them):
+//!
+//!   * `drawings` is always `[]` — the engine's drawing records exist but the
+//!     AXIS overlay export shape is a later phase;
+//!   * `inputs` is always `[]` and `inputs` overrides are accepted but not
+//!     applied — the engine records no `input.*` declarations yet;
+//!   * `events` carries the engine's record fields (kind/id/direction/qty/
+//!     price/bar_index + script_id/run_id), not the oracle's full
+//!     `StrategyEvent.to_dict` set;
+//!   * `script_name`/`script_type`/`overlay` keep the no-declaration defaults
+//!     (`plot`/`indicator`/true) — the engine records no declaration metadata;
+//!   * webhook URLs pass shape + literal-IP checks only (no DNS resolution:
+//!     no network in tests; delivery belongs to the Python sidecar);
+//!   * `alertcondition` evaluation records (the oracle's `alert_conditions`)
+//!     are not exported.
+//!
 //! Lifetime: every string and the `inputs`/`data_options` values borrow from
 //! the `std.json.Value` passed to `parseRunRequest`. The HTTP handler parses
 //! the body into the per-request arena and keeps it alive for the whole
@@ -38,6 +71,8 @@ const pyne = @import("pyne");
 const Allocator = std.mem.Allocator;
 
 pub const eval = pyne.eval;
+const parser = pyne.parser;
+const builtins = pyne.builtins;
 
 /// Allocation failures plus the allocating JSON writer's failure. The HTTP
 /// adapter maps both to its shared 500 envelope.
@@ -732,4 +767,1104 @@ fn floatToInt(number: f64) i64 {
         return 1;
     }
     return @intFromFloat(number);
+}
+
+// ---------------------------------------------------------------------------
+// Interpret evaluation + response envelope (phase 3a-2)
+// ---------------------------------------------------------------------------
+
+/// Environment-shaped knobs for `executeRun`, mirroring the per-request env
+/// reads of the oracle (`DATAFEED_ALLOW_INLINE_KEYS`,
+/// `ALERT_WEBHOOK_ALLOW_PRIVATE`). Defaults are the oracle's env-unset
+/// behavior; `main.zig` reads the environment into this once per process.
+pub const Config = struct {
+    allow_inline_keys: bool = false,
+    allow_private_webhook: bool = false,
+};
+
+/// Route status plus the fully serialized response body; `app.zig` attaches
+/// the shared headers and error mapping is already baked into the body.
+pub const HttpResponse = struct {
+    status: std.http.Status,
+    body: []u8,
+};
+
+/// One JSON-safe packed series cell. Mirrors the oracle's capture-side cell
+/// conversions (`_plot_numeric_cell`, `_coerce_plot_shape`, `_serialize_color`)
+/// which the pack-ready kinds reuse verbatim.
+const Cell = union(enum) {
+    null_,
+    true_,
+    int: i64,
+    float: f64,
+    string: []const u8,
+
+    fn write(self: Cell, js: *std.json.Stringify) Error!void {
+        switch (self) {
+            .null_ => try js.write(null),
+            .true_ => try js.write(true),
+            .int => |v| try js.write(v),
+            .float => |v| try js.write(v),
+            .string => |v| try js.write(v),
+        }
+    }
+};
+
+/// `_plot_numeric_cell` / `_coerce_plot_numeric`: floats and ints keep their
+/// identity (NaN becomes null), bools widen to 0.0/1.0, strings and colors
+/// pass through as text, anything else is null.
+fn numericCell(v: eval.Value) Cell {
+    return switch (v) {
+        .na => .null_,
+        .int => |i| .{ .int = i },
+        .float => |f| if (std.math.isNan(f)) .null_ else .{ .float = f },
+        .bool => |b| .{ .float = if (b) 1.0 else 0.0 },
+        .string => |s| .{ .string = s },
+        .color => |s| .{ .string = s },
+        else => .null_,
+    };
+}
+
+/// `_coerce_plot_shape`: shown cells are `true`, hidden cells are null.
+fn shapeCell(v: eval.Value) Cell {
+    return switch (v) {
+        .na => .null_,
+        .bool => |b| if (b) .true_ else .null_,
+        .int => |i| if (i != 0) .true_ else .null_,
+        .float => |f| if (!std.math.isNan(f) and f != 0.0) .true_ else .null_,
+        .string => |s| if (s.len != 0) .true_ else .null_,
+        .color => .true_,
+        else => .null_,
+    };
+}
+
+/// `_serialize_color`: text colors pass through, an int becomes a `#RRGGBB`
+/// string, anything else is null.
+fn colorCell(v: eval.Value, allocator: Allocator) Error!Cell {
+    return switch (v) {
+        .string => |s| if (s.len == 0) .null_ else .{ .string = s },
+        .color => |s| .{ .string = s },
+        .int => |i| blk: {
+            if (i < 0 or i > 0xFFFFFF) break :blk .null_;
+            const text = try std.fmt.allocPrint(allocator, "#{X:0>6}", .{@as(u32, @intCast(i))});
+            break :blk .{ .string = text };
+        },
+        else => .null_,
+    };
+}
+
+fn cellsFor(
+    kind: []const u8,
+    values: []const eval.Value,
+    allocator: Allocator,
+) Error![]Cell {
+    const cells = try allocator.alloc(Cell, values.len);
+    for (values, 0..) |v, i| {
+        cells[i] = if (std.mem.eql(u8, kind, "bgcolor") or std.mem.eql(u8, kind, "barcolor"))
+            try colorCell(v, allocator)
+        else if (std.mem.eql(u8, kind, "plotshape") or std.mem.eql(u8, kind, "plotchar"))
+            shapeCell(v)
+        else
+            numericCell(v);
+    }
+    return cells;
+}
+
+/// One packed series column (or a `plotcandle`/`plotbar` OHLC sub-column).
+const SeriesEntry = struct {
+    key: []const u8,
+    cells: []const Cell,
+};
+
+/// One `plot_meta` entry, in the oracle's insertion order.
+const MetaEntry = struct {
+    key: []const u8,
+    title: []const u8,
+    color: ?[]const u8,
+    linewidth: i64,
+    index: usize,
+    kind: []const u8,
+    style: ?[]const u8 = null,
+    orig_title: ?[]const u8 = null,
+    close: ?[]const u8 = null,
+    open: ?[]const u8 = null,
+    high: ?[]const u8 = null,
+    low: ?[]const u8 = null,
+    plot1: ?[]const u8 = null,
+    plot2: ?[]const u8 = null,
+    price: ?f64 = null,
+};
+
+const Packed = struct {
+    series: []SeriesEntry,
+    meta: []MetaEntry,
+    first: ?[]const Cell,
+};
+
+/// `pyne-zig` plot-column packaging, mirroring the oracle's
+/// `_pack_interpret_plot_columns` + `_register_ohlc_site` column indexing:
+/// an empty captured title becomes `plot_<index>`, titles dedupe as
+/// `title_2`/`title_3`, and a `plotcandle`/`plotbar` site occupies four
+/// column slots (parent close column + open/high/low sub-columns).
+fn packPlots(allocator: Allocator, output: eval.EvalOutput) Error!Packed {
+    var series: std.ArrayList(SeriesEntry) = .empty;
+    errdefer series.deinit(allocator);
+    var meta: std.ArrayList(MetaEntry) = .empty;
+    errdefer meta.deinit(allocator);
+    var used: std.StringHashMapUnmanaged(void) = .empty;
+    defer used.deinit(allocator);
+
+    var pi: usize = 0;
+    for (output.plots) |record| {
+        const kind = record.kind;
+        const is_ohlc = std.mem.eql(u8, kind, "plotcandle") or std.mem.eql(u8, kind, "plotbar");
+        const key = try uniqueKey(allocator, &used, if (record.name.len == 0)
+            try std.fmt.allocPrint(allocator, "plot_{d}", .{pi})
+        else
+            record.name);
+
+        var parent_cells: []Cell = undefined;
+        var open_cells: []Cell = undefined;
+        var high_cells: []Cell = undefined;
+        var low_cells: []Cell = undefined;
+        if (is_ohlc) {
+            parent_cells = try allocator.alloc(Cell, record.values.len);
+            open_cells = try allocator.alloc(Cell, record.values.len);
+            high_cells = try allocator.alloc(Cell, record.values.len);
+            low_cells = try allocator.alloc(Cell, record.values.len);
+            for (record.values, 0..) |v, i| {
+                // The engine records the OHLC 4-tuple; the oracle keeps four
+                // slots with close first (`_capture_ohlc_plot`).
+                if (v == .tuple and v.tuple.len == 4) {
+                    parent_cells[i] = numericCell(v.tuple[3]);
+                    open_cells[i] = numericCell(v.tuple[0]);
+                    high_cells[i] = numericCell(v.tuple[1]);
+                    low_cells[i] = numericCell(v.tuple[2]);
+                } else {
+                    parent_cells[i] = .null_;
+                    open_cells[i] = .null_;
+                    high_cells[i] = .null_;
+                    low_cells[i] = .null_;
+                }
+            }
+        } else {
+            parent_cells = try cellsFor(kind, record.values, allocator);
+        }
+
+        // `hline` fills null gaps with the first known price.
+        if (std.mem.eql(u8, kind, "hline")) hlineFillConstant(parent_cells);
+
+        var entry = MetaEntry{
+            .key = key,
+            .title = key,
+            .color = metaColor(record.color),
+            .linewidth = record.linewidth,
+            .index = pi,
+            .kind = kind,
+        };
+        if (record.style.len != 0) entry.style = record.style;
+        if (record.name.len != 0 and !std.mem.eql(u8, record.name, key)) {
+            entry.orig_title = record.name;
+        }
+        if (is_ohlc) {
+            entry.open = try subColumnKey(allocator, key, "open");
+            entry.high = try subColumnKey(allocator, key, "high");
+            entry.low = try subColumnKey(allocator, key, "low");
+            entry.close = key;
+        }
+        if (std.mem.eql(u8, kind, "hline")) {
+            for (parent_cells) |cell| {
+                if (cell == .float) {
+                    entry.price = cell.float;
+                    break;
+                }
+                if (cell == .int) {
+                    entry.price = @floatFromInt(cell.int);
+                    break;
+                }
+            }
+        }
+
+        try series.append(allocator, .{ .key = key, .cells = parent_cells });
+        if (is_ohlc) {
+            try series.append(allocator, .{ .key = entry.open.?, .cells = open_cells });
+            try series.append(allocator, .{ .key = entry.high.?, .cells = high_cells });
+            try series.append(allocator, .{ .key = entry.low.?, .cells = low_cells });
+        }
+        try meta.append(allocator, entry);
+
+        // Four column slots for the OHLC families, one otherwise.
+        pi += if (is_ohlc) 4 else 1;
+    }
+
+    // `fill()` records are all-null columns after the plot columns (the
+    // engine keeps them separate from `plots`; the oracle interleaves by
+    // creation — documented divergence).
+    for (output.fills) |fill| {
+        const key = try uniqueKey(allocator, &used, if (fill.title.len == 0)
+            try std.fmt.allocPrint(allocator, "plot_{d}", .{pi})
+        else
+            fill.title);
+        const cells = try allocator.alloc(Cell, output.bar_count);
+        @memset(cells, .null_);
+
+        const plot1 = try fillEdgeKey(&series, fill.plot1);
+        const plot2 = try fillEdgeKey(&series, fill.plot2);
+        const color_text = metaColor(fill.color);
+        try series.append(allocator, .{ .key = key, .cells = cells });
+        try meta.append(allocator, .{
+            .key = key,
+            .title = key,
+            .color = color_text,
+            .linewidth = 1,
+            .index = pi,
+            .kind = "fill",
+            .plot1 = plot1,
+            .plot2 = plot2,
+        });
+        pi += 1;
+    }
+
+    // `toOwnedSlice` resets the list, so capture the first column first.
+    const first: ?[]const Cell = if (series.items.len == 0) null else series.items[0].cells;
+    return .{
+        .series = try series.toOwnedSlice(allocator),
+        .meta = try meta.toOwnedSlice(allocator),
+        .first = first,
+    };
+}
+
+/// `_fill_edge_series_key`: the engine records plot handles as text; resolve
+/// a handle to the packed series key of that column index. The packed list
+/// includes `plotcandle`/`plotbar` sub-columns, so only parent columns count.
+fn fillEdgeKey(series: *std.ArrayList(SeriesEntry), ref: []const u8) Error!?[]const u8 {
+    const index = std.fmt.parseInt(usize, std.mem.trim(u8, ref, " \t\r\n"), 10) catch return null;
+    var seen: usize = 0;
+    for (series.items) |entry| {
+        if (std.mem.indexOfScalar(u8, entry.key, '.') != null) continue;
+        if (seen == index) return entry.key;
+        seen += 1;
+    }
+    return null;
+}
+
+fn subColumnKey(allocator: Allocator, key: []const u8, part: []const u8) Error![]const u8 {
+    return std.fmt.allocPrint(allocator, "{s}.{s}", .{ key, part });
+}
+
+/// Title dedupe: `title`, `title_2`, `title_3`, … against the used-key set.
+fn uniqueKey(allocator: Allocator, used: *std.StringHashMapUnmanaged(void), base: []const u8) Error![]const u8 {
+    if (!used.contains(base)) {
+        try used.put(allocator, base, {});
+        return base;
+    }
+    var suffix: usize = 2;
+    while (true) : (suffix += 1) {
+        const candidate = try std.fmt.allocPrint(allocator, "{s}_{d}", .{ base, suffix });
+        if (!used.contains(candidate)) {
+            try used.put(allocator, candidate, {});
+            return candidate;
+        }
+    }
+}
+
+/// `_hline_fill_constant`: every null gap becomes the first known price.
+fn hlineFillConstant(cells: []Cell) void {
+    var fill: ?Cell = null;
+    var has_null = false;
+    for (cells) |cell| {
+        if (cell == .null_) {
+            has_null = true;
+        } else if (fill == null) {
+            fill = cell;
+        }
+    }
+    const value = fill orelse return;
+    if (!has_null) return;
+    for (cells) |*cell| {
+        if (cell.* == .null_) cell.* = value;
+    }
+}
+
+/// `_serialize_color` for the `plot_meta` color: text colors pass through,
+/// everything else is null.
+fn metaColor(v: eval.Value) ?[]const u8 {
+    return switch (v) {
+        .string => |s| if (s.len == 0) null else s,
+        .color => |s| s,
+        else => null,
+    };
+}
+
+// ---------------------------------------------------------------------------
+// /run execution
+// ---------------------------------------------------------------------------
+
+const Profile = struct {
+    total_ms: f64,
+    parse_ms: f64,
+    eval_ms: f64,
+    bars: usize,
+    mode: []const u8,
+};
+
+/// The engine's diagnostic → oracle error mapping.
+const ExecutionFailure = struct {
+    kind: []const u8,
+    message: []const u8,
+};
+
+/// `POST /run` after schema validation: oracle-ordered guards, interpret
+/// evaluation, and the frozen `run.schema.json` response envelope.
+pub fn executeRun(
+    allocator: Allocator,
+    request: RunRequest,
+    config: Config,
+) Error!HttpResponse {
+    // Guards in `_execute_run_payload_inner` order.
+    if (!config.allow_inline_keys and hasInlineKey(request.data_options)) {
+        return plainError(allocator, .bad_request, "INLINE_KEYS_NOT_ALLOWED", "Inline API keys are not allowed. Use /datafeed/session instead.", null);
+    }
+    if (request.script.len == 0) {
+        return plainError(allocator, .bad_request, "NO_SCRIPT", "No 'script' provided.", null);
+    }
+    if (request.data.len == 0) {
+        return plainError(allocator, .bad_request, "NO_DATA", "No 'data' provided.", null);
+    }
+    if (webhookBlocked(request.webhook_url, config)) {
+        return plainError(allocator, .bad_request, "WEBHOOK_URL_BLOCKED", "webhook_url is invalid or blocked (private/loopback/metadata hosts are not allowed). Use a public https URL or set ALERT_WEBHOOK_ALLOW_PRIVATE=1 for private demos.", null);
+    }
+    if (std.mem.trim(u8, request.data_source, " \t\r\n").len != 0) {
+        // Fail-closed Zig-only guard: this build has no datafeed sidecar yet
+        // (phase 6), so no data source can be configured.
+        return plainError(allocator, .bad_request, "DATA_SOURCE_ERROR", "Failed to configure data source", null);
+    }
+
+    // Mode resolution (Runtime.run's dispatch).
+    const mode = std.mem.trim(u8, request.mode, " \t\r\n");
+    const auto_backend: []const u8 = "interpret";
+    var compile_fallback_reason: ?[]const u8 = null;
+    var resolved: []const u8 = request.mode;
+    if (std.ascii.eqlIgnoreCase(mode, "interpret")) {
+        resolved = "interpret";
+    } else if (mode.len == 0 or std.ascii.eqlIgnoreCase(mode, "auto")) {
+        resolved = "interpret";
+        compile_fallback_reason = if (request.inputs == .object and request.inputs.object.count() > 0)
+            "input.* overrides require interpret path"
+        else
+            "compiler package unavailable";
+    } else if (std.ascii.eqlIgnoreCase(mode, "compile")) {
+        const profile = Profile{
+            .total_ms = 0.0,
+            .parse_ms = 0.0,
+            .eval_ms = 0.0,
+            .bars = request.data.len,
+            .mode = "compile",
+        };
+        return executionError(allocator, .{
+            .kind = "compile",
+            .message = "Compile mode unavailable: compiler package unavailable",
+        }, &.{}, profile);
+    } else {
+        const message = try std.fmt.allocPrint(
+            allocator,
+            "Unknown mode: '{s}' (use interpret|compile|auto)",
+            .{request.mode},
+        );
+        return plainError(allocator, .internal_server_error, "EXECUTION_ERROR", message, "mode");
+    }
+
+    // Parse. The Zig parser never fails on bad syntax — diagnostics are the
+    // oracle's Parse Error.
+    const total_start = monotonicMs();
+    var parse_result = parser.parse(allocator, request.script) catch |err| return err;
+    defer parse_result.deinit();
+    const parse_ms = msSince(total_start);
+    if (parse_result.diagnostics.len > 0) {
+        const message = try std.fmt.allocPrint(
+            allocator,
+            "Parse Error: {s}",
+            .{parse_result.diagnostics[0].message},
+        );
+        const profile = Profile{
+            .total_ms = msSince(total_start),
+            .parse_ms = parse_ms,
+            .eval_ms = 0.0,
+            .bars = request.data.len,
+            .mode = "interpret",
+        };
+        return executionError(allocator, .{
+            .kind = "parse",
+            .message = message,
+        }, &.{}, profile);
+    }
+
+    // Evaluate.
+    var registry = eval.BuiltinRegistry.init();
+    defer registry.deinit(allocator);
+    try builtins.registerAll(&registry, allocator);
+
+    const bars = try request.toEvalBars(allocator);
+    defer allocator.free(bars);
+
+    const eval_start = monotonicMs();
+    var run = try eval.evalBarsWithOptions(allocator, parse_result.script, bars, &registry, .{
+        .chart_symbol = request.symbol,
+        .chart_timeframe = request.timeframe,
+    });
+    defer run.deinit();
+    const eval_ms = msSince(eval_start);
+
+    const output = run.output;
+    if (output.diagnostics.len > 0) {
+        const profile = Profile{
+            .total_ms = msSince(total_start),
+            .parse_ms = parse_ms,
+            .eval_ms = eval_ms,
+            .bars = output.bar_count,
+            .mode = "interpret",
+        };
+        return executionError(
+            allocator,
+            .{ .kind = "runtime", .message = output.diagnostics[0].message },
+            output.logs,
+            profile,
+        );
+    }
+
+    // Windowing (backend/middleware/window.py).
+    const window = normalizeWindow(request.from_bar, request.to_bar, output.bar_count);
+
+    const script_id = try sha256Prefix16(allocator, request.script);
+    var run_id_bytes: [8]u8 = undefined;
+    fillSecureRandom(&run_id_bytes) catch {
+        // The run id is volatile (the contract harness normalizes it); a
+        // clock-less zero keeps the response shape when the CSPRNG refuses.
+        @memset(&run_id_bytes, 0);
+    };
+    const run_id = try std.fmt.allocPrint(allocator, "{x:0>16}", .{@as(u128, std.mem.readInt(u64, &run_id_bytes, .big))});
+
+    const packed_plots = try packPlots(allocator, output);
+    const profile = Profile{
+        .total_ms = msSince(total_start),
+        .parse_ms = parse_ms,
+        .eval_ms = eval_ms,
+        .bars = output.bar_count,
+        .mode = "interpret",
+    };
+
+    return serializeSuccess(allocator, .{
+        .output = output,
+        .packed_plots = packed_plots,
+        .script_id = script_id,
+        .run_id = run_id,
+        .mode = resolved,
+        .data_source = if (std.mem.trim(u8, request.data_source, " \t\r\n").len != 0) request.data_source else "chart",
+        .profile = profile,
+        .auto_backend = auto_backend,
+        .compile_fallback_reason = compile_fallback_reason,
+        .window = window,
+    });
+}
+
+const SuccessContext = struct {
+    output: eval.EvalOutput,
+    packed_plots: Packed,
+    script_id: []const u8,
+    run_id: []const u8,
+    mode: []const u8,
+    data_source: []const u8,
+    profile: Profile,
+    auto_backend: []const u8,
+    compile_fallback_reason: ?[]const u8,
+    window: ?Window,
+};
+
+const Window = struct {
+    from_bar: usize,
+    to_bar: usize,
+    bars: usize,
+};
+
+/// `normalize_window`: null when the request is absent, degenerate, or the
+/// whole dataset.
+fn normalizeWindow(from_bar: ?i64, to_bar: ?i64, n_bars: usize) ?Window {
+    if (n_bars == 0) return null;
+    if (from_bar == null and to_bar == null) return null;
+
+    var lo = clampIndex(from_bar, 0, n_bars);
+    var hi = clampIndex(to_bar, n_bars - 1, n_bars);
+    if (hi < lo) {
+        const swap = lo;
+        lo = hi;
+        hi = swap;
+    }
+    if (lo == 0 and hi == n_bars - 1) return null;
+    return .{
+        .from_bar = lo,
+        .to_bar = hi,
+        .bars = hi - lo + 1,
+    };
+}
+
+fn clampIndex(value: ?i64, fallback: usize, n_bars: usize) usize {
+    const raw = value orelse return fallback;
+    var index: i64 = raw;
+    if (index < 0) index += @intCast(n_bars);
+    if (index < 0) return 0;
+    const bound: i64 = @intCast(n_bars - 1);
+    if (index > bound) return n_bars - 1;
+    return @intCast(index);
+}
+
+fn serializeSuccess(allocator: Allocator, ctx: SuccessContext) Error!HttpResponse {
+    var aw: std.Io.Writer.Allocating = .init(allocator);
+    errdefer aw.deinit();
+    var js: std.json.Stringify = .{ .writer = &aw.writer };
+
+    try js.beginObject();
+    try js.objectField("status");
+    try js.write("success");
+
+    // plots — the first series column (windowed), or [].
+    try js.objectField("plots");
+    if (ctx.packed_plots.first) |cells| {
+        try js.beginArray();
+        for (windowSlice(Cell, cells, ctx.window)) |cell| try cell.write(&js);
+        try js.endArray();
+    } else {
+        try js.beginArray();
+        try js.endArray();
+    }
+
+    // series — every packed column, sliced to the window.
+    try js.objectField("series");
+    try js.beginObject();
+    for (ctx.packed_plots.series) |entry| {
+        try js.objectField(entry.key);
+        try js.beginArray();
+        for (windowSlice(Cell, entry.cells, ctx.window)) |cell| try cell.write(&js);
+        try js.endArray();
+    }
+    try js.endObject();
+
+    // plot_meta
+    try js.objectField("plot_meta");
+    try writePlotMeta(&js, ctx.packed_plots.meta);
+
+    // events — the engine's record fields plus script/run ids.
+    try js.objectField("events");
+    try js.beginArray();
+    for (ctx.output.strategy_events) |event| {
+        if (ctx.window) |w| {
+            const index: usize = @intCast(@max(event.bar_index, 0));
+            if (index < w.from_bar or index > w.to_bar) continue;
+        }
+        try js.beginObject();
+        try js.objectField("kind");
+        try js.write(switch (event.kind) {
+            .entry => "entry",
+            .exit => "exit",
+            .close => "close",
+            .cancel => "cancel",
+            .order => "order",
+            .risk => "risk",
+        });
+        try js.objectField("id");
+        try js.write(event.id);
+        try js.objectField("direction");
+        try js.write(event.direction);
+        try js.objectField("qty");
+        try writeValueCell(&js, event.qty);
+        try js.objectField("price");
+        try writeValueCell(&js, event.price);
+        try js.objectField("bar_index");
+        try js.write(event.bar_index);
+        try js.objectField("script_id");
+        try js.write(ctx.script_id);
+        try js.objectField("run_id");
+        try js.write(ctx.run_id);
+        try js.endObject();
+    }
+    try js.endArray();
+
+    // drawings — the AXIS overlay export is a later phase.
+    try js.objectField("drawings");
+    try js.beginArray();
+    try js.endArray();
+
+    // alerts — the engine's record fields in the oracle's AlertEvent shape.
+    try js.objectField("alerts");
+    try js.beginArray();
+    for (ctx.output.alerts) |alert| {
+        try js.beginObject();
+        try js.objectField("message");
+        try js.write(alert.message);
+        try js.objectField("freq");
+        try js.write(alert.freq);
+        try js.objectField("bar_index");
+        try js.write(alert.bar_index);
+        try js.objectField("time");
+        const index: usize = @intCast(@max(alert.bar_index, 0));
+        if (index < ctx.output.bar_times.len) {
+            try js.write(ctx.output.bar_times[index]);
+        } else {
+            try js.write(null);
+        }
+        if (alert.title.len != 0) {
+            try js.objectField("title");
+            try js.write(alert.title);
+        }
+        try js.objectField("source");
+        try js.write(switch (alert.kind) {
+            .alertcondition => "alertcondition",
+            .alert => "alert",
+        });
+        try js.objectField("script_id");
+        try js.write(ctx.script_id);
+        try js.objectField("run_id");
+        try js.write(ctx.run_id);
+        try js.endObject();
+    }
+    try js.endArray();
+
+    // inputs — the engine records no input.* declarations yet.
+    try js.objectField("inputs");
+    try js.beginArray();
+    try js.endArray();
+
+    try js.objectField("script_id");
+    try js.write(ctx.script_id);
+    try js.objectField("run_id");
+    try js.write(ctx.run_id);
+    try js.objectField("count");
+    try js.write(@as(u64, ctx.output.bar_count));
+    try js.objectField("mode");
+    try js.write(ctx.mode);
+    try js.objectField("data_source");
+    try js.write(ctx.data_source);
+    try js.objectField("overlay");
+    try js.write(true);
+    try js.objectField("script_name");
+    try js.write("plot");
+
+    try js.objectField("logs");
+    try writeLogs(&js, ctx.output.logs);
+
+    try js.objectField("profile");
+    try writeProfile(&js, ctx.profile, ctx.window, false);
+
+    // meta — the interpret result meta plus logs/profile, then the route's
+    // plot_meta merge.
+    try js.objectField("meta");
+    try js.beginObject();
+    try js.objectField("overlay");
+    try js.write(true);
+    try js.objectField("script_name");
+    try js.write("plot");
+    try js.objectField("script_type");
+    try js.write("indicator");
+    try js.objectField("inputs");
+    try js.beginArray();
+    try js.endArray();
+    try js.objectField("max_boxes_count");
+    try js.write(@as(i64, 50));
+    try js.objectField("max_labels_count");
+    try js.write(@as(i64, 50));
+    try js.objectField("max_lines_count");
+    try js.write(@as(i64, 50));
+    try js.objectField("max_polylines_count");
+    try js.write(@as(i64, 50));
+    try js.objectField("logs");
+    try writeLogs(&js, ctx.output.logs);
+    try js.objectField("profile");
+    try writeProfile(&js, ctx.profile, ctx.window, true);
+    try js.objectField("plot_meta");
+    try writePlotMeta(&js, ctx.packed_plots.meta);
+    try js.endObject();
+
+    // Auto-route diagnostics: the interpret mode never sets them; the auto
+    // path always resolves to the interpret fallback in this build.
+    if (ctx.compile_fallback_reason) |reason| {
+        try js.objectField("auto_backend");
+        try js.write(ctx.auto_backend);
+        try js.objectField("compile_fallback_reason");
+        try js.write(reason);
+    }
+
+    if (ctx.window) |w| {
+        try js.objectField("window");
+        try js.beginObject();
+        try js.objectField("from_bar");
+        try js.write(@as(u64, w.from_bar));
+        try js.objectField("to_bar");
+        try js.write(@as(u64, w.to_bar));
+        try js.objectField("bars");
+        try js.write(@as(u64, w.bars));
+        try js.objectField("total_bars");
+        try js.write(@as(u64, ctx.output.bar_count));
+        try js.endObject();
+    }
+
+    try js.endObject();
+    return .{ .status = .ok, .body = try aw.toOwnedSlice() };
+}
+
+fn windowSlice(comptime T: type, cells: []const T, window: ?Window) []const T {
+    if (window) |w| {
+        const end = @min(w.to_bar + 1, cells.len);
+        if (w.from_bar >= end) return &.{};
+        return cells[w.from_bar..end];
+    }
+    return cells;
+}
+
+fn writePlotMeta(js: *std.json.Stringify, entries: []const MetaEntry) Error!void {
+    try js.beginObject();
+    for (entries) |entry| {
+        try js.objectField(entry.key);
+        try js.beginObject();
+        try js.objectField("title");
+        try js.write(entry.title);
+        try js.objectField("color");
+        if (entry.color) |text| try js.write(text) else try js.write(null);
+        try js.objectField("linewidth");
+        try js.write(entry.linewidth);
+        try js.objectField("index");
+        try js.write(@as(u64, entry.index));
+        try js.objectField("kind");
+        try js.write(entry.kind);
+        if (entry.style) |style| {
+            try js.objectField("style");
+            try js.write(style);
+        }
+        if (entry.orig_title) |orig| {
+            try js.objectField("orig_title");
+            try js.write(orig);
+        }
+        if (entry.plot1) |key| {
+            try js.objectField("plot1");
+            try js.write(key);
+        }
+        if (entry.plot2) |key| {
+            try js.objectField("plot2");
+            try js.write(key);
+        }
+        if (entry.close) |key| {
+            try js.objectField("close");
+            try js.write(key);
+            try js.objectField("open");
+            try js.write(entry.open.?);
+            try js.objectField("high");
+            try js.write(entry.high.?);
+            try js.objectField("low");
+            try js.write(entry.low.?);
+        }
+        if (entry.price) |price| {
+            try js.objectField("price");
+            try js.write(price);
+        }
+        try js.endObject();
+    }
+    try js.endObject();
+}
+
+fn writeLogs(js: *std.json.Stringify, logs: []const eval.LogRecord) Error!void {
+    try js.beginArray();
+    for (logs) |log| {
+        try js.beginObject();
+        try js.objectField("level");
+        try js.write(switch (log.level) {
+            .info => "info",
+            .warning => "warning",
+            .@"error" => "error",
+        });
+        try js.objectField("message");
+        try js.write(log.message);
+        try js.endObject();
+    }
+    try js.endArray();
+}
+
+fn writeProfile(
+    js: *std.json.Stringify,
+    profile: Profile,
+    window: ?Window,
+    in_meta: bool,
+) Error!void {
+    try js.beginObject();
+    try js.objectField("total_ms");
+    try js.write(round3(profile.total_ms));
+    try js.objectField("bars");
+    // `_mark_profile_windowed`: only the meta copy of the profile is rewritten
+    // to the window length and flagged; the top-level profile keeps the full
+    // evaluated bar count.
+    const bars = if (in_meta) (if (window) |w| w.bars else profile.bars) else profile.bars;
+    try js.write(@as(u64, bars));
+    try js.objectField("mode");
+    try js.write(profile.mode);
+    try js.objectField("phases");
+    try js.beginObject();
+    try js.objectField("parse_ms");
+    try js.write(round3(profile.parse_ms));
+    try js.objectField("eval_ms");
+    try js.write(round3(profile.eval_ms));
+    try js.endObject();
+    try js.objectField("lines");
+    try js.beginArray();
+    try js.endArray();
+    if (in_meta and window != null) {
+        try js.objectField("windowed");
+        try js.write(true);
+    }
+    try js.endObject();
+}
+
+fn writeValueCell(js: *std.json.Stringify, v: eval.Value) Error!void {
+    return switch (v) {
+        .na => js.write(null),
+        .int => |i| js.write(i),
+        .float => |f| if (std.math.isNan(f)) js.write(null) else js.write(f),
+        .bool => |b| js.write(b),
+        .string => |s| js.write(s),
+        else => js.write(null),
+    };
+}
+
+/// The shared error envelope (oracle `_err_to_dict` shape), with an optional
+/// `error_kind` passthrough (the unknown-mode body carries `error_kind=mode`
+/// but no logs/profile/meta).
+fn plainError(
+    allocator: Allocator,
+    status: std.http.Status,
+    code: []const u8,
+    message: []const u8,
+    error_kind: ?[]const u8,
+) Error!HttpResponse {
+    var aw: std.Io.Writer.Allocating = .init(allocator);
+    errdefer aw.deinit();
+    var js: std.json.Stringify = .{ .writer = &aw.writer };
+    try js.beginObject();
+    try js.objectField("status");
+    try js.write("error");
+    try js.objectField("code");
+    try js.write(code);
+    try js.objectField("message");
+    try js.write(message);
+    if (error_kind) |kind| {
+        try js.objectField("error_kind");
+        try js.write(kind);
+    }
+    try js.endObject();
+    return .{ .status = status, .body = try aw.toOwnedSlice() };
+}
+
+/// `EXECUTION_ERROR` — the oracle's classified Runtime error body with the
+/// attached logs/profile/meta (`_attach_logs_profile`).
+fn executionError(
+    allocator: Allocator,
+    failure: ExecutionFailure,
+    logs: []const eval.LogRecord,
+    profile: Profile,
+) Error!HttpResponse {
+    var aw: std.Io.Writer.Allocating = .init(allocator);
+    errdefer aw.deinit();
+    var js: std.json.Stringify = .{ .writer = &aw.writer };
+    try js.beginObject();
+    try js.objectField("status");
+    try js.write("error");
+    try js.objectField("code");
+    try js.write("EXECUTION_ERROR");
+    try js.objectField("message");
+    try js.write(failure.message);
+    try js.objectField("error_kind");
+    try js.write(failure.kind);
+    try js.objectField("logs");
+    try writeLogs(&js, logs);
+    try js.objectField("profile");
+    try writeProfile(&js, profile, null, false);
+    try js.objectField("meta");
+    try js.beginObject();
+    try js.objectField("logs");
+    try writeLogs(&js, logs);
+    try js.objectField("profile");
+    try writeProfile(&js, profile, null, true);
+    try js.endObject();
+    try js.endObject();
+    return .{ .status = .internal_server_error, .body = try aw.toOwnedSlice() };
+}
+
+// ---------------------------------------------------------------------------
+// Guards
+// ---------------------------------------------------------------------------
+
+/// `DATAFEED_ALLOW_INLINE_KEYS` unset: reject `api_key`/`secret` inside
+/// `data_options` (datafeed credentials flow through /datafeed/session).
+fn hasInlineKey(data_options: std.json.Value) bool {
+    if (data_options != .object) return false;
+    return data_options.object.contains("api_key") or data_options.object.contains("secret");
+}
+
+/// `normalize_webhook_url` + `is_webhook_url_safe` with the documented
+/// no-DNS divergence: http(s) scheme, host present, no userinfo, no blocked
+/// hostname, no private/loopback/metadata literal IP.
+fn webhookBlocked(raw: []const u8, config: Config) bool {
+    const url = std.mem.trim(u8, raw, " \t\r\n");
+    if (url.len == 0) return false;
+
+    const scheme_end = std.mem.indexOf(u8, url, "://") orelse return true;
+    const scheme = url[0..scheme_end];
+    if (!std.ascii.eqlIgnoreCase(scheme, "http") and !std.ascii.eqlIgnoreCase(scheme, "https")) {
+        return true;
+    }
+    const rest = url[scheme_end + 3 ..];
+
+    // Authority ends at the first path/query/fragment separator.
+    var authority = rest;
+    if (std.mem.indexOfAny(u8, rest, "/?#")) |end| authority = rest[0..end];
+    if (authority.len == 0) return true;
+
+    // Userinfo (user:pass@host) is rejected.
+    if (std.mem.indexOfScalar(u8, authority, '@') != null) return true;
+
+    var host = authority;
+    // Strip the port, keeping IPv6 brackets intact.
+    if (authority[0] == '[') {
+        const close = std.mem.indexOfScalar(u8, authority, ']') orelse return true;
+        host = authority[1..close];
+    } else if (std.mem.lastIndexOfScalar(u8, authority, ':')) |colon| {
+        host = authority[0..colon];
+    }
+    const hostname = std.mem.trim(u8, host, " \t\r\n");
+    if (hostname.len == 0) return true;
+    if (config.allow_private_webhook) return false;
+
+    var lowered: [64]u8 = undefined;
+    if (hostname.len > lowered.len) return false;
+    const name = std.ascii.lowerString(lowered[0..hostname.len], hostname);
+    const trailing = std.mem.trimEnd(u8, name, ".");
+
+    const blocked_hosts = [_][]const u8{
+        "localhost",
+        "localhost.localdomain",
+        "metadata",
+        "metadata.google.internal",
+        "metadata.gce.internal",
+    };
+    for (blocked_hosts) |blocked| {
+        if (std.mem.eql(u8, trailing, blocked)) return true;
+    }
+    if (parseIpv4(trailing)) |ip| return ipv4Blocked(ip);
+    if (trailing.len >= 2 and trailing[0] == '[' and trailing[trailing.len - 1] == ']') {
+        // Bracketed IPv6 literal (uncommon in webhooks; treat conservatively).
+        return true;
+    }
+    // Hostnames pass without DNS resolution (documented divergence); delivery
+    // belongs to the Python sidecar.
+    return false;
+}
+
+fn parseIpv4(text: []const u8) ?u32 {
+    // Decimal IPv4 (`ipaddress.IPv4Address(int(host))`).
+    if (std.mem.indexOfScalar(u8, text, '.') == null) {
+        if (text.len == 0) return null;
+        for (text) |c| {
+            if (!std.ascii.isDigit(c)) return null;
+        }
+        const value = std.fmt.parseInt(u64, text, 10) catch return null;
+        if (value > 0xFFFF_FFFF) return null;
+        return @intCast(value);
+    }
+    var parts: [4]u8 = undefined;
+    var count: usize = 0;
+    var iterator = std.mem.splitScalar(u8, text, '.');
+    while (iterator.next()) |part| {
+        if (count == 4) return null;
+        if (part.len == 0 or part.len > 3) return null;
+        for (part) |c| {
+            if (!std.ascii.isDigit(c)) return null;
+        }
+        const value = std.fmt.parseInt(u16, part, 10) catch return null;
+        if (value > 255) return null;
+        parts[count] = @intCast(value);
+        count += 1;
+    }
+    if (count != 4) return null;
+    return std.mem.readInt(u32, &parts, .big);
+}
+
+/// `_ip_is_blocked` for IPv4: loopback, private, link-local, reserved,
+/// multicast, and unspecified networks never receive forwarded alerts.
+fn ipv4Blocked(ip: u32) bool {
+    const a = ip >> 24;
+    const b = (ip >> 16) & 0xFF;
+    const c = (ip >> 8) & 0xFF;
+    return switch (a) {
+        0 => true, // 0.0.0.0/8 — unspecified + "this" network
+        10 => true, // private
+        100 => b >= 64 and b <= 127, // 100.64.0.0/10 — CGNAT (reserved)
+        127 => true, // loopback
+        169 => b == 254, // link-local
+        172 => b >= 16 and b <= 31, // private
+        192 => b == 168 or (b == 0 and c == 0) or (b == 0 and c == 2), // private + 192.0.0.0/24 + TEST-NET-1
+        198 => (b == 18 or b == 19) or (b == 51 and c == 100), // benchmarking + TEST-NET-2
+        203 => b == 0 and c == 113, // TEST-NET-3 (203.0.113.0/24)
+        224...255 => true, // multicast + reserved
+        else => false,
+    };
+}
+
+// ---------------------------------------------------------------------------
+// Host helpers
+// ---------------------------------------------------------------------------
+
+/// `hashlib.sha256(source).hexdigest()[:16]` — the oracle's stable script id.
+fn sha256Prefix16(allocator: Allocator, source: []const u8) Error![]u8 {
+    var digest: [32]u8 = undefined;
+    std.crypto.hash.sha2.Sha256.hash(source, &digest, .{});
+    const digits = "0123456789abcdef";
+    const out = try allocator.alloc(u8, 16);
+    for (digest[0..8], 0..) |byte, i| {
+        out[i * 2] = digits[byte >> 4];
+        out[i * 2 + 1] = digits[byte & 0xF];
+    }
+    return out;
+}
+
+/// Monotonic milliseconds — the same source the Python limiter/timers read
+/// through `time.perf_counter()` (Linux `CLOCK_MONOTONIC`).
+fn monotonicMs() i64 {
+    var timestamp: std.c.timespec = undefined;
+    if (std.c.clock_gettime(std.c.CLOCK.MONOTONIC, &timestamp) != 0) return 0;
+    return @as(i64, @intCast(timestamp.sec)) * 1000 +
+        @divTrunc(@as(i64, @intCast(timestamp.nsec)), std.time.ns_per_ms);
+}
+
+fn msSince(start_ms: i64) f64 {
+    const now = monotonicMs();
+    if (now < start_ms) return 0.0;
+    return @as(f64, @floatFromInt(now - start_ms));
+}
+
+/// Python `round(x, 3)`.
+fn round3(v: f64) f64 {
+    return @round(v * 1000.0) / 1000.0;
+}
+
+/// OS CSPRNG bytes via `getrandom(2)` through libc (same source as the key
+/// store). The run id is volatile and normalized by the contract harness.
+fn fillSecureRandom(buffer: []u8) Error!void {
+    var offset: usize = 0;
+    while (offset < buffer.len) {
+        const rc = std.c.getrandom(buffer.ptr + offset, buffer.len - offset, 0);
+        switch (std.posix.errno(rc)) {
+            .SUCCESS => {
+                const written: usize = @intCast(rc);
+                if (written == 0) return error.WriteFailed;
+                offset += written;
+            },
+            .INTR => continue,
+            else => return error.WriteFailed,
+        }
+    }
 }

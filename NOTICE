@@ -1,0 +1,44 @@
+# NOTICE
+
+pyne-zig — Zig port of the PYNE Pine Script v6 toolchain.
+
+Copyright (C) 2026 jango-blockchained (hoox-sh).
+
+## License
+
+pyne-zig is dual-licensed:
+
+- **Open source:** GNU Affero General Public License, version 3 or (at your
+  option) any later version (`AGPL-3.0-or-later`). The full, unmodified license
+  text is distributed in [`LICENSE`](LICENSE).
+- **Commercial:** a commercial license for proprietary embedding and for use in
+  closed-source products under a separate agreement (`LicenseRef-Commercial`).
+  See [`LICENSING.md`](LICENSING.md).
+
+The combined SPDX license expression for this repository is:
+
+```text
+AGPL-3.0-or-later OR LicenseRef-Commercial
+```
+
+## Vendored software
+
+The `pyne-backend` binary compiles the vendored SQLite amalgamation from
+[`backend/vendor/sqlite/`](backend/vendor/sqlite) (SQLite 3.55.0). SQLite is
+dedicated to the public domain by its authors; it is not covered by this
+project's dual license. The engine library (`pyne`) never links libc or
+SQLite — only the backend targets do (see `build.zig`). There are no other
+third-party dependencies (`build.zig.zon` declares none).
+
+## Trademarks
+
+**Pine Script™** and **TradingView®** are trademarks of TradingView, Inc.
+pyne-zig is an independent project. It is not affiliated with, endorsed by, or
+sponsored by TradingView, Inc. The names are used only to describe what this
+software is compatible with and to identify the language it parses.
+
+## Test fixtures
+
+`tests/fixtures/` and `parity/` contain Pine Script snippets and generated
+golden data used to verify lexer, parser, unparser, and evaluator parity with
+PYNE. They are test data, not part of the shipped library.

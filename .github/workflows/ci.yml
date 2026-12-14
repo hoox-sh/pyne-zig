@@ -1,0 +1,206 @@
+# CI for pyne-zig.
+# Local equivalent: ./scripts/verify.sh (fmt + OKF + parity artifacts + tests).
+#
+# Gates that a runner can reproduce: zig fmt, the full test suite in debug and
+# ReleaseSafe, the PYNE-parity artifacts (hoox-pyne==0.7.6 from PyPI is the
+# exact parity pin), a live pyne-backend smoke test over the frozen /health and
+# /run envelopes, the 7-target cross-build matrix, and native test runs on
+# darwin-arm64 and Windows.
+#
+# The OKF knowledge-bundle validation stays on the local pre-commit hook:
+# `okn` is a private-tree binary (openOrchestrate) that is not on any registry.
+name: ci
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  fmt:
+    name: zig fmt
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: mlugg/setup-zig@v1
+        with:
+          version: 0.17.1 # also pinned in build.zig.zon minimum_zig_version
+      - run: zig fmt --check .
+
+  test:
+    name: tests + parity artifacts (debug & ReleaseSafe)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: mlugg/setup-zig@v1
+        with:
+          version: 0.17.1
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - name: Install the PYNE parity pin
+        run: pip install hoox-pyne==0.7.6
+      - name: zig build test (debug)
+        run: zig build test
+      - name: zig build test (ReleaseSafe)
+        run: zig build test -Doptimize=ReleaseSafe
+      - name: Parity artifacts (manifest + goldens against PYNE 0.7.6)
+        run: |
+          python3 scripts/parity_manifest.py --check
+          python3 scripts/ast_dump.py --check
+          python3 scripts/unparse_golden.py --check
+          python3 scripts/builtin_golden.py --check
+          python3 scripts/eval_golden.py --check
+
+  okf:
+    name: OKF bundle
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Notice only
+        run: |
+          echo "::notice::OKF validation (okn) runs on the local pre-commit hook; the validator binary is not distributable in CI. See scripts/verify.sh."
+
+  backend-smoke:
+    name: pyne-backend live smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: mlugg/setup-zig@v1
+        with:
+          version: 0.17.1
+      - name: Build and start the server
+        run: |
+          zig build backend -Doptimize=ReleaseSafe
+          API_KEY_STORE_SQLITE="$(mktemp -d)/api_keys.db" \
+          AUTH_RATE_LIMIT=0 \
+          PYNE_BACKEND_ADDR=127.0.0.1:18099 \
+          ./zig-out/bin/pyne-backend &
+          echo "$!" > server.pid
+          for i in $(seq 1 50); do
+            curl -fsS http://127.0.0.1:18099/health >/dev/null 2>&1 && break
+            sleep 0.2
+          done
+      - name: Frozen /health envelope
+        run: |
+          set -euo pipefail
+          body="$(curl -fsS http://127.0.0.1:18099/health)"
+          echo "$body" | python3 -c "
+          import json, sys
+          body = json.load(sys.stdin)
+          assert body['status'] == 'healthy', body
+          assert body['service'] == 'pynescript-pro-api', body
+          assert body['features']['warm_compile'] is True, body
+          print('health envelope ok')
+          "
+      - name: POST /run interpret round-trip
+        run: |
+          set -euo pipefail
+          curl -fsS -X POST http://127.0.0.1:18099/run \
+            -H 'Content-Type: application/json' \
+            -d '{"script":"plot(close)","data":[{"time":1700000000,"open":100.0,"high":101.0,"low":99.0,"close":100.5,"volume":1000.0}],"mode":"interpret"}' \
+            | python3 -c "
+          import json, sys
+          body = json.load(sys.stdin)
+          assert body['status'] == 'success', body
+          assert body['plots'] == [100.5], body
+          assert body['series']['plot_0'] == [100.5], body
+          assert body['script_id'] == 'bbde21169efcad82', body
+          print('run envelope ok')
+          "
+      - name: Stop the server
+        if: always()
+        run: |
+          [ -f server.pid ] && kill "$(cat server.pid)" 2>/dev/null || true
+
+  cross-build:
+    name: cross-build ${{ matrix.target }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - x86_64-linux-gnu
+          - x86_64-linux-musl
+          - aarch64-linux-gnu
+          - aarch64-linux-musl
+          - x86_64-macos
+          - aarch64-macos
+          - x86_64-windows-gnu
+    steps:
+      - uses: actions/checkout@v7
+      - uses: mlugg/setup-zig@v1
+        with:
+          version: 0.17.1
+          cache-key: ${{ matrix.target }}
+      - name: zig build backend (ReleaseSafe)
+        run: zig build backend -Dtarget=${{ matrix.target }} -Doptimize=ReleaseSafe
+
+  test-macos:
+    name: tests + smoke (darwin-arm64)
+    runs-on: macos-14
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: mlugg/setup-zig@v1
+        with:
+          version: 0.17.1
+      - name: zig build test (debug)
+        run: zig build test
+      - name: Backend smoke
+        run: |
+          set -euo pipefail
+          zig build backend -Doptimize=ReleaseSafe
+          API_KEY_STORE_SQLITE="$(mktemp -d)/api_keys.db" \
+          AUTH_RATE_LIMIT=0 \
+          PYNE_BACKEND_ADDR=127.0.0.1:18099 \
+          ./zig-out/bin/pyne-backend &
+          pid=$!
+          trap 'kill $pid 2>/dev/null || true' EXIT
+          for i in $(seq 1 50); do
+            curl -fsS http://127.0.0.1:18099/health >/dev/null 2>&1 && break
+            sleep 0.2
+          done
+          curl -fsS http://127.0.0.1:18099/health | grep -q '"status":"healthy"'
+
+  test-windows:
+    name: tests + smoke (windows)
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: mlugg/setup-zig@v1
+        with:
+          version: 0.17.1
+      - name: zig build test
+        run: zig build test
+      - name: Backend smoke
+        shell: pwsh
+        run: |
+          zig build backend -Doptimize=ReleaseSafe
+          $env:API_KEY_STORE_SQLITE = Join-Path $env:TEMP "api_keys.db"
+          $env:AUTH_RATE_LIMIT = "0"
+          $env:PYNE_BACKEND_ADDR = "127.0.0.1:18099"
+          $proc = Start-Process -FilePath ".\zig-out\bin\pyne-backend.exe" -PassThru
+          try {
+            $ok = $false
+            foreach ($i in 1..50) {
+              try {
+                $body = Invoke-RestMethod -Uri "http://127.0.0.1:18099/health" -TimeoutSec 2
+                if ($body.status -eq "healthy") { $ok = $true; break }
+              } catch { Start-Sleep -Milliseconds 200 }
+            }
+            if (-not $ok) { throw "health envelope did not come up" }
+          } finally {
+            Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+          }

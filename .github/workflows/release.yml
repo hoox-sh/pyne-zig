@@ -1,0 +1,272 @@
+# Release pyne-backend binaries on version tags.
+#
+# Builds `pyne-backend` with `zig build backend -Dtarget=… -Doptimize=ReleaseSafe`
+# for the 7-target matrix (linux gnu/musl x64+arm64, darwin x64+arm64, windows
+# x64; the two musl targets are fully static), archives each binary with
+# LICENSE + NOTICE + a source-tag pointer (AGPL-3.0 corresponding source),
+# builds .deb and .rpm packages for the two linux-gnu targets with nfpm (same
+# staged layout, no extra hosted infrastructure), emits a SHA256SUMS file over
+# all assets, attests build provenance for them (keyless Sigstore,
+# actions/attest-build-provenance), and attaches everything to the GitHub
+# Release for the tag.
+#
+# Triggers: `v*` tag pushes only, plus `workflow_dispatch` as a dry run
+# (builds and uploads workflow artifacts; NOTHING is released).
+# It does not run on branches, does not touch the container workflow, and
+# creates no tags.
+#
+# Binaries are unsigned. macOS Gatekeeper / Windows SmartScreen will warn on
+# first run; the release notes say so. Code signing is intentionally out of
+# scope (paid Apple/Microsoft certificates — owner decision, see
+# distribution-plan.md).
+
+name: Release binaries
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch: # dry run: build + artifacts only, no GitHub Release
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.asset }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: x86_64-linux-gnu, asset: linux-x64, ext: "", fmt: tar.gz }
+          - { target: x86_64-linux-musl, asset: linux-x64-musl, ext: "", fmt: tar.gz }
+          - { target: aarch64-linux-gnu, asset: linux-arm64, ext: "", fmt: tar.gz }
+          - { target: aarch64-linux-musl, asset: linux-arm64-musl, ext: "", fmt: tar.gz }
+          - { target: x86_64-macos, asset: darwin-x64, ext: "", fmt: tar.gz }
+          - { target: aarch64-macos, asset: darwin-arm64, ext: "", fmt: tar.gz }
+          - { target: x86_64-windows-gnu, asset: windows-x64, ext: ".exe", fmt: zip }
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: mlugg/setup-zig@v1
+        with:
+          version: 0.17.1 # build.zig.zon pins minimum_zig_version too
+          cache-key: ${{ matrix.target }}
+
+      - name: Compile
+        run: |
+          set -euo pipefail
+          asset="pyne-backend-${{ matrix.asset }}"
+          stage="stage/${asset}"
+          mkdir -p "${stage}" dist-release
+          zig build backend -Dtarget=${{ matrix.target }} -Doptimize=ReleaseSafe
+          install -m 0755 "zig-out/bin/pyne-backend" "${stage}/pyne-backend${{ matrix.ext }}"
+          cp LICENSE NOTICE "${stage}/"
+          # AGPL-3.0 §6: the corresponding source travels with the binary.
+          printf '%s\n' \
+            "pyne-backend — AGPL-3.0-or-later OR LicenseRef-Commercial" \
+            "" \
+            "This archive contains the pyne-backend server, built with" \
+            "'zig build backend -Dtarget=${{ matrix.target }} -Doptimize=ReleaseSafe'." \
+            "The corresponding source code is the git ref this release was" \
+            "built from:" \
+            "" \
+            "  https://github.com/hoox-sh/pyne-zig/tree/${GITHUB_REF_NAME}" \
+            "  (commit ${GITHUB_SHA})" \
+            "" \
+            "License: AGPL-3.0-or-later — see LICENSE in this archive." \
+            "Notices: see NOTICE in this archive." \
+            > "${stage}/SOURCE.txt"
+          if [ "${{ matrix.fmt }}" = "zip" ]; then
+            # python3 ships on every ubuntu-latest runner; avoids a zip dependency
+            python3 -c "import shutil; shutil.make_archive('dist-release/${asset}', 'zip', 'stage', '${asset}')"
+          else
+            tar -czf "dist-release/${asset}.tar.gz" -C stage "${asset}"
+          fi
+
+      # nfpm builds .deb/.rpm from the same staged layout (linux-gnu targets
+      # only; the musl targets are static tarballs). nfpm is pinned and
+      # checksum-verified; config lives in packaging/nfpm.yaml.
+      - name: Install nfpm
+        if: matrix.asset == 'linux-x64' || matrix.asset == 'linux-arm64'
+        env:
+          NFPM_VERSION: "2.49.0"
+          NFPM_SHA256: "2afaa5ffb5e3493402e31e7c67a5a1fb42133e3f66fc315ca0051934125561c7" # Linux_x86_64.tar.gz
+        run: |
+          set -euo pipefail
+          curl -fsSL -o "${RUNNER_TEMP}/nfpm.tar.gz" "https://github.com/goreleaser/nfpm/releases/download/v${NFPM_VERSION}/nfpm_${NFPM_VERSION}_Linux_x86_64.tar.gz"
+          echo "${NFPM_SHA256}  ${RUNNER_TEMP}/nfpm.tar.gz" | sha256sum --check -
+          mkdir -p "${RUNNER_TEMP}/bin"
+          tar -xzf "${RUNNER_TEMP}/nfpm.tar.gz" -C "${RUNNER_TEMP}/bin" nfpm
+          echo "${RUNNER_TEMP}/bin" >> "$GITHUB_PATH"
+          "${RUNNER_TEMP}/bin/nfpm" --version
+
+      - name: Build .deb and .rpm packages
+        if: matrix.asset == 'linux-x64' || matrix.asset == 'linux-arm64'
+        run: |
+          set -euo pipefail
+          case "${{ matrix.asset }}" in
+            linux-x64)   PKG_ARCH=amd64 ;;
+            linux-arm64) PKG_ARCH=arm64 ;;
+            *) echo "no deb/rpm for asset ${{ matrix.asset }}" >&2; exit 1 ;;
+          esac
+          version="$(sed -n 's/.*\.version = "\([^"]*\)".*/\1/p' build.zig.zon | head -1)"
+          asset="pyne-backend-${{ matrix.asset }}"
+          root="pkgroot/${asset}"
+          mkdir -p "${root}/usr/bin" "${root}/usr/share/doc/pyne-backend" "${root}/usr/share/pyne-backend"
+          install -m 0755 "stage/${asset}/pyne-backend" "${root}/usr/bin/pyne-backend"
+          install -m 0644 LICENSE NOTICE "stage/${asset}/SOURCE.txt" "${root}/usr/share/doc/pyne-backend/"
+          target="${PWD}/dist-release/"
+          config="${PWD}/packaging/nfpm.yaml"
+          cd "${root}"
+          NFPM_ARCH="${PKG_ARCH}" VERSION="${version}" nfpm package --config "${config}" --packager deb --target "${target}"
+          NFPM_ARCH="${PKG_ARCH}" VERSION="${version}" nfpm package --config "${config}" --packager rpm --target "${target}"
+          dpkg-deb --info "${target}"*.deb
+          dpkg-deb --contents "${target}"*.deb
+
+      - name: Smoke-test linux-x64 binary
+        if: matrix.asset == 'linux-x64'
+        run: |
+          set -euo pipefail
+          API_KEY_STORE_SQLITE="$(mktemp -d)/api_keys.db" \
+          AUTH_RATE_LIMIT=0 \
+          PYNE_BACKEND_ADDR=127.0.0.1:18099 \
+          ./stage/pyne-backend-linux-x64/pyne-backend &
+          pid=$!
+          trap 'kill $pid 2>/dev/null || true' EXIT
+          for i in $(seq 1 50); do
+            curl -fsS http://127.0.0.1:18099/health >/dev/null 2>&1 && break
+            sleep 0.2
+          done
+          curl -fsS http://127.0.0.1:18099/health | grep -q '"status":"healthy"'
+          curl -fsS -X POST http://127.0.0.1:18099/run \
+            -H 'Content-Type: application/json' \
+            -d '{"script":"plot(close)","data":[{"time":1700000000,"open":100.0,"high":101.0,"low":99.0,"close":100.5,"volume":1000.0}],"mode":"interpret"}' \
+            | grep -q '"script_id":"bbde21169efcad82"'
+          echo "smoke ok"
+
+      - name: Verify archive contents
+        run: |
+          set -euo pipefail
+          # Archives must carry the AGPL payload; .deb packages are checked with dpkg-deb.
+          # (No rpm tooling is assumed on ubuntu-latest; RPM layout is verified at build time.)
+          for f in dist-release/*.tar.gz dist-release/*.zip; do
+            [ -f "$f" ] || continue
+            echo "== ${f}"
+            case "${f}" in
+              *.zip)    listing="$(unzip -Z1 "${f}")" ;;
+              *.tar.gz) listing="$(tar -tzf "${f}")" ;;
+            esac
+            echo "${listing}"
+            echo "${listing}" | grep -q "LICENSE"
+            echo "${listing}" | grep -q "NOTICE"
+            echo "${listing}" | grep -q "SOURCE.txt"
+          done
+          for f in dist-release/*.deb; do
+            [ -f "$f" ] || continue
+            echo "== ${f}"
+            contents="$(dpkg-deb --contents "${f}")"
+            echo "${contents}"
+            echo "${contents}" | grep -q "usr/bin/pyne-backend"
+            echo "${contents}" | grep -q "usr/share/doc/pyne-backend/LICENSE"
+            echo "${contents}" | grep -q "usr/share/doc/pyne-backend/NOTICE"
+          done
+
+      - name: Upload binary artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: pyne-backend-${{ matrix.asset }}
+          path: dist-release/*
+          if-no-files-found: error
+          retention-days: 7
+
+  package:
+    name: Checksums
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: [build]
+    permissions:
+      contents: read
+      id-token: write # Sigstore keyless signing for provenance attestation
+      attestations: write # store the attestation on this repository
+    steps:
+      - name: Download binaries
+        uses: actions/download-artifact@v7
+        with:
+          pattern: pyne-backend-*
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate and verify SHA256SUMS
+        run: |
+          set -euo pipefail
+          cd release-assets
+          sha256sum -- *.tar.gz *.zip *.deb *.rpm > SHA256SUMS
+          sha256sum --check SHA256SUMS
+          cat SHA256SUMS
+
+      # Build provenance for every released asset (subjects come from SHA256SUMS).
+      # Tag pushes only: workflow_dispatch dry runs build artifacts but must not
+      # mint Sigstore attestations.
+      - name: Attest build provenance
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-checksums: release-assets/SHA256SUMS
+
+      - name: Upload release assets bundle
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-assets
+          path: release-assets/*
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: Publish GitHub Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: [package]
+    # Dry runs (workflow_dispatch) stop here: artifacts above are downloadable
+    # from the run, but no release is created.
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write # create the release and upload assets
+    steps:
+      - name: Download release assets
+        uses: actions/download-artifact@v7
+        with:
+          name: release-assets
+          path: release-assets
+
+      - name: Attach archives and checksums to the GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-assets/*
+          fail_on_unmatched_files: true
+          body: |
+            `pyne-backend` engine-service binaries, built from this tag with `zig build backend -Doptimize=ReleaseSafe`.
+
+            Targets: linux-x64 · linux-x64-**musl (static)** · linux-arm64 · linux-arm64-**musl (static)** · darwin-x64 · darwin-arm64 · windows-x64
+            Debian/Ubuntu: `pyne-backend_<version>_amd64.deb` / `_arm64.deb` · Fedora/RHEL: `pyne-backend-<version>-1.x86_64.rpm` / `aarch64.rpm` (same staged layout, built with nfpm — install with `sudo dpkg -i` / `sudo rpm -i --nosignature`, both packages are unsigned)
+
+            **Build provenance:** every asset in `SHA256SUMS` is covered by a Sigstore keyless build-provenance attestation (workflow identity, OIDC). Verify with: `gh attestation verify <file> --repo hoox-sh/pyne-zig`
+
+            **Corresponding source (AGPL-3.0 §6):** the git tag this release was cut from —
+            https://github.com/hoox-sh/pyne-zig/tree/${{ github.ref_name }}
+
+            **License:** `AGPL-3.0-or-later OR LicenseRef-Commercial` — see `LICENSE` in this repo and inside each archive. `NOTICE` and a `SOURCE.txt` with the same source-tag pointer are included in every archive.
+
+            **Checksums:** verify downloads with `sha256sum -c SHA256SUMS` (attached).
+
+            **Unsigned binaries:** macOS Gatekeeper / Windows SmartScreen may warn on first run. No code-signing certificates are in use yet.
+
+            **Windows note:** the windows-x64 asset is build-verified; runtime verification runs in CI on every push (`test-windows`).
+
+            **Docker:** `docker pull ghcr.io/hoox-sh/pyne-zig` (published by the container workflow on the same tag).

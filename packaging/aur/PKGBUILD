@@ -1,0 +1,30 @@
+# Maintainer: HOOX <noreply@hoox.sh>
+# DRAFT for AUR package `pyne-backend-bin` — not published. See README.md.
+pkgname=pyne-backend-bin
+pkgver=0.2.0
+pkgrel=1
+pkgdesc='pyne-backend — Zig HTTP/WS engine service for the PYNE Pine Script v6 toolchain (prebuilt binary)'
+arch=('x86_64' 'aarch64')
+url='https://github.com/hoox-sh/pyne-zig'
+license=('AGPL-3.0-or-later OR LicenseRef-Commercial')
+provides=('pyne-backend')
+conflicts=('pyne-backend')
+depends=('glibc')
+source_x86_64=("https://github.com/hoox-sh/pyne-zig/releases/download/v${pkgver}/pyne-backend-linux-x64.tar.gz")
+source_aarch64=("https://github.com/hoox-sh/pyne-zig/releases/download/v${pkgver}/pyne-backend-linux-arm64.tar.gz")
+# TODO(release): replace both placeholders with the real sha256 from the
+# release's SHA256SUMS (or run: updpkgsums) before publishing to the AUR.
+sha256sums_x86_64=('TODO_SHA256_pyne-backend-linux-x64.tar.gz')
+sha256sums_aarch64=('TODO_SHA256_pyne-backend-linux-arm64.tar.gz')
+
+package() {
+  local asset
+  if [[ "$CARCH" == "x86_64" ]]; then
+    asset='pyne-backend-linux-x64'
+  else
+    asset='pyne-backend-linux-arm64'
+  fi
+  cd "${srcdir}/${asset}" || return 1
+  install -Dm755 pyne-backend "${pkgdir}/usr/bin/pyne-backend"
+  install -Dm644 LICENSE NOTICE SOURCE.txt -t "${pkgdir}/usr/share/licenses/${pkgname}/"
+}

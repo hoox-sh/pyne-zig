@@ -1,0 +1,20 @@
+# Keep the docker build context small: only what the Dockerfile COPYs
+# (build.zig*, src/, backend/, bench/, tests/, LICENSE, NOTICE) is needed.
+.git
+.zig-cache
+zig-out
+.oo
+.opencode
+.grok
+docs
+okf
+parity
+scripts
+tests/contract
+tests/golden
+tests/fixtures
+*.md
+!LICENSING.md
+dist-release
+stage
+pkgroot

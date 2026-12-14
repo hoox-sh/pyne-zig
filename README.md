@@ -18,6 +18,7 @@ service.
 [![HOOX](https://img.shields.io/badge/HOOX-mesh-f38020?style=flat-square)](https://github.com/hoox-sh/hoox)
 [![PYNE](https://img.shields.io/badge/PYNE-engine-3776ab?style=flat-square)](https://github.com/hoox-sh/pyne)
 [![AXIS](https://img.shields.io/badge/AXIS-chart-5a0fc8?style=flat-square)](https://github.com/hoox-sh/axis)
+[![CI](https://img.shields.io/github/actions/workflow/status/hoox-sh/pyne-zig/ci.yml?branch=master&style=flat-square&label=CI)](https://github.com/hoox-sh/pyne-zig/actions/workflows/ci.yml)
 [![Zig](https://img.shields.io/badge/Zig-0.17.1-f7a41d?style=flat-square&logo=zig)](https://ziglang.org/)
 [![Parity](https://img.shields.io/badge/parity-942%2F942-3776ab?style=flat-square)](docs/port/PARITY.md)
 [![Tests](https://img.shields.io/badge/tests-404-22c55e?style=flat-square)](docs/port/PARITY.md)
@@ -51,6 +52,35 @@ pyne-zig is the **Zig engine** member of the [PYNE](https://github.com/hoox-sh/p
   PYNE-parity engine, not a TradingView product: deliberate divergences are
   listed in [`docs/port/PARITY.md`](docs/port/PARITY.md), and no compatibility
   claim is made.
+
+## Install
+
+**At a glance** — the full channel matrix and mechanics live in
+[`distribution-plan.md`](distribution-plan.md):
+
+| Channel                 | Install                                                                                     | Status                                    |
+| ----------------------- | ------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| Build from source      | `zig build backend -Doptimize=ReleaseSafe` (Zig **0.17.1**)                                 | ✅ works today                             |
+| GitHub Release tarballs | linux x64/arm64 (gnu + **musl static**) · darwin x64/arm64 · windows x64                     | ✅ wired, ships on the next `v*` tag       |
+| `.deb` / `.rpm`        | `sudo dpkg -i pyne-backend_<v>_amd64.deb` · `sudo rpm -i --nosignature pyne-backend-*.rpm`   | ✅ wired (nfpm), ships with the releases   |
+| Container image        | `docker run --rm -p 8080:8080 ghcr.io/hoox-sh/pyne-zig`                                     | ✅ wired (`FROM scratch`, musl-static)     |
+| Zig module dependency   | `build.zig.zon` URL + hash from the release source archive                                  | ✅ documented (no central Zig registry)    |
+| Homebrew / Scoop / AUR | `packaging/` drafts — tap/bucket/AUR creation is owner-gated                                 | 📝 draft                                  |
+
+From source:
+
+```sh
+git clone https://github.com/hoox-sh/pyne-zig.git
+cd pyne-zig
+zig build test                       # 404/404, debug + ReleaseSafe
+zig build backend -Doptimize=ReleaseSafe
+PYNE_BACKEND_ADDR=127.0.0.1:8080 ./zig-out/bin/pyne-backend
+```
+
+The server binds `PYNE_BACKEND_ADDR` (default `127.0.0.1:8080`), keeps its
+SQLite key store under `API_KEY_STORE_SQLITE` (default `/data/api_keys.db`),
+and reads `ADMIN_TOKEN` / `AUTH_RATE_LIMIT` / `DATAFEED_ALLOW_INLINE_KEYS` /
+`ALERT_WEBHOOK_ALLOW_PRIVATE`. No TLS — terminate at your reverse proxy.
 
 <!-- oo:readme:begin -->
 ## OpenOrchestrate

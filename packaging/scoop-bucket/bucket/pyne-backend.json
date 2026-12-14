@@ -1,0 +1,28 @@
+{
+  "version": "0.2.0",
+  "description": "pyne-backend — Zig HTTP/WS engine service for the PYNE Pine Script v6 toolchain",
+  "homepage": "https://github.com/hoox-sh/pyne-zig",
+  "license": "AGPL-3.0-or-later OR LicenseRef-Commercial",
+  "license_url": "https://github.com/hoox-sh/pyne-zig/blob/master/LICENSE",
+  "architecture": {
+    "64bit": {
+      "url": "https://github.com/hoox-sh/pyne-zig/releases/download/v0.2.0/pyne-backend-windows-x64.zip",
+      "hash": "TODO_SHA256_OF_pyne-backend-windows-x64.zip__read_from_release_SHA256SUMS"
+    }
+  },
+  "extract_dir": "pyne-backend-windows-x64",
+  "bin": "pyne-backend.exe",
+  "checkver": "github",
+  "autoupdate": {
+    "architecture": {
+      "64bit": {
+        "url": "https://github.com/hoox-sh/pyne-zig/releases/download/v$version/pyne-backend-windows-x64.zip"
+      }
+    },
+    "hash": {
+      "url": "https://github.com/hoox-sh/pyne-zig/releases/download/v$version/SHA256SUMS",
+      "regex": "([a-fA-F0-9]{64})\\s+pyne-backend-windows-x64\\.zip"
+    }
+  },
+  "notes": "The windows-x64 build is build-verified; runtime verification runs in CI (test-windows job). Binaries are not code-signed — Windows SmartScreen will warn on first run: choose 'More info' → 'Run anyway'. The server binds 127.0.0.1:8080 by default (PYNE_BACKEND_ADDR) and writes its SQLite key store to API_KEY_STORE_SQLITE. AGPL-3.0-or-later OR LicenseRef-Commercial; corresponding source: the git tag of this release (see SOURCE.txt inside the archive)."
+}

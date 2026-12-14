@@ -1,0 +1,59 @@
+# nfpm configuration for the pyne-backend .deb / .rpm release assets.
+#
+# Environment (set by .github/workflows/release.yml, or manually):
+#   VERSION   package version WITHOUT leading "v", e.g. 0.2.0 (read from build.zig.zon)
+#   NFPM_ARCH package architecture: amd64 | arm64 (nfpm maps arm64 -> aarch64 for rpm)
+#
+# Paths in `contents` are relative to the staging root, which must contain:
+#   usr/bin/pyne-backend
+#   usr/share/doc/pyne-backend/{LICENSE,NOTICE,SOURCE.txt}
+# Run from that staging root:
+#   cd pkgroot/pyne-backend-linux-x64 && VERSION=0.2.0 NFPM_ARCH=amd64 \
+#     nfpm package --config ../../packaging/nfpm.yaml --packager deb --target "$OLDPWD/dist-release/"
+# (top-level fields like version/arch are expanded from the environment by
+# nfpm; `contents` paths are deliberately relative, no expansion needed.)
+#
+# The staged layout is built by the release workflow from the same files that
+# go into the tar/zip assets, so the packages and archives never drift.
+
+name: pyne-backend
+arch: "${NFPM_ARCH}"
+platform: linux
+version: "${VERSION}"
+release: "1"
+section: utils
+priority: optional
+maintainer: "HOOX <noreply@hoox.sh>"
+vendor: HOOX
+homepage: "https://github.com/hoox-sh/pyne-zig"
+license: "AGPL-3.0-or-later OR LicenseRef-Commercial"
+description: |
+  pyne-backend is the Zig HTTP/WS engine service for the PYNE Pine Script
+  v6 toolchain: POST /run interpret, auth + SQLite key store, sessions, and
+  the engine-owned data plane (see docs/port/BACKEND-PLAN.md). This package
+  ships the glibc-linked binary; static musl builds ship as tarball assets on
+  the same release. Corresponding source for this binary is the git tag this
+  release was built from (see /usr/share/doc/pyne-backend/SOURCE.txt).
+depends:
+  - libc6
+overrides:
+  rpm:
+    depends:
+      - glibc
+contents:
+  - src: usr/bin/pyne-backend
+    dst: /usr/bin/pyne-backend
+    file_info:
+      mode: 0755
+  - src: usr/share/doc/pyne-backend/LICENSE
+    dst: /usr/share/doc/pyne-backend/LICENSE
+    file_info:
+      mode: 0644
+  - src: usr/share/doc/pyne-backend/NOTICE
+    dst: /usr/share/doc/pyne-backend/NOTICE
+    file_info:
+      mode: 0644
+  - src: usr/share/doc/pyne-backend/SOURCE.txt
+    dst: /usr/share/doc/pyne-backend/SOURCE.txt
+    file_info:
+      mode: 0644

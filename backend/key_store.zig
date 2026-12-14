@@ -22,6 +22,7 @@
 
 const std = @import("std");
 const db = @import("backend_db");
+const osal = @import("backend_osal");
 
 pub const hash_salt = "pynescript-api-key-store";
 pub const hash_iterations: u32 = 100_000;
@@ -40,8 +41,6 @@ pub const Error = db.Error || error{
     INVALID_TIER,
     /// The OS entropy source failed while minting a key.
     EntropyUnavailable,
-    /// The realtime clock failed while stamping `created_at`/`last_used`.
-    ClockUnavailable,
     /// A row did not have the shape the schema promises (for example a NULL
     /// `key_id`). This is a corrupt-store error, not an authentication result.
     InvalidRecord,
@@ -316,31 +315,16 @@ fn readRecord(stmt: *db.Stmt, allocator: std.mem.Allocator) Error!KeyRecord {
     };
 }
 
-/// 32 bytes from the OS CSPRNG (`getrandom(2)` through libc). The backend
-/// links libc for the vendored SQLite amalgamation, so this needs no `std.Io`
-/// plumbing in the `init(allocator, *Db)` contract.
+/// 32 bytes from the OS CSPRNG (`getrandom(2)` on Linux, `arc4random_buf`
+/// on macOS, `RtlGenRandom` on Windows) through the `backend_osal` seam.
+/// The backend links libc for the vendored SQLite amalgamation, so this
+/// needs no `std.Io` plumbing in the `init(allocator, *Db)` contract.
 fn fillSecureRandom(buffer: []u8) Error!void {
-    var offset: usize = 0;
-    while (offset < buffer.len) {
-        const rc = std.c.getrandom(buffer.ptr + offset, buffer.len - offset, 0);
-        switch (std.posix.errno(rc)) {
-            .SUCCESS => {
-                const written: usize = @intCast(rc);
-                if (written == 0) return error.EntropyUnavailable;
-                offset += written;
-            },
-            .INTR => continue,
-            else => return error.EntropyUnavailable,
-        }
-    }
+    return osal.fillSecureRandom(buffer);
 }
 
-/// `time.time()` equivalent: realtime seconds with sub-second precision.
+/// `time.time()` equivalent: realtime seconds with sub-second precision,
+/// through the `backend_osal` seam.
 fn nowSeconds() Error!f64 {
-    var ts: std.c.timespec = undefined;
-    if (std.c.clock_gettime(std.c.CLOCK.REALTIME, &ts) != 0) {
-        return error.ClockUnavailable;
-    }
-    return @as(f64, @floatFromInt(ts.sec)) +
-        @as(f64, @floatFromInt(ts.nsec)) / std.time.ns_per_s;
+    return osal.realtimeSeconds();
 }

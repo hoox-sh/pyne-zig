@@ -29,6 +29,7 @@
 const std = @import("std");
 const auth_routes = @import("backend_auth");
 const key_store = @import("backend_key_store");
+const osal = @import("backend_osal");
 const rate_limit = @import("backend_rate_limit");
 const run_routes = @import("backend_run");
 
@@ -283,15 +284,12 @@ fn authRateLimited(
     );
 }
 
-/// Monotonic milliseconds for the limiter. Zig 0.17 removed
-/// `std.time.milliTimestamp`; `CLOCK_MONOTONIC` is the same source the Python
-/// limiter reads through `time.monotonic()`. A clock failure returns 0, which
-/// collapses the window to simultaneous hits and still enforces the cap.
+/// Monotonic milliseconds for the limiter, through the `backend_osal` seam
+/// (`CLOCK_MONOTONIC` on POSIX, the query performance counter on Windows).
+/// A clock failure returns 0, which collapses the window to simultaneous
+/// hits and still enforces the cap.
 fn authRateNowMs() i64 {
-    var timestamp: std.c.timespec = undefined;
-    if (std.c.clock_gettime(std.c.CLOCK.MONOTONIC, &timestamp) != 0) return 0;
-    return @as(i64, @intCast(timestamp.sec)) * 1000 +
-        @divTrunc(@as(i64, @intCast(timestamp.nsec)), std.time.ns_per_ms);
+    return osal.monotonicMs();
 }
 
 /// Store/crypto failures are server faults, not auth results. Allocation and

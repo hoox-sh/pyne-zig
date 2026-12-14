@@ -73,6 +73,7 @@ const Allocator = std.mem.Allocator;
 pub const eval = pyne.eval;
 const parser = pyne.parser;
 const builtins = pyne.builtins;
+const osal = @import("backend_osal");
 
 /// Allocation failures plus the allocating JSON writer's failure. The HTTP
 /// adapter maps both to its shared 500 envelope.
@@ -1831,13 +1832,10 @@ fn sha256Prefix16(allocator: Allocator, source: []const u8) Error![]u8 {
     return out;
 }
 
-/// Monotonic milliseconds — the same source the Python limiter/timers read
-/// through `time.perf_counter()` (Linux `CLOCK_MONOTONIC`).
+/// Monotonic milliseconds through the `backend_osal` seam — the same source
+/// the Python timers read through `time.perf_counter()`.
 fn monotonicMs() i64 {
-    var timestamp: std.c.timespec = undefined;
-    if (std.c.clock_gettime(std.c.CLOCK.MONOTONIC, &timestamp) != 0) return 0;
-    return @as(i64, @intCast(timestamp.sec)) * 1000 +
-        @divTrunc(@as(i64, @intCast(timestamp.nsec)), std.time.ns_per_ms);
+    return osal.monotonicMs();
 }
 
 fn msSince(start_ms: i64) f64 {
@@ -1851,20 +1849,9 @@ fn round3(v: f64) f64 {
     return @round(v * 1000.0) / 1000.0;
 }
 
-/// OS CSPRNG bytes via `getrandom(2)` through libc (same source as the key
-/// store). The run id is volatile and normalized by the contract harness.
+/// OS CSPRNG bytes (`getrandom(2)` on Linux, `arc4random_buf` on macOS,
+/// `RtlGenRandom` on Windows) through the `backend_osal` seam. The run id is
+/// volatile and normalized by the contract harness.
 fn fillSecureRandom(buffer: []u8) Error!void {
-    var offset: usize = 0;
-    while (offset < buffer.len) {
-        const rc = std.c.getrandom(buffer.ptr + offset, buffer.len - offset, 0);
-        switch (std.posix.errno(rc)) {
-            .SUCCESS => {
-                const written: usize = @intCast(rc);
-                if (written == 0) return error.WriteFailed;
-                offset += written;
-            },
-            .INTR => continue,
-            else => return error.WriteFailed,
-        }
-    }
+    osal.fillSecureRandom(buffer) catch return error.WriteFailed;
 }

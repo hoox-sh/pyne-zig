@@ -423,12 +423,21 @@ pub fn build(b: *std.Build) void {
     // Backend phase 2b: SQLite-backed API key store. It borrows `backend_db`
     // (and therefore the vendored amalgamation) instead of compiling its own
     // copy; libc is already required by SQLite and supplies getrandom/clock.
+    // Cross-platform OS seam (entropy): `getrandom` / `arc4random_buf` /
+    // `RtlGenRandom`. Imported by the key store and the run plane.
+    const backend_osal_mod = b.createModule(.{
+        .root_source_file = b.path("backend/osal.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+
     const backend_key_store_mod = b.createModule(.{
         .root_source_file = b.path("backend/key_store.zig"),
         .target = target,
         .optimize = optimize,
         .imports = &.{
             .{ .name = "backend_db", .module = backend_db_mod },
+            .{ .name = "backend_osal", .module = backend_osal_mod },
         },
     });
     backend_key_store_mod.link_libc = true;
@@ -452,6 +461,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
         .imports = &.{
             .{ .name = "pyne", .module = pyne_mod },
+            .{ .name = "backend_osal", .module = backend_osal_mod },
         },
     });
     backend_run_mod.link_libc = true;
@@ -479,6 +489,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
         .imports = &.{
             .{ .name = "backend_key_store", .module = backend_key_store_mod },
+            .{ .name = "backend_osal", .module = backend_osal_mod },
         },
     });
     backend_auth_mod.link_libc = true;
@@ -490,6 +501,7 @@ pub fn build(b: *std.Build) void {
         .imports = &.{
             .{ .name = "backend_auth", .module = backend_auth_mod },
             .{ .name = "backend_key_store", .module = backend_key_store_mod },
+            .{ .name = "backend_osal", .module = backend_osal_mod },
             .{ .name = "backend_rate_limit", .module = backend_rate_limit_mod },
             .{ .name = "backend_run", .module = backend_run_mod },
         },

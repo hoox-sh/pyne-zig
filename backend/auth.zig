@@ -34,6 +34,7 @@
 
 const std = @import("std");
 const key_store = @import("backend_key_store");
+const osal = @import("backend_osal");
 
 const Allocator = std.mem.Allocator;
 const Header = std.http.Header;
@@ -49,7 +50,7 @@ pub const Config = struct {
     /// `ALLOW_API_KEY_QUERY`; the query fallback is opt-in only.
     allow_api_key_query: bool = false,
     /// Epoch seconds used for `tier_info.reset_at`. `null` reads the realtime
-    /// clock (libc `clock_gettime`); tests pin it.
+    /// clock (the `backend_osal` seam); tests pin it.
     now_seconds: ?i64 = null,
 };
 
@@ -612,7 +613,5 @@ fn trimWhitespace(value: []const u8) []const u8 {
 fn nowSeconds(config: Config) i64 {
     if (config.now_seconds) |seconds| return seconds;
 
-    var timestamp: std.c.timespec = undefined;
-    if (std.c.clock_gettime(std.c.CLOCK.REALTIME, &timestamp) != 0) return 0;
-    return @intCast(timestamp.sec);
+    return osal.realtimeSecondsTrunc();
 }

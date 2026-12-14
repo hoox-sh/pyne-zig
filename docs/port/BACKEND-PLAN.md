@@ -556,6 +556,22 @@ placeholders).
   is 33 cases), ReleaseSafe green, `./scripts/verify.sh` exit 0, manifest
   942/942.
 
+**Cross-target portability (2026-12-14):** the backend now builds on every
+release target — `x86_64-linux-gnu`, `x86_64-linux-musl` (fully static),
+`aarch64-linux-gnu`, `aarch64-linux-musl`, `x86_64-macos`, `aarch64-macos`
+and `x86_64-windows-gnu`, all ReleaseSafe. Three std gaps forced one seam
+(`backend/osal.zig`) plus two local fixes: `std.c.getrandom` is Linux-only
+(macOS gets `arc4random_buf`, Windows `RtlGenRandom`) and
+`std.c.clock_gettime` does not compile on Windows (`clockid_t` is void
+there; the monotonic clock reads the query performance counter and realtime
+reads `GetSystemTimeAsFileTime`). `SQLITE_TRANSIENT` is materialized by
+copying its all-ones bit pattern into a typed slot — ARM targets reject
+`@ptrFromInt` to misaligned function pointers. On Windows the accept loop
+blocks in `accept` (no `poll`/`sigaction` in this Zig release) and the
+per-IP auth limiter buckets peers as `"unknown"` until a ws2_32
+getpeername shim lands. The engine itself stays libc-free and untouched;
+the 942/942 parity gates are unchanged.
+
 ### Phase 4 — Sessions and live subscription plane
 
 - **Endpoints:** `POST /session`, `GET /session/<id>`, `GET /session/<id>/tail`,

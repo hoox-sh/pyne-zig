@@ -14,6 +14,7 @@
 //! they call `app.handleRequest` and `ws` over an in-memory transport.
 
 const std = @import("std");
+const builtin = @import("builtin");
 const app = @import("app");
 const db = @import("backend_db");
 const key_store = @import("backend_key_store");
@@ -109,6 +110,22 @@ pub fn main(init: std.process.Init) !void {
     defer listener.deinit(io);
     std.debug.print("pyne-backend listening on {s}\n", .{addr_text});
 
+    if (builtin.os.tag == .windows) {
+        // `std.posix.poll` is not available on this Zig release's Windows
+        // target and there is no SIGINT handler (see `installSigint`), so the
+        // Windows loop blocks in `accept` until a peer connects; Ctrl-C uses
+        // the default console handler and terminates the process.
+        while (true) {
+            const connection = listener.accept(io) catch |err| {
+                std.debug.print("pyne-backend: accept failed: {s}\n", .{@errorName(err)});
+                continue;
+            };
+            handleConnection(io, gpa, connection, config) catch |err| {
+                std.debug.print("pyne-backend: connection failed: {s}\n", .{@errorName(err)});
+            };
+        }
+    }
+
     var poll_fds = [_]std.posix.pollfd{
         .{ .fd = listener.socket.handle, .events = std.posix.POLL.IN, .revents = 0 },
     };
@@ -153,6 +170,10 @@ fn envTruthy(raw: ?[]const u8) bool {
 }
 
 fn installSigint() void {
+    // Windows has no `sigaction` in this Zig release's std; the default
+    // console Ctrl-C handler terminates the process, which is acceptable for
+    // a server whose key store is WAL-journalled SQLite.
+    if (builtin.os.tag == .windows) return;
     const action: std.posix.Sigaction = .{
         .handler = .{ .handler = onSigint },
         .mask = std.posix.sigemptyset(),
@@ -277,6 +298,12 @@ fn respond(
 /// family is unsupported or `getpeername` fails. Python uses
 /// `request.remote_addr`, which is the same peer address.
 fn peerIpText(connection: std.Io.net.Stream, buffer: []u8) []const u8 {
+    // `std.posix.getpeername` is compile-blocked on the Windows target of
+    // this Zig release ("use std.Io instead") and `std.Io.net` carries no
+    // peer address, so the per-IP auth limiter buckets every Windows peer
+    // as "unknown" until a ws2_32 shim lands.
+    if (builtin.os.tag == .windows) return "unknown";
+
     var storage: std.posix.sockaddr.storage = undefined;
     var length: std.posix.socklen_t = @sizeOf(std.posix.sockaddr.storage);
     std.posix.getpeername(connection.socket.handle, @ptrCast(&storage), &length) catch

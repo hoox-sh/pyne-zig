@@ -21,9 +21,16 @@ const std = @import("std");
 /// Build-time translate-c module for the vendored `sqlite3.h` (see build.zig).
 const c = @import("sqlite3");
 
-/// `SQLITE_TRANSIENT`: SQLite copies bound text/blob immediately.
-const sqlite_transient: c.sqlite3_destructor_type =
-    @as(c.sqlite3_destructor_type, @ptrFromInt(std.math.maxInt(usize)));
+/// `SQLITE_TRANSIENT`: SQLite copies bound text/blob immediately. The C API
+/// compares the destructor value against the all-ones sentinel, but ARM
+/// targets require aligned function pointers, so the bit pattern is
+/// materialized by copying it into a typed slot instead of `@ptrFromInt`.
+fn transientDestructor() c.sqlite3_destructor_type {
+    var slot: c.sqlite3_destructor_type = null;
+    const bits: usize = std.math.maxInt(usize);
+    @memcpy(std.mem.asBytes(&slot), std.mem.asBytes(&bits));
+    return slot;
+}
 
 pub const max_message_len = 512;
 
@@ -261,7 +268,7 @@ pub const Stmt = struct {
         if (value.len > std.math.maxInt(c_int)) {
             return self.db.fail(error.BindFailed, c.SQLITE_TOOBIG);
         }
-        const rc = c.sqlite3_bind_text(h, index, value.ptr, @intCast(value.len), sqlite_transient);
+        const rc = c.sqlite3_bind_text(h, index, value.ptr, @intCast(value.len), transientDestructor());
         if (rc != c.SQLITE_OK) return self.db.fail(error.BindFailed, rc);
     }
 
@@ -282,7 +289,7 @@ pub const Stmt = struct {
         if (value.len > std.math.maxInt(c_int)) {
             return self.db.fail(error.BindFailed, c.SQLITE_TOOBIG);
         }
-        const rc = c.sqlite3_bind_blob(h, index, value.ptr, @intCast(value.len), sqlite_transient);
+        const rc = c.sqlite3_bind_blob(h, index, value.ptr, @intCast(value.len), transientDestructor());
         if (rc != c.SQLITE_OK) return self.db.fail(error.BindFailed, rc);
     }
 

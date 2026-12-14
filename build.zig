@@ -599,6 +599,22 @@ pub fn build(b: *std.Build) void {
     });
     const run_backend_run_tests = b.addRunArtifact(backend_run_tests);
 
+    // Backend OS seam tests: the entropy + clock invariants plus the
+    // `backend/osal.zig` inline tests.
+    const backend_osal_test_mod = b.createModule(.{
+        .root_source_file = b.path("tests/backend_osal_test.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "backend_osal", .module = backend_osal_mod },
+        },
+    });
+    backend_osal_test_mod.link_libc = true;
+    const backend_osal_tests = b.addTest(.{
+        .root_module = backend_osal_test_mod,
+    });
+    const run_backend_osal_tests = b.addRunArtifact(backend_osal_tests);
+
     // Corpus benchmark runner (mirrors the Rust `pyne-bench` surface).
     // `zig build bench` installs `zig-out/bin/pyne-bench`; pass `-Dcorpus=…`
     // and `-Dbars=…` to run it in the same step. The binary takes the full
@@ -678,6 +694,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&run_backend_auth_tests.step);
     test_step.dependOn(&run_backend_rate_limit_tests.step);
     test_step.dependOn(&run_backend_run_tests.step);
+    test_step.dependOn(&run_backend_osal_tests.step);
     // Compile the server entry point on every `zig build test`; it is never
     // started by the test step.
     test_step.dependOn(&install_backend.step);

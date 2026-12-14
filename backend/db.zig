@@ -25,7 +25,7 @@ const c = @import("sqlite3");
 /// compares the destructor value against the all-ones sentinel, but ARM
 /// targets require aligned function pointers, so the bit pattern is
 /// materialized by copying it into a typed slot instead of `@ptrFromInt`.
-fn transientDestructor() c.sqlite3_destructor_type {
+pub fn transientDestructor() c.sqlite3_destructor_type {
     var slot: c.sqlite3_destructor_type = null;
     const bits: usize = std.math.maxInt(usize);
     @memcpy(std.mem.asBytes(&slot), std.mem.asBytes(&bits));

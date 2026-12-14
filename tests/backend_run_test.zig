@@ -1010,3 +1010,108 @@ test "POST /run: script_id is the sha256 prefix of the source" {
         parsed.value.object.get("script_id").?.string,
     );
 }
+
+// ---------------------------------------------------------------------------
+// Phase 3a-2 extensions: windowing edges and sparse OHLC columns
+// ---------------------------------------------------------------------------
+
+test "POST /run: negative window indices follow Python slicing" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const allocator = arena.allocator();
+
+    // from_bar -2 over 5 bars resolves to bars 3..4 (the last two).
+    const body = try std.fmt.allocPrint(
+        allocator,
+        "{{\"script\":\"plot(close)\",\"data\":{s},\"from_bar\":-2}}",
+        .{five_bars},
+    );
+    const response = try callRun(allocator, body);
+    try std.testing.expectEqual(.ok, response.status);
+
+    var parsed = try parseJson(allocator, response.body);
+    defer parsed.deinit();
+    try std.testing.expectEqual(@as(i64, 5), parsed.value.object.get("count").?.integer);
+    try expectSeries(parsed.value, "plot_0", &.{ 103.5, 104.5 });
+
+    const window = parsed.value.object.get("window").?.object;
+    try std.testing.expectEqual(@as(i64, 3), window.get("from_bar").?.integer);
+    try std.testing.expectEqual(@as(i64, 4), window.get("to_bar").?.integer);
+    try std.testing.expectEqual(@as(i64, 2), window.get("bars").?.integer);
+    try std.testing.expectEqual(@as(i64, 5), window.get("total_bars").?.integer);
+}
+
+test "POST /run: to_bar alone windows to the prefix" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const allocator = arena.allocator();
+
+    const body = try std.fmt.allocPrint(
+        allocator,
+        "{{\"script\":\"plot(close)\",\"data\":{s},\"to_bar\":1}}",
+        .{five_bars},
+    );
+    const response = try callRun(allocator, body);
+    try std.testing.expectEqual(.ok, response.status);
+
+    var parsed = try parseJson(allocator, response.body);
+    defer parsed.deinit();
+    try expectSeries(parsed.value, "plot_0", &.{ 100.5, 101.5 });
+    const window = parsed.value.object.get("window").?.object;
+    try std.testing.expectEqual(@as(i64, 0), window.get("from_bar").?.integer);
+    try std.testing.expectEqual(@as(i64, 1), window.get("to_bar").?.integer);
+}
+
+test "POST /run: a whole-range window returns the untouched envelope" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const allocator = arena.allocator();
+
+    // normalize_window returns null for lo=0, hi=n-1: no window key, no
+    // windowed profile flag — byte-identical to the unwindowed path.
+    const body = try std.fmt.allocPrint(
+        allocator,
+        "{{\"script\":\"plot(close)\",\"data\":{s},\"from_bar\":0,\"to_bar\":4}}",
+        .{five_bars},
+    );
+    const response = try callRun(allocator, body);
+    try std.testing.expectEqual(.ok, response.status);
+
+    var parsed = try parseJson(allocator, response.body);
+    defer parsed.deinit();
+    try std.testing.expect(parsed.value.object.get("window") == null);
+    try expectSeries(parsed.value, "plot_0", &.{ 100.5, 101.5, 102.5, 103.5, 104.5 });
+    try std.testing.expect(parsed.value.object.get("meta").?.object.get("profile").?.object.get("windowed") == null);
+}
+
+test "POST /run: a plotcandle site that skips bars emits null cells" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const allocator = arena.allocator();
+
+    // The engine pads a column with `na` for bars where the call site did
+    // not run; the packer maps those to null in the parent and every OHLC
+    // sub-column.
+    const body = try std.fmt.allocPrint(
+        allocator,
+        "{{\"script\":\"if bar_index > 0\\n    plotcandle(open, high, low, close)\",\"data\":{s}}}",
+        .{five_bars},
+    );
+    const response = try callRun(allocator, body);
+    try std.testing.expectEqual(.ok, response.status);
+
+    var parsed = try parseJson(allocator, response.body);
+    defer parsed.deinit();
+    const series = parsed.value.object.get("series").?.object;
+    const candles = series.get("candles").?.array;
+    try std.testing.expectEqual(@as(usize, 5), candles.items.len);
+    try std.testing.expect(candles.items[0] == .null);
+    try std.testing.expectEqual(@as(f64, 101.5), candles.items[1].float);
+
+    for ([_][]const u8{ "candles.open", "candles.high", "candles.low" }) |key| {
+        const cells = series.get(key).?.array;
+        try std.testing.expectEqual(@as(usize, 5), cells.items.len);
+        try std.testing.expect(cells.items[0] == .null);
+        try std.testing.expect(cells.items[4] != .null);
+    }
+}

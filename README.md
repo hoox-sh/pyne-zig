@@ -21,7 +21,7 @@ service.
 [![CI](https://img.shields.io/github/actions/workflow/status/hoox-sh/pyne-zig/ci.yml?branch=master&style=flat-square&label=CI)](https://github.com/hoox-sh/pyne-zig/actions/workflows/ci.yml)
 [![Zig](https://img.shields.io/badge/Zig-0.17.1-f7a41d?style=flat-square&logo=zig)](https://ziglang.org/)
 [![Parity](https://img.shields.io/badge/parity-942%2F942-3776ab?style=flat-square)](docs/port/PARITY.md)
-[![Tests](https://img.shields.io/badge/tests-404-22c55e?style=flat-square)](docs/port/PARITY.md)
+[![Tests](https://img.shields.io/badge/tests-416-22c55e?style=flat-square)](docs/port/PARITY.md)
 [![License](https://img.shields.io/badge/license-AGPL--3.0--or--later_OR_LicenseRef--Commercial-6b7280?style=flat-square)](LICENSING.md)
 
 [hoox.sh](https://hoox.sh) · [hoox.sh/pyne-zig](https://hoox.sh/pyne-zig) · [docs](https://hoox.sh/pyne-zig/docs) · [CHANGELOG](CHANGELOG.md)
@@ -40,7 +40,7 @@ pyne-zig is the **Zig engine** member of the [PYNE](https://github.com/hoox-sh/p
   (explicit waiver, not re-materialized, not claimed as met); the clean-clone
   verification passed on the tagged tree (log attached to the release card).
   [`docs/port/PARITY.md`](docs/port/PARITY.md) is the report of record.
-- **Tests:** **404 / 404** green in debug and ReleaseSafe (**68 / 68** build
+- **Tests:** **416 / 416** green in debug and ReleaseSafe (**70 / 70** build
   steps), with every builtin wave run through both execution surfaces — the
   interpreter and the IR — plus the golden, parity, and backend suites.
 - **Backend:** the post-0.1.0 Zig service port is underway
@@ -72,7 +72,7 @@ From source:
 ```sh
 git clone https://github.com/hoox-sh/pyne-zig.git
 cd pyne-zig
-zig build test                       # 404/404, debug + ReleaseSafe
+zig build test                       # 416/416, debug + ReleaseSafe
 zig build backend -Doptimize=ReleaseSafe
 PYNE_BACKEND_ADDR=127.0.0.1:8080 ./zig-out/bin/pyne-backend
 ```

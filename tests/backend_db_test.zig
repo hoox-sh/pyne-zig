@@ -281,3 +281,13 @@ test "error path: bad SQL returns an error, records code/message, no panic" {
     try std.testing.expect(try stmt.step());
     try std.testing.expectEqual(@as(i64, 1), try stmt.columnInt(0));
 }
+
+test "db: SQLITE_TRANSIENT is the exact all-ones sentinel" {
+    // SQLite compares the destructor pointer against `((void (*)(void*))-1)`
+    // by value, so the bit pattern — not the Zig representation — is the
+    // contract. ARM targets reject @ptrFromInt to misaligned function
+    // pointers, which is why the slot is filled by copying the bits.
+    const transient = backend_db.transientDestructor();
+    try std.testing.expect(transient != null);
+    try std.testing.expectEqual(@as(usize, std.math.maxInt(usize)), @intFromPtr(transient.?));
+}

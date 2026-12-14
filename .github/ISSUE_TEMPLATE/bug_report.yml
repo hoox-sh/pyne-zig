@@ -7,7 +7,7 @@ body:
     attributes:
       value: |
         Do not report security vulnerabilities here. Use the private advisory
-        link in [SECURITY.md](https://github.com/hoox-sh/pyne-zig/blob/master/SECURITY.md).
+        link in [SECURITY.md](https://github.com/hoox-sh/pyne-zig/blob/main/SECURITY.md).
 
   - type: textarea
     id: summary

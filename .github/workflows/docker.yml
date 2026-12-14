@@ -1,6 +1,6 @@
 # Build the pyne-backend container image.
 #
-# Triggers: every push to master and every PR (build + smoke test only,
+# Triggers: every push to main and every PR (build + smoke test only,
 # nothing is pushed), and v* tags (build + multi-arch push to
 # ghcr.io/hoox-sh/pyne-zig).
 #
@@ -15,10 +15,10 @@ name: Docker
 
 on:
   push:
-    branches: [master]
+    branches: [main]
     tags: ["v*"]
   pull_request:
-    branches: [master]
+    branches: [main]
 
 permissions:
   contents: read

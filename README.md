@@ -18,7 +18,7 @@ service.
 [![HOOX](https://img.shields.io/badge/HOOX-mesh-f38020?style=flat-square)](https://github.com/hoox-sh/hoox)
 [![PYNE](https://img.shields.io/badge/PYNE-engine-3776ab?style=flat-square)](https://github.com/hoox-sh/pyne)
 [![AXIS](https://img.shields.io/badge/AXIS-chart-5a0fc8?style=flat-square)](https://github.com/hoox-sh/axis)
-[![CI](https://img.shields.io/github/actions/workflow/status/hoox-sh/pyne-zig/ci.yml?branch=master&style=flat-square&label=CI)](https://github.com/hoox-sh/pyne-zig/actions/workflows/ci.yml)
+[![CI](https://img.shields.io/github/actions/workflow/status/hoox-sh/pyne-zig/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/hoox-sh/pyne-zig/actions/workflows/ci.yml)
 [![Zig](https://img.shields.io/badge/Zig-0.17.1-f7a41d?style=flat-square&logo=zig)](https://ziglang.org/)
 [![Parity](https://img.shields.io/badge/parity-942%2F942-3776ab?style=flat-square)](docs/port/PARITY.md)
 [![Tests](https://img.shields.io/badge/tests-416-22c55e?style=flat-square)](docs/port/PARITY.md)

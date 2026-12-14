@@ -3,7 +3,7 @@
   "description": "pyne-backend — Zig HTTP/WS engine service for the PYNE Pine Script v6 toolchain",
   "homepage": "https://github.com/hoox-sh/pyne-zig",
   "license": "AGPL-3.0-or-later OR LicenseRef-Commercial",
-  "license_url": "https://github.com/hoox-sh/pyne-zig/blob/master/LICENSE",
+  "license_url": "https://github.com/hoox-sh/pyne-zig/blob/main/LICENSE",
   "architecture": {
     "64bit": {
       "url": "https://github.com/hoox-sh/pyne-zig/releases/download/v0.2.0/pyne-backend-windows-x64.zip",

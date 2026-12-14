@@ -123,7 +123,7 @@ Both copy the pyne-ts patterns with the pyne-zig specifics:
   attestation, `softprops/action-gh-release` upload. Binaries are **not
   code-signed** — Gatekeeper/SmartScreen will warn; documented in the
   release body.
-- `docker.yml`: build + smoke (`/health`) on every push to `master` and PRs,
+- `docker.yml`: build + smoke (`/health`) on every push to `main` and PRs,
   push `linux/amd64` + `linux/arm64` to `ghcr.io/hoox-sh/pyne-zig` **only on
   `v*` tags** with the default `GITHUB_TOKEN`.
 
@@ -140,8 +140,11 @@ Both copy the pyne-ts patterns with the pyne-zig specifics:
 
 ## Decision needed from owner
 
-1. **First push** — approve `git remote add origin … && git push` (publishes
-   the full history to the public repo); CI is inert until then.
+1. **First push** — **DECIDED (2026-12-14): approved, branch only.** Rename
+   `master`→`main` (family convention; matches the repo's default branch),
+   push the full history, **no tags** — the local `v0.1.0` tag stays
+   unpushed so `release.yml` stays inert. Applied after the checker's review
+   verdict on the distribution card.
 2. **First release tag** — approve cutting a `v*` tag (0.1.0 is already
    tagged locally; the release workflow wants the *next* one, e.g. `v0.2.0`
    after the backend milestones land).

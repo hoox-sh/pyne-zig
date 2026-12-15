@@ -1,5 +1,9 @@
 # Bundle Update Log
 
+## 2026-12-15
+
+- **Checker finding fixed (glossary rule)**: the distribution card's portability change coined two backend terms that only lived in the diff — the **OS seam** (`backend/osal.zig`: getrandom/arc4random_buf/RtlGenRandom entropy + CLOCK_MONOTONIC/QPC and CLOCK_REALTIME/GetSystemTimeAsFileTime clocks, fail-open to 0) and the **SQLITE_TRANSIENT bit-copy** (`backend/db.zig::transientDestructor`, the ARM-safe all-ones sentinel). Both now have GLOSSARY.md backend-vocabulary entries, per the playbook's "a name that only lives in the diff does not exist" rule (team precedent: commit 32e4307).
+
 ## 2026-12-14
 
 - **Branch alignment `master`→`main` (owner-approved)**: the first-push decision landed branch-only, so the repo aligns to the family convention and the GitHub default branch — all 8 reference sites updated (`ci.yml` + `docker.yml` triggers, README CI badge, scoop manifest license_url, issue-template SECURITY link, distribution-plan docker trigger), and distribution-plan.md's "Decision needed from owner" now records the verdict: first push approved branch-only (no tags; `v0.1.0` stays unpushed so `release.yml` stays inert), applied after the checker review.

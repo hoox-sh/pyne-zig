@@ -466,6 +466,19 @@ pub fn build(b: *std.Build) void {
     });
     backend_run_mod.link_libc = true;
 
+    // Backend phase 3c: POST /compile/prewarm. Parse-path prewarm only (no
+    // compiler tier); the monotonic clock comes through the same OS seam.
+    const backend_prewarm_mod = b.createModule(.{
+        .root_source_file = b.path("backend/prewarm.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "pyne", .module = pyne_mod },
+            .{ .name = "backend_osal", .module = backend_osal_mod },
+        },
+    });
+    backend_prewarm_mod.link_libc = true;
+
     const backend_key_store_test_mod = b.createModule(.{
         .root_source_file = b.path("tests/backend_key_store_test.zig"),
         .target = target,
@@ -502,6 +515,7 @@ pub fn build(b: *std.Build) void {
             .{ .name = "backend_auth", .module = backend_auth_mod },
             .{ .name = "backend_key_store", .module = backend_key_store_mod },
             .{ .name = "backend_osal", .module = backend_osal_mod },
+            .{ .name = "backend_prewarm", .module = backend_prewarm_mod },
             .{ .name = "backend_rate_limit", .module = backend_rate_limit_mod },
             .{ .name = "backend_run", .module = backend_run_mod },
         },
@@ -615,6 +629,22 @@ pub fn build(b: *std.Build) void {
     });
     const run_backend_osal_tests = b.addRunArtifact(backend_osal_tests);
 
+    // Backend phase 3c: POST /compile/prewarm replay + unit tests.
+    const backend_prewarm_test_mod = b.createModule(.{
+        .root_source_file = b.path("tests/backend_prewarm_test.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "backend_app", .module = backend_app_mod },
+            .{ .name = "backend_prewarm", .module = backend_prewarm_mod },
+        },
+    });
+    backend_prewarm_test_mod.link_libc = true;
+    const backend_prewarm_tests = b.addTest(.{
+        .root_module = backend_prewarm_test_mod,
+    });
+    const run_backend_prewarm_tests = b.addRunArtifact(backend_prewarm_tests);
+
     // Corpus benchmark runner (mirrors the Rust `pyne-bench` surface).
     // `zig build bench` installs `zig-out/bin/pyne-bench`; pass `-Dcorpus=…`
     // and `-Dbars=…` to run it in the same step. The binary takes the full
@@ -695,6 +725,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&run_backend_rate_limit_tests.step);
     test_step.dependOn(&run_backend_run_tests.step);
     test_step.dependOn(&run_backend_osal_tests.step);
+    test_step.dependOn(&run_backend_prewarm_tests.step);
     // Compile the server entry point on every `zig build test`; it is never
     // started by the test step.
     test_step.dependOn(&install_backend.step);

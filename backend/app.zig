@@ -14,6 +14,9 @@
 //! Phase 3a-1 adds `POST /run` request validation (`backend/run.zig`); phase
 //! 3a-2 completes the route with interpret evaluation and the frozen
 //! `run.schema.json` response envelope (`run.executeRun`).
+//! Phase 3c adds `POST /compile/prewarm` (`backend/prewarm.zig`): a manual
+//! unvalidated body, per-script parse isolation, and the oracle's
+//! `prewarm_scripts` result keys.
 //! There is no socket code here: `main.zig` adapts `std.http.Server` to this
 //! interface and tests call it directly.
 //!
@@ -30,6 +33,7 @@ const std = @import("std");
 const auth_routes = @import("backend_auth");
 const key_store = @import("backend_key_store");
 const osal = @import("backend_osal");
+const prewarm_routes = @import("backend_prewarm");
 const rate_limit = @import("backend_rate_limit");
 const run_routes = @import("backend_run");
 
@@ -137,6 +141,11 @@ pub fn handleRequestWithConfig(
         return handleRun(allocator, req, request_id, cors, config);
     }
 
+    if (std.mem.eql(u8, path, "/compile/prewarm")) {
+        if (req.method != .POST) return methodNotAllowed(allocator, request_id, cors, "POST, OPTIONS");
+        return handlePrewarm(allocator, req, request_id, cors);
+    }
+
     if (std.mem.eql(u8, path, "/auth/create_key")) {
         if (req.method != .POST) return methodNotAllowed(allocator, request_id, cors, "POST, OPTIONS");
         const store = config.key_store orelse return storeUnavailable(allocator, request_id, cors);
@@ -242,6 +251,38 @@ fn handleRun(
             return jsonResponse(allocator, parsed.status, parsed.body, request_id, cors);
         },
     }
+}
+
+/// Phase 3c `POST /compile/prewarm`: manual body, per-script failure
+/// isolation, and the oracle's `prewarm_scripts` result keys.
+fn handlePrewarm(
+    allocator: Allocator,
+    req: Request,
+    request_id: []const u8,
+    cors: []const Header,
+) Error!Response {
+    const content_type = findHeader(req.headers, "content-type");
+    const body = try run_routes.parseBody(allocator, req.body, content_type);
+
+    // The oracle runs `dict(request.get_json(silent=True) or {})`: an
+    // absent/falsy body becomes `{}` and a truthy non-object raises
+    // `TypeError` (Flask 500). This build answers the shared INTERNAL
+    // envelope instead (documented divergence; no frozen case pins it).
+    const payload: std.json.Value = switch (body) {
+        .empty => .{ .object = .empty },
+        .object => |object| .{ .object = object },
+        .invalid => return errorResponse(
+            allocator,
+            .internal_server_error,
+            "INTERNAL",
+            "internal server error",
+            request_id,
+            cors,
+        ),
+    };
+
+    const response = try prewarm_routes.executePrewarm(allocator, payload);
+    return jsonResponse(allocator, response.status, response.body, request_id, cors);
 }
 
 fn storeUnavailable(
@@ -418,6 +459,7 @@ fn isKnownPath(path: []const u8) bool {
     return isHealthPath(path) or
         std.mem.eql(u8, path, "/stats") or
         std.mem.eql(u8, path, "/run") or
+        std.mem.eql(u8, path, "/compile/prewarm") or
         std.mem.eql(u8, path, "/auth/create_key") or
         std.mem.eql(u8, path, "/auth/usage") or
         std.mem.eql(u8, path, "/auth/validate");

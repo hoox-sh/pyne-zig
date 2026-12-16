@@ -54,7 +54,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: mlugg/setup-zig@v1
+      - uses: mlugg/setup-zig@v2
         with:
           version: 0.17.1 # build.zig.zon pins minimum_zig_version too
           cache-key: ${{ matrix.target }}
@@ -197,7 +197,7 @@ jobs:
       attestations: write # store the attestation on this repository
     steps:
       - name: Download binaries
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           pattern: pyne-backend-*
           path: release-assets
@@ -240,13 +240,13 @@ jobs:
       contents: write # create the release and upload assets
     steps:
       - name: Download release assets
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: release-assets
           path: release-assets
 
       - name: Attach archives and checksums to the GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: release-assets/*
           fail_on_unmatched_files: true

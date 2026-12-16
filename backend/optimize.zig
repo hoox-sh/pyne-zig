@@ -1723,13 +1723,19 @@ const StudyState = struct {
 
         const bars = try self.evalBars(from, to);
         const ast_script = self.script_ast.?;
-        var result = try eval.evalBarsWithOptions(
+        // Optimize trials run unbudgeted (the schema carries no
+        // timeout_seconds), so the cooperative hook cannot fire — the union
+        // member only rides along with the widened EvalError.
+        var result = eval.evalBarsWithOptions(
             self.arena,
             ast_script,
             bars,
             self.registry,
             .{ .chart_symbol = self.options.symbol },
-        );
+        ) catch |err| switch (err) {
+            error.BudgetExhausted => unreachable,
+            error.OutOfMemory => return error.OutOfMemory,
+        };
         defer result.deinit();
         const output = result.output;
         if (output.diagnostics.len > 0) {
@@ -1866,7 +1872,12 @@ pub fn runStudy(
     }
     var registry = eval.BuiltinRegistry.init();
     defer registry.deinit(arena);
-    try builtins.registerAll(&registry, arena);
+    builtins.registerAll(&registry, arena) catch |err| switch (err) {
+        // Registration only allocates; no fuel check can fire here. Optimize
+        // trials run unbudgeted (the schema carries no timeout_seconds).
+        error.BudgetExhausted => unreachable,
+        error.OutOfMemory => return error.OutOfMemory,
+    };
 
     var rng: Mt19937 = blk: {
         const seed = options.seed orelse break :blk Mt19937.init(entropySeed());

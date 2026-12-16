@@ -107,6 +107,17 @@ pub fn main(init: std.process.Init) !void {
     config.run = .{
         .allow_inline_keys = envTruthy(init.environ_map.get("DATAFEED_ALLOW_INLINE_KEYS")),
         .allow_private_webhook = envTruthy(init.environ_map.get("ALERT_WEBHOOK_ALLOW_PRIVATE")),
+        // Oracle `PYNE_RUN_TIMEOUT` (default 30 s) / `PYNE_RUN_TIMEOUT_MAX`
+        // (default 120 s): the cooperative fuel budget every run gets when
+        // the request sends no `timeout_seconds`, and its cap.
+        .default_timeout_seconds = envFloat(
+            init.environ_map.get("PYNE_RUN_TIMEOUT"),
+            30.0,
+        ),
+        .max_timeout_seconds = envFloat(
+            init.environ_map.get("PYNE_RUN_TIMEOUT_MAX"),
+            120.0,
+        ),
     };
 
     installSigint();
@@ -172,6 +183,14 @@ fn envTruthy(raw: ?[]const u8) bool {
         !std.ascii.eqlIgnoreCase(value, "false") and
         !std.ascii.eqlIgnoreCase(value, "no") and
         !std.ascii.eqlIgnoreCase(value, "off");
+}
+
+/// Seconds-typed env override with the oracle's default (e.g.
+/// `PYNE_RUN_TIMEOUT=60`). Unparseable values fall back to the default, like
+/// Python's `float(...)` behind a try/except in `_default_run_timeout`.
+fn envFloat(raw: ?[]const u8, default: f64) f64 {
+    const value = raw orelse return default;
+    return std.fmt.parseFloat(f64, std.mem.trim(u8, value, " \t\n\r\x0b\x0c")) catch default;
 }
 
 fn installSigint() void {

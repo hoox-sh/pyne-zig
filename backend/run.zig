@@ -794,7 +794,21 @@ fn floatToInt(number: f64) i64 {
 pub const Config = struct {
     allow_inline_keys: bool = false,
     allow_private_webhook: bool = false,
+    /// Server-side default run timeout in seconds (oracle `PYNE_RUN_TIMEOUT`,
+    /// default 30): the cooperative fuel budget every run gets when the
+    /// request does not send `timeout_seconds`.
+    default_timeout_seconds: f64 = 30.0,
+    /// Cap for client-supplied `timeout_seconds` (oracle `PYNE_RUN_TIMEOUT_MAX`,
+    /// default 120).
+    max_timeout_seconds: f64 = 120.0,
 };
+
+/// Cooperative fuel per second of `timeout_seconds` (BACKEND-PLAN §7
+/// decision 6): the budget counts bar iterations + builtin dispatches, so a
+/// second of wall-clock buys this many cooperative checks. A conservative
+/// instruction rate; documented as the deterministic proxy for the oracle's
+/// wall-clock timeout (cooperative, no watchdog).
+pub const fuel_per_second: f64 = 10_000_000.0;
 
 /// Route status plus the fully serialized response body; `app.zig` attaches
 /// the shared headers and error mapping is already baked into the body.
@@ -1216,16 +1230,36 @@ pub fn executeRun(
     // Evaluate.
     var registry = eval.BuiltinRegistry.init();
     defer registry.deinit(allocator);
-    try builtins.registerAll(&registry, allocator);
+    builtins.registerAll(&registry, allocator) catch |err| switch (err) {
+        // Registration only allocates; the fuel checks live in dispatch and
+        // the bar loop, neither of which registration reaches.
+        error.BudgetExhausted => unreachable,
+        error.OutOfMemory => return error.OutOfMemory,
+    };
 
     const bars = try request.toEvalBars(allocator);
     defer allocator.free(bars);
 
+    // Cooperative fuel budget (owner decision 6): the request's
+    // `timeout_seconds` — or the server default — becomes the combined
+    // bar-iteration + dispatch budget. Exhaustion answers 504 (the
+    // oracle's timed-out runs are 500 EXECUTION_ERROR + `timed_out`; the
+    // owner chose 504 for the Zig port — recorded divergence).
+    const timeout_seconds = @min(
+        request.timeout_seconds orelse config.default_timeout_seconds,
+        config.max_timeout_seconds,
+    );
+    const fuel: i64 = @intFromFloat(@max(0, timeout_seconds * fuel_per_second));
+
     const eval_start = monotonicMs();
-    var run = try eval.evalBarsWithOptions(allocator, parse_result.script, bars, &registry, .{
+    var run = eval.evalBarsWithOptions(allocator, parse_result.script, bars, &registry, .{
         .chart_symbol = request.symbol,
         .chart_timeframe = request.timeframe,
-    });
+        .fuel = fuel,
+    }) catch |err| switch (err) {
+        error.BudgetExhausted => return timeoutResponse(allocator, parse_ms, total_start),
+        error.OutOfMemory => return error.OutOfMemory,
+    };
     defer run.deinit();
     const eval_ms = msSince(eval_start);
 
@@ -1675,6 +1709,50 @@ fn plainError(
 
 /// `EXECUTION_ERROR` — the oracle's classified Runtime error body with the
 /// attached logs/profile/meta (`_attach_logs_profile`).
+/// The cooperative-budget timeout answer (owner decision 6): the oracle's
+/// timed-out runs are 500 `EXECUTION_ERROR` + `timed_out: true`; the Zig
+/// port answers 504 with the same body shape plus the `timed_out` flag —
+/// the recorded divergence. `error_kind` is the runtime's timeout class.
+fn timeoutResponse(allocator: Allocator, parse_ms: f64, total_start: i64) Error!HttpResponse {
+    var aw: std.Io.Writer.Allocating = .init(allocator);
+    errdefer aw.deinit();
+    var js: std.json.Stringify = .{ .writer = &aw.writer };
+    try js.beginObject();
+    try js.objectField("status");
+    try js.write("error");
+    try js.objectField("code");
+    try js.write("EXECUTION_ERROR");
+    try js.objectField("message");
+    try js.write("Run timed out: the cooperative fuel budget was exhausted before the script finished evaluating");
+    try js.objectField("error_kind");
+    try js.write("timeout");
+    try js.objectField("timed_out");
+    try js.write(true);
+    try js.objectField("logs");
+    try js.beginArray();
+    try js.endArray();
+    try js.objectField("profile");
+    try js.beginObject();
+    try js.objectField("total_ms");
+    try js.write(round3(msSince(total_start)));
+    try js.objectField("parse_ms");
+    try js.write(round3(parse_ms));
+    try js.objectField("eval_ms");
+    try js.write(round3(msSince(total_start)));
+    try js.objectField("bars");
+    try js.write(0);
+    try js.objectField("mode");
+    try js.write("interpret");
+    try js.endObject();
+    try js.objectField("meta");
+    try js.beginObject();
+    try js.objectField("timed_out");
+    try js.write(true);
+    try js.endObject();
+    try js.endObject();
+    return .{ .status = .gateway_timeout, .body = try aw.toOwnedSlice() };
+}
+
 fn executionError(
     allocator: Allocator,
     failure: ExecutionFailure,

@@ -61,7 +61,7 @@ pub const Series = series_mod.Series;
 
 /// Allocation failure is the only error this module returns. Pine runtime
 /// errors are diagnostics (see [`EvalDiagnostic`]), not Zig errors.
-pub const EvalError = std.mem.Allocator.Error;
+pub const EvalError = std.mem.Allocator.Error || error{BudgetExhausted};
 
 /// Iteration cap for `while` / `for` so a malformed script cannot hang the
 /// host. PYNE has its own loop guard; this is the E0 safety net.
@@ -379,6 +379,10 @@ pub const TraceSink = struct {
 /// The one dispatch function both surfaces use. Unknown names become a
 /// diagnostic and `na` (PYNE raises; the engine records instead).
 pub fn dispatch(ctx: *Context, call: *const CallSite) EvalError!Value {
+    // Cooperative fuel check (per dispatch — the hot path both surfaces
+    // share; see Options.fuel).
+    if (ctx.fuel <= 0) return error.BudgetExhausted;
+    ctx.fuel -= 1;
     const builtin = ctx.registry.get(call.name) orelse {
         try ctx.diagOnce(call.id, call.span, "unknown function `{s}`", .{call.name});
         return .na;
@@ -405,6 +409,14 @@ pub const Options = struct {
     trace: ?TraceSink = null,
     /// History depth for evaluator-created series (PYNE default 1000).
     default_history_length: usize = series_mod.DEFAULT_HISTORY_LENGTH,
+    /// Cooperative fuel budget (owner decision 2026-12-04, BACKEND-PLAN §7
+    /// decision 6): the combined number of bar iterations + builtin
+    /// dispatches this run may consume. `null` = unlimited (the engine's
+    /// own tests); the HTTP layer always sets a budget derived from
+    /// `timeout_seconds`. Exhaustion is `error.BudgetExhausted`; no
+    /// watchdog, no process kill — checks happen only at the cooperative
+    /// points (per bar, per dispatch).
+    fuel: ?i64 = null,
     /// Seed for the deterministic per-run `math.random` SplitMix64 stream.
     /// PYNE delegates to Python's unseeded global RNG; this is the documented
     /// divergence that keeps both surfaces and repeat runs identical.
@@ -479,6 +491,11 @@ pub const Context = struct {
     bar_arena: *std.heap.ArenaAllocator,
     registry: *const BuiltinRegistry,
     options: Options = .{},
+
+    /// Cooperative fuel remaining (bar iterations + dispatches); inert at
+    /// maxInt when no budget was set. Checked in the bar loop and in
+    /// [`dispatch`] — the two cooperative points both surfaces share.
+    fuel: i64 = std.math.maxInt(i64),
 
     bar: Bar = .{},
     bar_index: i64 = 0,
@@ -888,6 +905,9 @@ pub const Context = struct {
         // calls leaves it empty; the hooks below are no-ops then.
         const strategy = try self.ensureStrategy();
         for (bars, 0..) |bar, i| {
+            // Cooperative fuel check (per bar iteration; see Options.fuel).
+            if (self.fuel <= 0) return error.BudgetExhausted;
+            self.fuel -= 1;
             // PYNE `time_close`: next bar open; the last bar open plus one day.
             const bar_close = if (i + 1 < bars.len) bars[i + 1].time else bar.time + 86_400;
             try self.beginBar(bar, bar_close);
@@ -2196,6 +2216,7 @@ pub fn evalBarsWithOptions(
         .registry = registry,
         .options = options,
         .random_state = options.random_seed,
+        .fuel = options.fuel orelse std.math.maxInt(i64),
     };
     try ctx.initHostSeries();
     try ctx.run(script, bars);

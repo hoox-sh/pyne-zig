@@ -152,7 +152,11 @@ pub fn prewarm(
     {
         var registry = eval.BuiltinRegistry.init();
         defer registry.deinit(allocator);
-        try builtins.registerAll(&registry, allocator);
+        builtins.registerAll(&registry, allocator) catch |err| switch (err) {
+            // Registration only allocates; no fuel check can fire here.
+            error.BudgetExhausted => unreachable,
+            error.OutOfMemory => return error.OutOfMemory,
+        };
         stats.builtins_warmed = true;
     }
 

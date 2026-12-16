@@ -736,6 +736,24 @@ pub fn build(b: *std.Build) void {
     });
     const run_backend_optimize_tests = b.addRunArtifact(backend_optimize_tests);
 
+    // Backend phase 3 closeout: the cooperative fuel/check budget and its
+    // 504 mapping.
+    const backend_run_budget_test_mod = b.createModule(.{
+        .root_source_file = b.path("tests/backend_run_budget_test.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "pyne", .module = pyne_mod },
+            .{ .name = "backend_app", .module = backend_app_mod },
+            .{ .name = "backend_run", .module = backend_run_mod },
+        },
+    });
+    backend_run_budget_test_mod.link_libc = true;
+    const backend_run_budget_tests = b.addTest(.{
+        .root_module = backend_run_budget_test_mod,
+    });
+    const run_backend_run_budget_tests = b.addRunArtifact(backend_run_budget_tests);
+
     // Corpus benchmark runner (mirrors the Rust `pyne-bench` surface).
     // `zig build bench` installs `zig-out/bin/pyne-bench`; pass `-Dcorpus=…`
     // and `-Dbars=…` to run it in the same step. The binary takes the full
@@ -817,6 +835,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&run_backend_run_tests.step);
     test_step.dependOn(&run_backend_run_batch_tests.step);
     test_step.dependOn(&run_backend_optimize_tests.step);
+    test_step.dependOn(&run_backend_run_budget_tests.step);
     test_step.dependOn(&run_backend_osal_tests.step);
     test_step.dependOn(&run_backend_prewarm_tests.step);
     test_step.dependOn(&run_backend_ws_run_tests.step);

@@ -66,7 +66,7 @@ jobs:
           stage="stage/${asset}"
           mkdir -p "${stage}" dist-release
           zig build backend -Dtarget=${{ matrix.target }} -Doptimize=ReleaseSafe
-          install -m 0755 "zig-out/bin/pyne-backend" "${stage}/pyne-backend${{ matrix.ext }}"
+          install -m 0755 "zig-out/bin/pyne-backend${{ matrix.ext }}" "${stage}/pyne-backend${{ matrix.ext }}"
           cp LICENSE NOTICE "${stage}/"
           # AGPL-3.0 §6: the corresponding source travels with the binary.
           printf '%s\n' \

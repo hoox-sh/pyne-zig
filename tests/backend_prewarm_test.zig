@@ -16,9 +16,11 @@ const prewarm = @import("backend_prewarm");
 
 const prewarm_case = @embedFile("contract/cases/post_compile_prewarm.json");
 
-// Referencing the module collects its inline tests (same pattern as
-// tests/backend_osal_test.zig).
-test "prewarm: module analysed with its unit tests" {
+// Referencing the module forces its top-level analysis (naming every pub
+// decl). Note: `zig build test` does NOT collect inline tests from named
+// modules — only the root module's own files contribute test decls — so
+// this suite (not `backend/prewarm.zig`) owns the prewarm unit tests below.
+test "prewarm: module analysed" {
     _ = prewarm;
 }
 
@@ -290,4 +292,148 @@ test "POST /compile/prewarm caps scripts at 16 and drops malformed entries" {
     // the cap slice.
     try std.testing.expectEqual(@as(i64, 16), object.get("scripts_ok").?.integer);
     try std.testing.expectEqual(@as(i64, 0), object.get("scripts_failed").?.integer);
+}
+
+// ---------------------------------------------------------------------------
+// Unit tests (owned by this file — named-module inline tests are not
+// collected by `zig build test`)
+// ---------------------------------------------------------------------------
+
+fn objectWith(allocator: std.mem.Allocator, key: []const u8, value: std.json.Value) !std.json.ObjectMap {
+    return std.json.ObjectMap.init(allocator, &[_][]const u8{key}, &[_]std.json.Value{value});
+}
+
+fn jsonArray(allocator: std.mem.Allocator, values: []const std.json.Value) !std.json.Value {
+    var array = std.json.Array.init(allocator);
+    try array.appendSlice(values);
+    return .{ .array = array };
+}
+
+test "prewarm collectSources caps the source list at 16" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const allocator = arena.allocator();
+
+    var items: std.ArrayList(std.json.Value) = .empty;
+    for (0..20) |i| {
+        try items.append(allocator, .{
+            .string = try std.fmt.allocPrint(allocator, "plot({d})", .{i}),
+        });
+    }
+    const body = try objectWith(
+        allocator,
+        "scripts",
+        try jsonArray(allocator, items.items),
+    );
+
+    const sources = try prewarm.collectSources(allocator, .{ .object = body });
+    try std.testing.expectEqual(@as(usize, 16), sources.len);
+    try std.testing.expectEqualStrings("plot(0)", sources[0]);
+    try std.testing.expectEqualStrings("plot(15)", sources[15]);
+}
+
+test "prewarm collectSources drops blank and malformed entries" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const allocator = arena.allocator();
+
+    const entries = [_]std.json.Value{
+        .{ .string = "plot(close)" },
+        .{ .string = "   " },
+        .{ .string = "" },
+        .{ .integer = 42 },
+        .{ .object = try objectWith(allocator, "script", .{ .string = "//@version=6\nindicator(\"x\")" }) },
+        .{ .object = try objectWith(allocator, "script", .{ .string = "\t\n " }) },
+        .{ .object = try objectWith(allocator, "script", .{ .integer = 1 }) },
+        .{ .object = try objectWith(allocator, "other", .{ .string = "plot(1)" }) },
+    };
+
+    const body = try objectWith(
+        allocator,
+        "scripts",
+        try jsonArray(allocator, &entries),
+    );
+
+    const sources = try prewarm.collectSources(allocator, .{ .object = body });
+    try std.testing.expectEqual(@as(usize, 2), sources.len);
+    try std.testing.expectEqualStrings("plot(close)", sources[0]);
+    try std.testing.expectEqualStrings("//@version=6\nindicator(\"x\")", sources[1]);
+}
+
+test "prewarm collectSources ignores a non-list scripts field" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const allocator = arena.allocator();
+
+    const body = try objectWith(allocator, "scripts", .{ .string = "plot(close)" });
+    const sources = try prewarm.collectSources(allocator, .{ .object = body });
+    try std.testing.expectEqual(@as(usize, 0), sources.len);
+}
+
+test "prewarm counts parse failures without failing the request" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const allocator = arena.allocator();
+
+    var stats = prewarm.PrewarmStats{};
+    var errors: std.ArrayList([]const u8) = .empty;
+    defer {
+        for (errors.items) |message| allocator.free(message);
+        errors.deinit(allocator);
+    }
+
+    try prewarm.prewarm(allocator, &.{ "plot(close)", "indicator(" }, &stats, &errors);
+
+    try std.testing.expect(stats.parser_warmed);
+    try std.testing.expect(stats.builtins_warmed);
+    try std.testing.expectEqual(@as(usize, 1), stats.scripts_ok);
+    try std.testing.expectEqual(@as(usize, 1), stats.scripts_failed);
+    try std.testing.expectEqual(@as(usize, 1), errors.items.len);
+    try std.testing.expect(std.mem.startsWith(u8, errors.items[0], "scripts[1]: Parse Error: "));
+    try std.testing.expectEqual(@as(usize, 1), stats.source_entries);
+    try std.testing.expectEqual(@as(usize, 1), stats.ir_entries);
+}
+
+test "prewarm counters are per-call" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const allocator = arena.allocator();
+
+    const sources = [_][]const u8{"plot(close)"};
+
+    var first = prewarm.PrewarmStats{};
+    var errors: std.ArrayList([]const u8) = .empty;
+    defer errors.deinit(allocator);
+    try prewarm.prewarm(allocator, &sources, &first, &errors);
+    try std.testing.expectEqual(@as(usize, 1), first.source_entries);
+
+    var second = prewarm.PrewarmStats{};
+    var more: std.ArrayList([]const u8) = .empty;
+    defer more.deinit(allocator);
+    try prewarm.prewarm(allocator, &.{}, &second, &more);
+    try std.testing.expectEqual(@as(usize, 0), second.source_entries);
+    try std.testing.expectEqual(@as(usize, 0), second.scripts_failed);
+    try std.testing.expect(second.parser_warmed);
+}
+
+test "prewarm truncateError mirrors the 240-byte oracle cap" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const allocator = arena.allocator();
+
+    const short = try prewarm.truncateError(allocator, "scripts[0]: Parse Error: x");
+    try std.testing.expectEqualStrings("scripts[0]: Parse Error: x", short);
+
+    var long_raw: [300]u8 = undefined;
+    @memset(&long_raw, 'a');
+    const long = try prewarm.truncateError(allocator, &long_raw);
+    try std.testing.expectEqual(@as(usize, 240), long.len);
+    try std.testing.expectEqualStrings("...", long[237..]);
+}
+
+test "prewarm pyRound2 is banker's rounding to the hundredth" {
+    try std.testing.expectEqual(@as(f64, 0.12), prewarm.pyRound2(0.125));
+    try std.testing.expectEqual(@as(f64, 0.13), prewarm.pyRound2(0.126));
+    try std.testing.expectEqual(@as(f64, 1.0), prewarm.pyRound2(1.0));
+    try std.testing.expectEqual(@as(f64, 0.0), prewarm.pyRound2(0.004));
 }

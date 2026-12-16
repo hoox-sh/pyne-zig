@@ -3,10 +3,13 @@
 //! Backend OS seam tests.
 //!
 //! `backend/osal.zig` owns the per-target OS surface (entropy + clocks).
-//! Importing the module here collects its inline invariant tests, and the
-//! integration cases below exercise the seam exactly the way the key store
-//! (32 raw-key bytes + a realtime `created_at`) and the run plane (a 64-bit
-//! run id + monotonic phase timings) consume it.
+//! Referencing the module forces its top-level analysis; note that
+//! `zig build test` does NOT collect inline tests from named modules (only
+//! the root module's own files contribute test decls), so the integration
+//! cases below — in this file — are the seam's tests. They exercise it
+//! exactly the way the key store (32 raw-key bytes + a realtime
+//! `created_at`) and the run plane (a 64-bit run id + monotonic phase
+//! timings) consume it.
 //!
 //! The Windows branches (RtlGenRandom, QPC, GetSystemTimeAsFileTime) are
 //! compile-verified by the CI cross-build matrix and executed by the
@@ -16,9 +19,9 @@
 const std = @import("std");
 const osal = @import("backend_osal");
 
-// Referencing the module collects its inline tests (same pattern as
-// src/root.zig's module-analysis test).
-test "osal: module analysed with its unit tests" {
+// Module analysis only (see the file doc above — named-module inline tests
+// are not collected).
+test "osal: module analysed" {
     _ = osal;
 }
 

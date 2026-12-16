@@ -178,8 +178,10 @@ pub fn prewarm(
 }
 
 /// The oracle truncates per-script error strings at 240 chars
-/// (`msg[:237] + "..."`).
-fn truncateError(allocator: Allocator, raw: []const u8) Error![]const u8 {
+/// (`msg[:237] + "..."`). `pub` for the unit tests in
+/// `tests/backend_prewarm_test.zig` (named-module inline tests are not
+/// collected by `zig build test`, so the suite owns them).
+pub fn truncateError(allocator: Allocator, raw: []const u8) Error![]const u8 {
     if (raw.len <= max_error_len) return allocator.dupe(u8, raw);
     const out = try allocator.alloc(u8, max_error_len);
     @memcpy(out[0 .. max_error_len - 3], raw[0 .. max_error_len - 3]);
@@ -246,8 +248,9 @@ pub fn executePrewarm(allocator: Allocator, payload: std.json.Value) Error!HttpR
 /// Python `round(v, 2)`: nearest hundredth, ties to even, computed on the
 /// exact binary value the way CPython's `round(x, ndigits)` does for the
 /// values a perf counter produces. Volatile (the corpus normalizes the
-/// field to `<duration>`), so only the shape is contractual.
-fn pyRound2(v: f64) f64 {
+/// field to `<duration>`), so only the shape is contractual. `pub` for the
+/// unit tests in `tests/backend_prewarm_test.zig`.
+pub fn pyRound2(v: f64) f64 {
     if (!std.math.isFinite(v)) return v;
     const scaled = v * 100.0;
     const floor_value = @floor(scaled);
@@ -274,149 +277,4 @@ fn msSince(start_ms: i64) f64 {
     const now = monotonicMs();
     if (now < start_ms) return 0.0;
     return @as(f64, @floatFromInt(now - start_ms));
-}
-
-// ---------------------------------------------------------------------------
-// Tests
-// ---------------------------------------------------------------------------
-
-const testing = std.testing;
-
-fn jsonArray(allocator: Allocator, values: []const std.json.Value) Allocator.Error!std.json.Value {
-    return .{ .array = .{ .items = try allocator.dupe(std.json.Value, values) } };
-}
-
-test "collectSources caps the source list at 16" {
-    var arena = std.heap.ArenaAllocator.init(testing.allocator);
-    defer arena.deinit();
-    const allocator = arena.allocator();
-
-    var items: std.ArrayList(std.json.Value) = .empty;
-    for (0..20) |i| {
-        try items.append(allocator, .{
-            .string = try std.fmt.allocPrint(allocator, "plot({d})", .{i}),
-        });
-    }
-    const body = try objectWith(
-        allocator,
-        "scripts",
-        try jsonArray(allocator, items.items),
-    );
-
-    const sources = try collectSources(allocator, .{ .object = body });
-    try testing.expectEqual(@as(usize, 16), sources.len);
-    try testing.expectEqualStrings("plot(0)", sources[0]);
-    try testing.expectEqualStrings("plot(15)", sources[15]);
-}
-
-fn objectWith(allocator: Allocator, key: []const u8, value: std.json.Value) Allocator.Error!std.json.ObjectMap {
-    var map = std.json.ObjectMap.init(allocator);
-    try map.put(key, value);
-    return map;
-}
-
-test "collectSources drops blank and malformed entries" {
-    var arena = std.heap.ArenaAllocator.init(testing.allocator);
-    defer arena.deinit();
-    const allocator = arena.allocator();
-
-    const entries = [_]std.json.Value{
-        .{ .string = "plot(close)" },
-        .{ .string = "   " },
-        .{ .string = "" },
-        .{ .integer = 42 },
-        .{ .object = try objectWith(allocator, "script", .{ .string = "//@version=6\nindicator(\"x\")" }) },
-        .{ .object = try objectWith(allocator, "script", .{ .string = "\t\n " }) },
-        .{ .object = try objectWith(allocator, "script", .{ .integer = 1 }) },
-        .{ .object = try objectWith(allocator, "other", .{ .string = "plot(1)" }) },
-    };
-
-    const body = try objectWith(
-        allocator,
-        "scripts",
-        try jsonArray(allocator, &entries),
-    );
-
-    const sources = try collectSources(allocator, .{ .object = body });
-    try testing.expectEqual(@as(usize, 2), sources.len);
-    try testing.expectEqualStrings("plot(close)", sources[0]);
-    try testing.expectEqualStrings("//@version=6\nindicator(\"x\")", sources[1]);
-}
-
-test "collectSources ignores a non-list scripts field" {
-    var arena = std.heap.ArenaAllocator.init(testing.allocator);
-    defer arena.deinit();
-    const allocator = arena.allocator();
-
-    const body = try objectWith(allocator, "scripts", .{ .string = "plot(close)" });
-    const sources = try collectSources(allocator, .{ .object = body });
-    try testing.expectEqual(@as(usize, 0), sources.len);
-}
-
-test "prewarm counts parse failures without failing the request" {
-    var arena = std.heap.ArenaAllocator.init(testing.allocator);
-    defer arena.deinit();
-    const allocator = arena.allocator();
-
-    var stats = PrewarmStats{};
-    var errors: std.ArrayList([]const u8) = .empty;
-    defer {
-        for (errors.items) |message| allocator.free(message);
-        errors.deinit(allocator);
-    }
-
-    try prewarm(allocator, &.{ "plot(close)", "indicator(" }, &stats, &errors);
-
-    try testing.expect(stats.parser_warmed);
-    try testing.expect(stats.builtins_warmed);
-    try testing.expectEqual(@as(usize, 1), stats.scripts_ok);
-    try testing.expectEqual(@as(usize, 1), stats.scripts_failed);
-    try testing.expectEqual(@as(usize, 1), errors.items.len);
-    try testing.expect(std.mem.startsWith(u8, errors.items[0], "scripts[1]: Parse Error: "));
-    try testing.expectEqual(@as(usize, 1), stats.source_entries);
-    try testing.expectEqual(@as(usize, 1), stats.ir_entries);
-}
-
-test "prewarm counters are per-call" {
-    var arena = std.heap.ArenaAllocator.init(testing.allocator);
-    defer arena.deinit();
-    const allocator = arena.allocator();
-
-    const sources = [_][]const u8{"plot(close)"};
-
-    var first = PrewarmStats{};
-    var errors: std.ArrayList([]const u8) = .empty;
-    defer errors.deinit(allocator);
-    try prewarm(allocator, &sources, &first, &errors);
-    try testing.expectEqual(@as(usize, 1), first.source_entries);
-
-    var second = PrewarmStats{};
-    var more: std.ArrayList([]const u8) = .empty;
-    defer more.deinit(allocator);
-    try prewarm(allocator, &.{}, &second, &more);
-    try testing.expectEqual(@as(usize, 0), second.source_entries);
-    try testing.expectEqual(@as(usize, 0), second.scripts_failed);
-    try testing.expect(second.parser_warmed);
-}
-
-test "truncateError mirrors the 240-byte oracle cap" {
-    var arena = std.heap.ArenaAllocator.init(testing.allocator);
-    defer arena.deinit();
-    const allocator = arena.allocator();
-
-    const short = try truncateError(allocator, "scripts[0]: Parse Error: x");
-    try testing.expectEqualStrings("scripts[0]: Parse Error: x", short);
-
-    var long_raw: [300]u8 = undefined;
-    @memset(&long_raw, 'a');
-    const long = try truncateError(allocator, &long_raw);
-    try testing.expectEqual(@as(usize, 240), long.len);
-    try testing.expectEqualStrings("...", long[237..]);
-}
-
-test "pyRound2 is banker's rounding to the hundredth" {
-    try testing.expectEqual(@as(f64, 0.12), pyRound2(0.125));
-    try testing.expectEqual(@as(f64, 0.13), pyRound2(0.126));
-    try testing.expectEqual(@as(f64, 1.0), pyRound2(1.0));
-    try testing.expectEqual(@as(f64, 0.0), pyRound2(0.004));
 }

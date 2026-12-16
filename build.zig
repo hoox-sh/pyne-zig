@@ -613,6 +613,22 @@ pub fn build(b: *std.Build) void {
     });
     const run_backend_run_tests = b.addRunArtifact(backend_run_tests);
 
+    // Backend phase 3b: POST /run/batch replay + guard/normalization tests.
+    const backend_run_batch_test_mod = b.createModule(.{
+        .root_source_file = b.path("tests/backend_run_batch_test.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "backend_app", .module = backend_app_mod },
+            .{ .name = "backend_run", .module = backend_run_mod },
+        },
+    });
+    backend_run_batch_test_mod.link_libc = true;
+    const backend_run_batch_tests = b.addTest(.{
+        .root_module = backend_run_batch_test_mod,
+    });
+    const run_backend_run_batch_tests = b.addRunArtifact(backend_run_batch_tests);
+
     // Backend OS seam tests: the entropy + clock invariants plus the
     // `backend/osal.zig` inline tests.
     const backend_osal_test_mod = b.createModule(.{
@@ -724,6 +740,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&run_backend_auth_tests.step);
     test_step.dependOn(&run_backend_rate_limit_tests.step);
     test_step.dependOn(&run_backend_run_tests.step);
+    test_step.dependOn(&run_backend_run_batch_tests.step);
     test_step.dependOn(&run_backend_osal_tests.step);
     test_step.dependOn(&run_backend_prewarm_tests.step);
     // Compile the server entry point on every `zig build test`; it is never

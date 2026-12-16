@@ -1,7 +1,10 @@
 // Copyright (C) 2026 jango-blockchained (hoox-sh)
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial
 //! `POST /run` — request validation (phase 3a-1) and interpret evaluation +
-//! response serialization (phase 3a-2).
+//! response serialization (phase 3a-2) — plus `POST /run/batch` (phase 3b):
+//! the flat `RUN_BATCH_SCHEMA` validation, the oracle's guard order, jobs
+//! normalization, and one `executeRun` per script over the shared bars,
+//! projected to the frozen `run_batch.schema.json` envelope.
 //!
 //! Validation owns the wire contract: body decoding, `RUN_SCHEMA` validation,
 //! and the inline-bar conversion to `eval.Bar`. The oracle's validator
@@ -353,7 +356,7 @@ pub fn parseRunRequest(allocator: Allocator, value: std.json.Value) Error!ParseR
 
     // The oracle rejects unexpected keys only after every schema field has
     // passed, so MISSING_FIELD/INVALID_FIELD win over UNKNOWN_FIELDS.
-    if (try unknownFields(allocator, object)) |err| return .{ .err = err };
+    if (try unknownFields(allocator, object, &schema_fields)) |err| return .{ .err = err };
 
     const data = switch (try parseBars(allocator, data_items)) {
         .ok => |bars| bars,
@@ -522,13 +525,17 @@ fn invalidField(allocator: Allocator, name: []const u8, detail: []const u8) Erro
     };
 }
 
-fn unknownFields(allocator: Allocator, object: std.json.ObjectMap) Error!?ValidationError {
+fn unknownFields(
+    allocator: Allocator,
+    object: std.json.ObjectMap,
+    schema: []const []const u8,
+) Error!?ValidationError {
     var extras: std.ArrayList([]const u8) = .empty;
     defer extras.deinit(allocator);
 
     var iterator = object.iterator();
     while (iterator.next()) |entry| {
-        if (!isSchemaField(entry.key_ptr.*)) {
+        if (!isSchemaField(schema, entry.key_ptr.*)) {
             try extras.append(allocator, entry.key_ptr.*);
         }
     }
@@ -548,8 +555,8 @@ fn unknownFields(allocator: Allocator, object: std.json.ObjectMap) Error!?Valida
     return .{ .code = .unknown_fields, .message = try message_writer.toOwnedSlice() };
 }
 
-fn isSchemaField(name: []const u8) bool {
-    for (schema_fields) |field| {
+fn isSchemaField(schema: []const []const u8, name: []const u8) bool {
+    for (schema) |field| {
         if (std.mem.eql(u8, field, name)) return true;
     }
     return false;
@@ -1854,4 +1861,526 @@ fn round3(v: f64) f64 {
 /// volatile and normalized by the contract harness.
 fn fillSecureRandom(buffer: []u8) Error!void {
     osal.fillSecureRandom(buffer) catch return error.WriteFailed;
+}
+
+// ---------------------------------------------------------------------------
+// POST /run/batch (phase 3b)
+// ---------------------------------------------------------------------------
+
+/// `RUN_BATCH_MAX_SCRIPTS` — the hard cap from the oracle.
+pub const batch_max_scripts: usize = 8;
+
+/// The `RUN_BATCH_SCHEMA` field names, in the Python dict's declaration order
+/// (same first-error-wins precedence as `RUN_SCHEMA`). The batch schema is
+/// flat: no `inputs`/`from_bar`/`to_bar`/`timeframe` — those stay per-script
+/// defaults, so sending them is `400 UNKNOWN_FIELDS`.
+pub const batch_schema_fields = [_][]const u8{
+    "scripts",
+    "data",
+    "symbol",
+    "data_source",
+    "data_options",
+    "mode",
+    "profiler",
+    "webhook_url",
+    "forward_alerts",
+    "alert_last_bar",
+    "alert_batch",
+    "libraries",
+    "timeout_seconds",
+};
+
+/// Python `str.strip()` whitespace set.
+const python_whitespace = " \t\r\n\x0b\x0c";
+
+/// Validated `POST /run/batch` body — the flat schema only. Script entries
+/// and bar cells normalize later, mirroring the oracle's route-level steps
+/// (the schema helper is flat only). Everything borrows from the parsed
+/// body, so the request arena owns the lifetime.
+pub const BatchRequest = struct {
+    scripts: []const std.json.Value,
+    data: []const std.json.Value,
+    symbol: []const u8 = "CHART",
+    data_source: []const u8 = "",
+    data_options: std.json.Value = .{ .object = .empty },
+    mode: []const u8 = "auto",
+    profiler: bool = false,
+    webhook_url: []const u8 = "",
+    forward_alerts: bool = true,
+    alert_last_bar: bool = true,
+    alert_batch: bool = true,
+    libraries: []const std.json.Value = &.{},
+    timeout_seconds: ?f64 = null,
+};
+
+pub const BatchParseResult = union(enum) {
+    ok: BatchRequest,
+    err: ValidationError,
+};
+
+/// Flat-schema validation for the batch body — the same `validate()`
+/// semantics as `parseRunRequest`, against `RUN_BATCH_SCHEMA`.
+pub fn parseBatchRequest(allocator: Allocator, value: std.json.Value) Error!BatchParseResult {
+    const object = switch (value) {
+        .object => |object| object,
+        else => return .{ .err = try invalidBody(allocator) },
+    };
+
+    // Keep this sequence in RUN_BATCH_SCHEMA declaration order. The Python
+    // validator returns the first missing/typed field error it sees.
+    const scripts = switch (try requiredList(allocator, object, "scripts")) {
+        .ok => |items| items,
+        .err => |err| return .{ .err = err },
+    };
+    const data = switch (try requiredList(allocator, object, "data")) {
+        .ok => |items| items,
+        .err => |err| return .{ .err = err },
+    };
+    const symbol = switch (try optionalString(allocator, object, "symbol", "CHART")) {
+        .ok => |text| text,
+        .err => |err| return .{ .err = err },
+    };
+    const data_source = switch (try optionalString(allocator, object, "data_source", "")) {
+        .ok => |text| text,
+        .err => |err| return .{ .err = err },
+    };
+    const data_options = switch (try optionalObject(allocator, object, "data_options")) {
+        .ok => |parsed| parsed,
+        .err => |err| return .{ .err = err },
+    };
+    const mode = switch (try optionalString(allocator, object, "mode", "auto")) {
+        .ok => |text| text,
+        .err => |err| return .{ .err = err },
+    };
+    const profiler = switch (try optionalBool(allocator, object, "profiler", false)) {
+        .ok => |flag| flag,
+        .err => |err| return .{ .err = err },
+    };
+    const webhook_url = switch (try optionalString(allocator, object, "webhook_url", "")) {
+        .ok => |text| text,
+        .err => |err| return .{ .err = err },
+    };
+    const forward_alerts = switch (try optionalBool(allocator, object, "forward_alerts", true)) {
+        .ok => |flag| flag,
+        .err => |err| return .{ .err = err },
+    };
+    const alert_last_bar = switch (try optionalBool(allocator, object, "alert_last_bar", true)) {
+        .ok => |flag| flag,
+        .err => |err| return .{ .err = err },
+    };
+    const alert_batch = switch (try optionalBool(allocator, object, "alert_batch", true)) {
+        .ok => |flag| flag,
+        .err => |err| return .{ .err = err },
+    };
+    const libraries = switch (try optionalList(allocator, object, "libraries")) {
+        .ok => |items| items,
+        .err => |err| return .{ .err = err },
+    };
+    const timeout_seconds = switch (try optionalNumber(allocator, object, "timeout_seconds")) {
+        .ok => |number| number,
+        .err => |err| return .{ .err = err },
+    };
+
+    if (try unknownFields(allocator, object, &batch_schema_fields)) |err| return .{ .err = err };
+
+    return .{ .ok = .{
+        .scripts = scripts,
+        .data = data,
+        .symbol = symbol,
+        .data_source = data_source,
+        .data_options = data_options,
+        .mode = mode,
+        .profiler = profiler,
+        .webhook_url = webhook_url,
+        .forward_alerts = forward_alerts,
+        .alert_last_bar = alert_last_bar,
+        .alert_batch = alert_batch,
+        .libraries = libraries,
+        .timeout_seconds = timeout_seconds,
+    } };
+}
+
+/// One normalized batch job — the oracle's `(sid, src)` pair.
+pub const BatchJob = struct {
+    id: []const u8,
+    script: []const u8,
+};
+
+/// A batch-level guard failure — route codes beyond the shared validator's
+/// four. `app.zig` renders these through the shared error envelope.
+pub const BatchError = struct {
+    code: []const u8,
+    message: []const u8,
+};
+
+pub const BatchResult = union(enum) {
+    err: BatchError,
+    ok: HttpResponse,
+};
+
+const JobsOutcome = union(enum) { ok: []const BatchJob, err: BatchError };
+
+/// Jobs normalization: a string entry runs as `script_{i}` (the oracle does
+/// not blank-check string entries); an object entry needs a non-blank string
+/// `script` and defaults its `id` to `script_{i}` when the `id` is missing,
+/// blank, or not a string; anything else is `INVALID_SCRIPT`. `pub` for the
+/// unit tests in `tests/backend_run_batch_test.zig` (named-module inline
+/// tests are not collected by `zig build test`).
+pub fn normalizeBatchJobs(allocator: Allocator, scripts: []const std.json.Value) Error!JobsOutcome {
+    var jobs: std.ArrayList(BatchJob) = .empty;
+    errdefer jobs.deinit(allocator);
+
+    for (scripts, 0..) |item, index| {
+        const default_id = try std.fmt.allocPrint(allocator, "script_{d}", .{index});
+        switch (item) {
+            .string => |text| {
+                try jobs.append(allocator, .{ .id = default_id, .script = text });
+            },
+            .object => |entry| {
+                const src = entry.get("script") orelse
+                    return invalidBatchScript(allocator, index, "scripts[{d}].script must be a non-empty string.");
+                if (src != .string or isPythonBlank(src.string))
+                    return invalidBatchScript(allocator, index, "scripts[{d}].script must be a non-empty string.");
+                var id: []const u8 = default_id;
+                if (entry.get("id")) |raw_id| {
+                    if (raw_id == .string and !isPythonBlank(raw_id.string)) id = raw_id.string;
+                }
+                try jobs.append(allocator, .{ .id = id, .script = src.string });
+            },
+            else => return invalidBatchScript(
+                allocator,
+                index,
+                "scripts[{d}] must be a string or object with 'script'.",
+            ),
+        }
+    }
+    return .{ .ok = try jobs.toOwnedSlice(allocator) };
+}
+
+fn invalidBatchScript(
+    allocator: Allocator,
+    index: usize,
+    comptime format: []const u8,
+) Error!JobsOutcome {
+    return .{ .err = .{
+        .code = "INVALID_SCRIPT",
+        .message = try std.fmt.allocPrint(allocator, format, .{index}),
+    } };
+}
+
+fn isPythonBlank(text: []const u8) bool {
+    return std.mem.trim(u8, text, python_whitespace).len == 0;
+}
+
+/// One projected per-script result: the oracle's 12 success keys or the
+/// sanitized `EXECUTION_ERROR` failure item.
+const BatchItem = union(enum) {
+    success: BatchSuccess,
+    failure: BatchFailure,
+};
+
+const BatchSuccess = struct {
+    id: []const u8,
+    plots: std.json.Value,
+    series: std.json.Value,
+    plot_meta: std.json.Value,
+    events: std.json.Value,
+    drawings: std.json.Value,
+    alerts: std.json.Value,
+    script_id: std.json.Value,
+    run_id: std.json.Value,
+    count: std.json.Value,
+    mode: std.json.Value,
+};
+
+const BatchFailure = struct {
+    id: []const u8,
+    message: []const u8,
+};
+
+/// `POST /run/batch` after the flat-schema validation. Guards in
+/// `_run_pine_script_batch_inner` order, then one `executeRun` per job over
+/// the shared bars; each response is parsed and projected to the frozen
+/// `run_batch.schema.json` shapes. Batch-level divergences from the oracle
+/// (none pinned by the frozen corpus):
+///
+///   * there is no inline-keys guard in the oracle's batch route, so the
+///     per-script request carries `data_options = {}` — the batch options
+///     would only feed the (absent) feed-config step, and passing them
+///     through would leak `/run`'s `INLINE_KEYS_NOT_ALLOWED`;
+///   * the shared bars are validated once against the strict frozen
+///     `run.schema.json` bar shape (the recorded `/run` boundary,
+///     generalized: a malformed bar is a clean 400, not eight identical
+///     per-script failures; the oracle's flat schema only checks the list);
+///   * `validate_free_run_bounds` is env-gated off in the oracle's frozen
+///     feature view (`free_tier_limits: false`) and stays unported, matching
+///     phase 3a;
+///   * the per-script runtime never raises in this build, so the oracle's
+///     generic `Script execution failed` branch only fires on an internally
+///     unparseable run body; `timed_out`/`alert_conditions`/`alert_forward`
+///     stay absent (no timeout budget and no delivery in this build).
+pub fn executeBatch(allocator: Allocator, request: BatchRequest, config: Config) Error!BatchResult {
+    if (request.scripts.len == 0) {
+        return .{ .err = .{
+            .code = "NO_SCRIPTS",
+            .message = "Provide a non-empty 'scripts' array.",
+        } };
+    }
+    if (request.scripts.len > batch_max_scripts) {
+        return .{ .err = .{
+            .code = "TOO_MANY_SCRIPTS",
+            .message = try std.fmt.allocPrint(
+                allocator,
+                "At most {d} scripts per batch.",
+                .{batch_max_scripts},
+            ),
+        } };
+    }
+    if (request.data.len == 0) {
+        return .{ .err = .{ .code = "NO_DATA", .message = "No 'data' provided." } };
+    }
+    if (webhookBlocked(request.webhook_url, config)) {
+        return .{ .err = .{
+            .code = "WEBHOOK_URL_BLOCKED",
+            .message = "webhook_url is invalid or blocked (private/loopback/metadata hosts are not allowed). Use a public https URL or set ALERT_WEBHOOK_ALLOW_PRIVATE=1 for private demos.",
+        } };
+    }
+    const jobs = switch (try normalizeBatchJobs(allocator, request.scripts)) {
+        .ok => |jobs| jobs,
+        .err => |failure| return .{ .err = failure },
+    };
+    if (!isPythonBlank(request.data_source)) {
+        // Fail-closed Zig-only guard: no datafeed sidecar exists yet
+        // (phase 6), so no data source can be configured.
+        return .{ .err = .{
+            .code = "DATA_SOURCE_ERROR",
+            .message = "Failed to configure data source",
+        } };
+    }
+
+    // `symbol = data.get("symbol") or "CHART"` / `mode = data.get("mode") or
+    // "auto"` — empty strings resolve to the defaults, like the oracle.
+    const symbol = if (request.symbol.len == 0) "CHART" else request.symbol;
+    const mode = if (request.mode.len == 0) "auto" else request.mode;
+    const source_label = if (!isPythonBlank(request.data_source)) request.data_source else "chart";
+
+    // The shared bars resolve once (the oracle's `resolve_request_sources`
+    // step) and every job reuses them.
+    const bars = switch (try parseBars(allocator, request.data)) {
+        .ok => |bars| bars,
+        .err => |err| return .{ .err = .{ .code = err.code.text(), .message = err.message } },
+    };
+    const libraries = switch (try parseLibraries(allocator, request.libraries)) {
+        .ok => |parsed| parsed,
+        .err => |err| return .{ .err = .{ .code = err.code.text(), .message = err.message } },
+    };
+
+    var results: std.ArrayList(BatchItem) = .empty;
+    errdefer results.deinit(allocator);
+    var ok: usize = 0;
+    for (jobs) |job| {
+        const item = try runBatchJob(allocator, job, bars, libraries, request, symbol, mode, config);
+        if (item == .success) ok += 1;
+        try results.append(allocator, item);
+    }
+
+    const total = results.items.len;
+    var aw: std.Io.Writer.Allocating = .init(allocator);
+    errdefer aw.deinit();
+    var js: std.json.Stringify = .{ .writer = &aw.writer };
+
+    // Key order mirrors the oracle: status, results, count, ok, data_source.
+    try js.beginObject();
+    try js.objectField("status");
+    try js.write(if (ok == total) "success" else "partial");
+    try js.objectField("results");
+    try js.beginArray();
+    for (results.items) |item| try writeBatchItem(&js, item);
+    try js.endArray();
+    try js.objectField("count");
+    try js.write(@as(u64, total));
+    try js.objectField("ok");
+    try js.write(@as(u64, ok));
+    try js.objectField("data_source");
+    try js.write(source_label);
+    try js.endObject();
+
+    return .{ .ok = .{ .status = .ok, .body = try aw.toOwnedSlice() } };
+}
+
+fn runBatchJob(
+    allocator: Allocator,
+    job: BatchJob,
+    bars: []BarIn,
+    libraries: []Library,
+    request: BatchRequest,
+    symbol: []const u8,
+    mode: []const u8,
+    config: Config,
+) Error!BatchItem {
+    const per_script = RunRequest{
+        .script = job.script,
+        .data = bars,
+        .symbol = symbol,
+        .data_source = request.data_source,
+        .data_options = .{ .object = .empty },
+        .mode = mode,
+        .inputs = .{ .object = .empty },
+        .profiler = request.profiler,
+        .webhook_url = request.webhook_url,
+        .forward_alerts = request.forward_alerts,
+        .alert_last_bar = request.alert_last_bar,
+        .alert_batch = request.alert_batch,
+        .libraries = libraries,
+        .timeout_seconds = request.timeout_seconds,
+    };
+    const response = try executeRun(allocator, per_script, config);
+
+    // Parse-and-project — the oracle keeps 12 keys of the runtime result
+    // (`result.get(key, default)`), never the full REST envelope.
+    const value = std.json.parseFromSliceLeaky(std.json.Value, allocator, response.body, .{}) catch
+        return .{ .failure = .{ .id = job.id, .message = "Script execution failed" } };
+    const object = switch (value) {
+        .object => |object| object,
+        else => return .{ .failure = .{ .id = job.id, .message = "Script execution failed" } },
+    };
+    const status = object.get("status");
+    if (status != null and status.? == .string and std.mem.eql(u8, status.?.string, "success")) {
+        return .{ .success = .{
+            .id = job.id,
+            .plots = object.get("plots") orelse try emptyJsonArray(allocator),
+            .series = object.get("series") orelse .{ .object = .empty },
+            .plot_meta = object.get("plot_meta") orelse .{ .object = .empty },
+            .events = object.get("events") orelse try emptyJsonArray(allocator),
+            .drawings = object.get("drawings") orelse try emptyJsonArray(allocator),
+            .alerts = object.get("alerts") orelse try emptyJsonArray(allocator),
+            .script_id = object.get("script_id") orelse .{ .string = "" },
+            .run_id = object.get("run_id") orelse .{ .string = "" },
+            .count = object.get("count") orelse .{ .integer = 0 },
+            .mode = object.get("mode") orelse .{ .string = mode },
+        } };
+    }
+
+    // Per-script isolation: any failure collapses to `EXECUTION_ERROR` with
+    // a sanitized message — the batch never leaks per-script codes like
+    // `NO_SCRIPT`/`NO_DATA`/`INVALID_*`.
+    const message = try sanitizeBatchError(allocator, plainString(object.get("message")));
+    return .{ .failure = .{ .id = job.id, .message = message } };
+}
+
+fn writeBatchItem(js: *std.json.Stringify, item: BatchItem) Error!void {
+    try js.beginObject();
+    switch (item) {
+        .success => |success| {
+            // The oracle's insertion order: id, status, plots, series,
+            // plot_meta, events, drawings, alerts, script_id, run_id,
+            // count, mode — exactly these 12 keys.
+            try js.objectField("id");
+            try js.write(success.id);
+            try js.objectField("status");
+            try js.write("success");
+            try js.objectField("plots");
+            try js.write(success.plots);
+            try js.objectField("series");
+            try js.write(success.series);
+            try js.objectField("plot_meta");
+            try js.write(success.plot_meta);
+            try js.objectField("events");
+            try js.write(success.events);
+            try js.objectField("drawings");
+            try js.write(success.drawings);
+            try js.objectField("alerts");
+            try js.write(success.alerts);
+            try js.objectField("script_id");
+            try js.write(success.script_id);
+            try js.objectField("run_id");
+            try js.write(success.run_id);
+            try js.objectField("count");
+            try js.write(success.count);
+            try js.objectField("mode");
+            try js.write(success.mode);
+        },
+        .failure => |failure| {
+            try js.objectField("id");
+            try js.write(failure.id);
+            try js.objectField("status");
+            try js.write("error");
+            try js.objectField("code");
+            try js.write("EXECUTION_ERROR");
+            try js.objectField("message");
+            try js.write(failure.message);
+        },
+    }
+    try js.endObject();
+}
+
+fn emptyJsonArray(allocator: Allocator) Allocator.Error!std.json.Value {
+    return .{ .array = std.json.Array.init(allocator) };
+}
+
+/// `_MAX_ERROR_MSG_LEN` from the oracle.
+const max_batch_error_len: usize = 500;
+
+/// `_sanitize_error_for_response`: one-line client error — drop traceback
+/// frames and internal `.py`-path lines (keeping the last survivor), cap at
+/// 500 bytes + "...", and fall back to the oracle's generic text. `pub` for
+/// the unit tests in `tests/backend_run_batch_test.zig`.
+pub fn sanitizeBatchError(allocator: Allocator, raw: []const u8) Error![]const u8 {
+    var last: []const u8 = "";
+    var iterator = std.mem.splitScalar(u8, raw, '\n');
+    while (iterator.next()) |line| {
+        const s = std.mem.trim(u8, line, python_whitespace);
+        if (s.len == 0) continue;
+        if (isTracePrefix(s) or isInternalPathLine(s)) continue;
+        last = s;
+    }
+    if (last.len == 0) return allocator.dupe(u8, "An error occurred");
+    if (last.len <= max_batch_error_len) return allocator.dupe(u8, last);
+    const out = try allocator.alloc(u8, max_batch_error_len + 3);
+    @memcpy(out[0..max_batch_error_len], last[0..max_batch_error_len]);
+    @memcpy(out[max_batch_error_len..], "...");
+    return out;
+}
+
+fn isTracePrefix(line: []const u8) bool {
+    const prefixes = [_][]const u8{
+        "Traceback ",
+        "File ",
+        "During handling of",
+        "The above exception",
+    };
+    for (prefixes) |prefix| {
+        if (std.mem.startsWith(u8, line, prefix)) return true;
+    }
+    return false;
+}
+
+/// `_INTERNAL_PATH_RE` approximation: a `.py` filename preceded by a path
+/// separator with only filename characters in between (e.g. `/x/y.py` or
+/// `File "/x/y.py", line 3`). The engine's own diagnostics never carry
+/// source paths, so in practice the filter passes them through.
+fn isInternalPathLine(line: []const u8) bool {
+    var rest = line;
+    if (std.mem.startsWith(u8, rest, "File \"")) rest = rest[6..];
+    var index: usize = 0;
+    while (std.mem.indexOfScalarPos(u8, rest, index, '/')) |separator| {
+        if (pathRunEndsPy(rest[separator + 1 ..])) return true;
+        index = separator + 1;
+    }
+    index = 0;
+    while (std.mem.indexOfScalarPos(u8, rest, index, '\\')) |separator| {
+        if (pathRunEndsPy(rest[separator + 1 ..])) return true;
+        index = separator + 1;
+    }
+    return false;
+}
+
+fn pathRunEndsPy(after: []const u8) bool {
+    var end: usize = 0;
+    while (end < after.len and isPathWordChar(after[end])) end += 1;
+    return end >= 3 and std.mem.eql(u8, after[end - 3 .. end], ".py");
+}
+
+fn isPathWordChar(c: u8) bool {
+    return std.ascii.isAlphanumeric(c) or c == '_' or c == '.' or c == '-';
 }

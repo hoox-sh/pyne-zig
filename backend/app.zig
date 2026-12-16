@@ -14,6 +14,10 @@
 //! Phase 3a-1 adds `POST /run` request validation (`backend/run.zig`); phase
 //! 3a-2 completes the route with interpret evaluation and the frozen
 //! `run.schema.json` response envelope (`run.executeRun`).
+//! Phase 3b adds `POST /run/batch` (`run.parseBatchRequest` +
+//! `run.executeBatch`): the flat `RUN_BATCH_SCHEMA`, the oracle's guard
+//! order, and one `executeRun` per script over the shared bars, projected to
+//! the frozen `run_batch.schema.json` envelope.
 //! Phase 3c adds `POST /compile/prewarm` (`backend/prewarm.zig`): a manual
 //! unvalidated body, per-script parse isolation, and the oracle's
 //! `prewarm_scripts` result keys.
@@ -141,6 +145,11 @@ pub fn handleRequestWithConfig(
         return handleRun(allocator, req, request_id, cors, config);
     }
 
+    if (std.mem.eql(u8, path, "/run/batch")) {
+        if (req.method != .POST) return methodNotAllowed(allocator, request_id, cors, "POST, OPTIONS");
+        return handleBatch(allocator, req, request_id, cors, config);
+    }
+
     if (std.mem.eql(u8, path, "/compile/prewarm")) {
         if (req.method != .POST) return methodNotAllowed(allocator, request_id, cors, "POST, OPTIONS");
         return handlePrewarm(allocator, req, request_id, cors);
@@ -249,6 +258,67 @@ fn handleRun(
         .ok => |request| {
             const parsed = try run_routes.executeRun(allocator, request, config.run);
             return jsonResponse(allocator, parsed.status, parsed.body, request_id, cors);
+        },
+    }
+}
+
+/// Phase 3b `POST /run/batch`: flat `RUN_BATCH_SCHEMA` validation, the
+/// oracle's guard order, and per-script `executeRun` projection.
+fn handleBatch(
+    allocator: Allocator,
+    req: Request,
+    request_id: []const u8,
+    cors: []const Header,
+    config: Config,
+) Error!Response {
+    const content_type = findHeader(req.headers, "content-type");
+    const body = try run_routes.parseBody(allocator, req.body, content_type);
+
+    // Same decode convention as `/run`: absent/falsy bodies decode as `{}`
+    // (the schema reports the missing field) and a truthy non-object is
+    // `400 INVALID_BODY` (`validate()`'s `isinstance(body, dict)` check).
+    const value: std.json.Value = switch (body) {
+        .empty => .{ .object = .empty },
+        .object => |object| .{ .object = object },
+        .invalid => return errorResponse(
+            allocator,
+            .bad_request,
+            "INVALID_BODY",
+            "Request body must be a JSON object.",
+            request_id,
+            cors,
+        ),
+    };
+
+    const parsed = try run_routes.parseBatchRequest(allocator, value);
+    switch (parsed) {
+        .err => |validation| return errorResponse(
+            allocator,
+            .bad_request,
+            validation.code.text(),
+            validation.message,
+            request_id,
+            cors,
+        ),
+        .ok => |request| {
+            const result = try run_routes.executeBatch(allocator, request, config.run);
+            switch (result) {
+                .err => |failure| return errorResponse(
+                    allocator,
+                    .bad_request,
+                    failure.code,
+                    failure.message,
+                    request_id,
+                    cors,
+                ),
+                .ok => |response| return jsonResponse(
+                    allocator,
+                    response.status,
+                    response.body,
+                    request_id,
+                    cors,
+                ),
+            }
         },
     }
 }
@@ -459,6 +529,7 @@ fn isKnownPath(path: []const u8) bool {
     return isHealthPath(path) or
         std.mem.eql(u8, path, "/stats") or
         std.mem.eql(u8, path, "/run") or
+        std.mem.eql(u8, path, "/run/batch") or
         std.mem.eql(u8, path, "/compile/prewarm") or
         std.mem.eql(u8, path, "/auth/create_key") or
         std.mem.eql(u8, path, "/auth/usage") or

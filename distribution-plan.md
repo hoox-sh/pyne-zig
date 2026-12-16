@@ -1,10 +1,11 @@
 # Distribution plan — pyne-zig
 
-**Status:** plan + scaffolding implemented (2026-12-14). The CI, release,
-container, and packaging files referenced here exist in this tree and are
-gated on `./scripts/verify.sh`. Everything that **publishes** — the first
-push to `github.com/hoox-sh/pyne-zig`, any `v*` tag, any registry push —
-stays owner-gated and has not been done.
+**Status:** plan + scaffolding implemented (2026-12-14) — **owner go given
+(2026-12-15):** remote `https://github.com/hoox-sh/pyne-zig.git` added,
+full history pushed to `main`, `v0.2.0` tagged and published (GitHub
+Release + ghcr image; executed 2026-12-16). Execution record at the bottom.
+Publishing steps that remain owner-gated (tap/bucket/AUR creation, code
+signing) are listed under "Decision needed from owner".
 **Date:** 2026-12-14 · **Author:** engineering seat (oo-spec-2)
 **Where this lives:** repo root, next to `LICENSING.md` (same convention as
 `pyne-ts/distribution-plan.md`). Owner may move it.
@@ -13,9 +14,10 @@ stays owner-gated and has not been done.
 
 What exists today, with the probe results that shape the plan:
 
-- **No remote.** The repository is local-only; `github.com/hoox-sh/pyne-zig`
-  exists (public, description/homepage/topics set 2026-12-13) but has never
-  received a push. No CI can run until the owner pushes.
+- **No remote.** The repository was local-only until **2026-12-15**, when
+  the owner ordered the first push (`https://github.com/hoox-sh/pyne-zig.git`;
+  the GitHub side existed since 2026-12-13, public, description/homepage/topics
+  set, empty). Pushed as `main`, full history, per decision 1 below.
 - **Artifacts the build produces:** `pyne-backend` (the HTTP/WS engine
   service; the only shippable binary) and `pyne-bench` (internal benchmark
   harness — not shipped, same policy as pyne-rust). The engine itself is a
@@ -145,9 +147,14 @@ Both copy the pyne-ts patterns with the pyne-zig specifics:
    push the full history, **no tags** — the local `v0.1.0` tag stays
    unpushed so `release.yml` stays inert. Applied after the checker's review
    verdict on the distribution card.
-2. **First release tag** — approve cutting a `v*` tag (0.1.0 is already
-   tagged locally; the release workflow wants the *next* one, e.g. `v0.2.0`
-   after the backend milestones land).
+2. **First release tag** — **DECIDED (2026-12-15): approved — `v0.2.0`.**
+   Owner order (chat, 2026-12-15): "add remote and check full ci and
+   workflows and create a distribution plan and push tag publish". The
+   release workflow got the *next* tag after 0.1.0, which is `v0.2.0`
+   (backend phases 0–3a + portability + the pipeline itself are in it);
+   the local `v0.1.0` stays unpushed per decision 1. `build.zig.zon`
+   bumped to `0.2.0` in the same change so the nfpm packages and the ghcr
+   image tag match the release tag.
 3. **Windows in the release matrix** — it ships build-verified only; confirm
    keeping it after the first windows-latest CI run reports.
 4. **Tap/bucket/AUR creation** — all three drafts wait on real asset hashes;
@@ -169,6 +176,12 @@ Both copy the pyne-ts patterns with the pyne-zig specifics:
 
 ## What this plan deliberately did not do
 
-Push to the remote, cut a tag, publish a release, push an image to ghcr.io,
+~~Push to the remote, cut a tag, publish a release, push an image to ghcr.io,
 create a Homebrew tap / Scoop bucket / AUR package, or sign anything. All of
-those are owner actions recorded above.
+those are owner actions recorded above.~~
+
+**Superseded (2026-12-15):** the owner ordered the push, the `v0.2.0` tag,
+and the publish (chat, same day) — executed with this plan. Still owner-gated
+and deliberately not done: Homebrew tap / Scoop bucket / AUR package creation
+(all three drafts wait on real asset hashes and an explicit owner order) and
+code signing / notarization (paid certificates, rejected for now).

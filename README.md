@@ -9,7 +9,7 @@ Zig implementation of the **PYNE Pine Script v6 toolchain**: lexer → parser �
 AST → unparser → evaluator → IR/VM, plus the `pyne-backend` HTTP/WS engine
 service.
 
-**0.1.0** · module `pyne` · unpublished
+**0.2.0** · module `pyne` · [releases](https://github.com/hoox-sh/pyne-zig/releases) + `ghcr.io/hoox-sh/pyne-zig`
 
 <div align="center">
 
@@ -34,6 +34,13 @@ pyne-zig is the **Zig engine** member of the [PYNE](https://github.com/hoox-sh/p
 
 ## Status
 
+- **0.2.0 (tagged v0.2.0, 2026-12-16).** First published release: the
+  `pyne-backend` HTTP/WS engine service — SQLite key store, auth + rate
+  limiting, `POST /run` interpret — with the full distribution pipeline:
+  GitHub Release binaries (7 targets), `.deb`/`.rpm`, and the multi-arch
+  `ghcr.io/hoox-sh/pyne-zig` image. Cross-target portability landed with it
+  (`backend/osal.zig` seam, `SQLITE_TRANSIENT` bit-copy, Windows accept
+  loop). Channel mechanics and gates: [`distribution-plan.md`](distribution-plan.md).
 - **0.1.0 (tagged v0.1.0, 2026-12-04).** Registry complete: **942 / 942** PYNE
   0.7.6 registered builtins implemented, **0** missing, **0** stubs, **0**
   out-of-scope. The smoke corpus was **waived by the owner for 0.1.0**
@@ -61,9 +68,9 @@ pyne-zig is the **Zig engine** member of the [PYNE](https://github.com/hoox-sh/p
 | Channel                 | Install                                                                                     | Status                                    |
 | ----------------------- | ------------------------------------------------------------------------------------------- | ----------------------------------------- |
 | Build from source      | `zig build backend -Doptimize=ReleaseSafe` (Zig **0.17.1**)                                 | ✅ works today                             |
-| GitHub Release tarballs | linux x64/arm64 (gnu + **musl static**) · darwin x64/arm64 · windows x64                     | ✅ wired, ships on the next `v*` tag       |
-| `.deb` / `.rpm`        | `sudo dpkg -i pyne-backend_<v>_amd64.deb` · `sudo rpm -i --nosignature pyne-backend-*.rpm`   | ✅ wired (nfpm), ships with the releases   |
-| Container image        | `docker run --rm -p 8080:8080 ghcr.io/hoox-sh/pyne-zig`                                     | ✅ wired (`FROM scratch`, musl-static)     |
+| GitHub Release tarballs | linux x64/arm64 (gnu + **musl static**) · darwin x64/arm64 · windows x64                     | ✅ live — [v0.2.0](https://github.com/hoox-sh/pyne-zig/releases/tag/v0.2.0) |
+| `.deb` / `.rpm`        | `sudo dpkg -i pyne-backend_<v>_amd64.deb` · `sudo rpm -i --nosignature pyne-backend-*.rpm`   | ✅ live — release assets (nfpm)            |
+| Container image        | `docker run --rm -p 8080:8080 ghcr.io/hoox-sh/pyne-zig`                                     | ✅ live (`FROM scratch`, musl-static)     |
 | Zig module dependency   | `build.zig.zon` URL + hash from the release source archive                                  | ✅ documented (no central Zig registry)    |
 | Homebrew / Scoop / AUR | `packaging/` drafts — tap/bucket/AUR creation is owner-gated                                 | 📝 draft                                  |
 
@@ -139,4 +146,4 @@ Satellites: [PyneTS](https://github.com/hoox-sh/pyne-ts), [pyne-worker](https://
 
 Educational and research use. Trading involves substantial risk of loss. This is not financial advice.
 
-_Pine Script™_ and _TradingView®_ are trademarks of [TradingView, Inc.](https://www.tradingview.com/); _Cloudflare®_ is a trademark of Cloudflare, Inc. pyne-zig is an independent, unofficial implementation. It is not affiliated with, authorized by, sponsored by, or endorsed by TradingView, Inc. or Cloudflare, Inc.
+_Pine Script™_                                                                                                                                                                                                                                                                                                                

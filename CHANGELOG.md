@@ -8,6 +8,60 @@ All notable changes to pyne-zig are documented here.
 
 - Initialized the OpenOrchestrate team, hooks, and knowledge bundle.
 
+## [0.2.0] — 2026-12-16 (tagged v0.2.0)
+
+The 0.2.0 backend release: the `pyne-backend` HTTP/WS engine service ships,
+and with it the first published distribution — GitHub Release binaries for
+seven targets, `.deb`/`.rpm` packages, and a static multi-arch container
+image on `ghcr.io/hoox-sh/pyne-zig`. The annotated **`v0.2.0`** tag marks
+the release commit. The local `v0.1.0` engine tag stays unpushed
+(`distribution-plan.md` decision 1); `v0.2.0` is the first public release.
+
+### Added
+
+- **HTTP/WS skeleton (backend phase 1)** — the `pyne-backend` binary on
+  `std.http.Server`: shared error envelope, 404/405 routing, CORS, body cap
+  and request id, plus the WebSocket handshake and frame loop over the
+  in-memory transport. Everything is gated against the frozen phase-0
+  Python contract corpus (**50 / 50** route rules, 126 cases, deterministic
+  `--twice`).
+- **SQLite + auth (backend phase 2)** — vendored SQLite 3.55.0 amalgamation
+  (SHA3-256 verified), thin DB layer (WAL, `synchronous=NORMAL`), the
+  PBKDF2-HMAC-SHA256 API-key store (`pyn_v2_` minting, legacy `pyn_`
+  fallback, tier limits, usage counters), the auth routes
+  (`POST /auth/create_key`, `GET /auth/usage`, `POST /auth/validate`), and
+  the sliding-window per-IP rate limiter (30 req / 60 s default;
+  `AUTH_RATE_LIMIT` / `AUTH_RATE_WINDOW_SEC`).
+- **Run plane (backend phase 3a)** — `POST /run` interpret with the oracle
+  error codes (`UNKNOWN_FIELDS`, `MISSING_FIELD`, `INVALID_FIELD`,
+  `INVALID_BODY`, `SCRIPT_ERROR`), inline bars → `eval.Bar`, and
+  `EvalOutput` serialization against the frozen run-response schema.
+- **Cross-target portability** — `backend/osal.zig`, the per-OS seam
+  (entropy: `getrandom` / `arc4random_buf` / `RtlGenRandom`; clocks:
+  `CLOCK_MONOTONIC` / `CLOCK_REALTIME` vs QPC + `GetSystemTimeAsFileTime`),
+  the `SQLITE_TRANSIENT` bit-copy for ARM-aligned function pointers, and
+  the Windows accept loop. All seven targets build `ReleaseSafe`: linux
+  gnu/musl (x64, arm64), darwin (x64, arm64), windows-x64; both musl builds
+  are fully static.
+- **Distribution pipeline** — `ci.yml` (fmt, debug + ReleaseSafe suites, the
+  five parity artifacts against `hoox-pyne==0.7.6`, live backend smoke, the
+  7-target cross matrix, native macOS + Windows jobs), `release.yml`
+  (`v*`-tag-gated: seven staged archives with `LICENSE` + `NOTICE` +
+  `SOURCE.txt`, nfpm `.deb`/`.rpm`, `SHA256SUMS`, Sigstore build
+  provenance), `Dockerfile` + `docker.yml` (musl-static `FROM scratch`
+  image, multi-arch push to `ghcr.io/hoox-sh/pyne-zig` on `v*`), packaging
+  drafts for Homebrew / Scoop / AUR, Dependabot, and the issue/PR templates.
+  The plan of record is [`distribution-plan.md`](distribution-plan.md).
+
+### Verification
+
+- `zig build test` and `zig build test -Doptimize=ReleaseSafe`: **416 / 416**
+  tests, **70 / 70** build steps.
+- `python3 scripts/parity_manifest.py --check`: `implemented=942 missing=0`.
+- All seven cross targets build:
+  `zig build backend -Dtarget=… -Doptimize=ReleaseSafe` (exit 0).
+- `./scripts/verify.sh all`: exit 0.
+
 ## [0.1.0] — 2026-12-04 (tagged v0.1.0)
 
 The 0.1.0 engine port: a Zig implementation of the PYNE Pine Script v6

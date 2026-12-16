@@ -479,6 +479,18 @@ pub fn build(b: *std.Build) void {
     });
     backend_prewarm_mod.link_libc = true;
 
+    // Backend phase 3e: WS /ws/run — the JSON frame protocol over the
+    // phase-1 ws transport, reusing the 3a run path.
+    const backend_ws_run_mod = b.createModule(.{
+        .root_source_file = b.path("backend/ws_run.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "backend_ws", .module = backend_ws_mod },
+            .{ .name = "backend_run", .module = backend_run_mod },
+        },
+    });
+
     const backend_key_store_test_mod = b.createModule(.{
         .root_source_file = b.path("tests/backend_key_store_test.zig"),
         .target = target,
@@ -531,6 +543,8 @@ pub fn build(b: *std.Build) void {
             .{ .name = "backend_db", .module = backend_db_mod },
             .{ .name = "backend_key_store", .module = backend_key_store_mod },
             .{ .name = "backend_rate_limit", .module = backend_rate_limit_mod },
+            .{ .name = "backend_ws", .module = backend_ws_mod },
+            .{ .name = "backend_ws_run", .module = backend_ws_run_mod },
         },
     });
     // SQLite (and libc) arrive transitively through `backend_db`; adding the
@@ -661,6 +675,24 @@ pub fn build(b: *std.Build) void {
     });
     const run_backend_prewarm_tests = b.addRunArtifact(backend_prewarm_tests);
 
+    // Backend phase 3e: WS /ws/run frozen-transcript replay + unit tests.
+    const backend_ws_run_test_mod = b.createModule(.{
+        .root_source_file = b.path("tests/backend_ws_run_test.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "backend_ws", .module = backend_ws_mod },
+            .{ .name = "backend_ws_run", .module = backend_ws_run_mod },
+            .{ .name = "backend_app", .module = backend_app_mod },
+            .{ .name = "backend_run", .module = backend_run_mod },
+        },
+    });
+    backend_ws_run_test_mod.link_libc = true;
+    const backend_ws_run_tests = b.addTest(.{
+        .root_module = backend_ws_run_test_mod,
+    });
+    const run_backend_ws_run_tests = b.addRunArtifact(backend_ws_run_tests);
+
     // Corpus benchmark runner (mirrors the Rust `pyne-bench` surface).
     // `zig build bench` installs `zig-out/bin/pyne-bench`; pass `-Dcorpus=…`
     // and `-Dbars=…` to run it in the same step. The binary takes the full
@@ -743,6 +775,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&run_backend_run_batch_tests.step);
     test_step.dependOn(&run_backend_osal_tests.step);
     test_step.dependOn(&run_backend_prewarm_tests.step);
+    test_step.dependOn(&run_backend_ws_run_tests.step);
     // Compile the server entry point on every `zig build test`; it is never
     // started by the test step.
     test_step.dependOn(&install_backend.step);

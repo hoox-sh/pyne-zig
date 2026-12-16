@@ -12,6 +12,9 @@
 //! resolved per request with `X-Real-IP`, then the rightmost
 //! `X-Forwarded-For` hop, then the socket peer. Tests never start this server;
 //! they call `app.handleRequest` and `ws` over an in-memory transport.
+//! Phase 3e upgrades `GET /ws/run` in place via
+//! `std.http.Server.Request.respondWebSocket` and runs the phase-3e
+//! `backend/ws_run.zig` frame loop over the same connection.
 
 const std = @import("std");
 const builtin = @import("builtin");
@@ -19,6 +22,8 @@ const app = @import("app");
 const db = @import("backend_db");
 const key_store = @import("backend_key_store");
 const rate_limit = @import("backend_rate_limit");
+const ws = @import("backend_ws");
+const ws_run = @import("backend_ws_run");
 
 const default_addr = "127.0.0.1:8080";
 const default_key_store_path = "/data/api_keys.db";
@@ -237,6 +242,31 @@ fn respond(
         });
     }
 
+    // Phase 3e live wiring: `WS /ws/run` upgrades in place over the same
+    // connection (`std.http.Server.Request.respondWebSocket` computes the
+    // RFC 6455 accept and hands back the raw reader/writer, which the
+    // `ws.Transport` vtable adapts). A non-upgrade `GET /ws/run` falls
+    // through to the pure handler (the oracle's flask-sock wrapper crashes
+    // into a Flask HTML 500 there; the 404 is a documented divergence).
+    if (method == .GET and std.mem.eql(u8, requestPath(target), "/ws/run")) {
+        if (ws.validateUpgrade(method, headers.items) catch null) |upgrade_key| {
+            var websocket = request.respondWebSocket(.{ .key = upgrade_key }) catch
+                return false;
+            try websocket.output.flush();
+            var transport = HttpWsTransport{
+                .input = websocket.input,
+                .output = websocket.output,
+            };
+            try ws_run.serveRun(
+                allocator,
+                transport.transport(),
+                ws.max_message_bytes,
+                config.run,
+            );
+            return false;
+        }
+    }
+
     var body: []const u8 = &.{};
     if ((request.head.content_length orelse 0) > 0 or request.head.transfer_encoding != .none) {
         var body_buffer: [4 * 1024]u8 = undefined;
@@ -292,6 +322,42 @@ fn respond(
         .extra_headers = response.headers,
     });
     return keep_alive;
+}
+
+/// Adapts the upgraded connection's `std.Io.Reader`/`std.Io.Writer` (the
+/// `respondWebSocket` result) to the phase-1 `ws.Transport` vtable, so the
+/// pure `serveRun` loop drives the live socket. Writes flush per call —
+/// each WS frame must reach the peer before the next frame is read.
+const HttpWsTransport = struct {
+    input: *std.Io.Reader,
+    output: *std.Io.Writer,
+
+    fn read(ctx: *anyopaque, buffer: []u8) anyerror!usize {
+        const self: *HttpWsTransport = @ptrCast(@alignCast(ctx));
+        return self.input.readSliceShort(buffer);
+    }
+
+    fn writeAll(ctx: *anyopaque, bytes: []const u8) anyerror!void {
+        const self: *HttpWsTransport = @ptrCast(@alignCast(ctx));
+        try self.output.writeAll(bytes);
+        try self.output.flush();
+    }
+
+    fn transport(self: *HttpWsTransport) ws.Transport {
+        return .{
+            .ctx = self,
+            .vtable = &.{
+                .read = read,
+                .writeAll = writeAll,
+            },
+        };
+    }
+};
+
+/// Request target without the query string (the same split `app.zig` uses).
+fn requestPath(target: []const u8) []const u8 {
+    const end = std.mem.indexOfScalar(u8, target, '?') orelse target.len;
+    return target[0..end];
 }
 
 /// Socket peer as an IP literal (no port), or `"unknown"` when the address

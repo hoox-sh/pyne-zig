@@ -108,7 +108,7 @@ Mirrors the local `./scripts/verify.sh` plus what a runner adds:
   interpret round-trip, then shuts it down
 - **cross-build matrix (ubuntu-latest)** — all 7 targets, `ReleaseSafe`,
   compile gate
-- **test (macos-14, arm64)** — native `zig build test` + backend smoke: the
+- **test (macos-latest, arm64)** — native `zig build test` + backend smoke: the
   real darwin-arm64 runtime proof
 - **test (windows-latest)** — native `zig build test` + backend smoke: the
   Windows runtime proof this plan could not produce locally; expected green

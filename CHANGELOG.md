@@ -7,6 +7,36 @@ All notable changes to pyne-zig are documented here.
 ### Added
 
 - Initialized the OpenOrchestrate team, hooks, and knowledge bundle.
+- **Backend phase 3 — the core run plane is complete.** `POST /run/batch`
+  (max 8 scripts, per-script `EXECUTION_ERROR` sanitization, exactly-12-key
+  success items); `POST /optimize` — the full `run_study` port with a
+  bit-exact CPython 3.14 MT19937 (seed 7 reproduces the frozen case's
+  params), random/grid/TPE samplers, walk-forward validation, and the
+  strategy-stats pairing; `POST /compile/prewarm` (manual body, cap 16,
+  per-script parse isolation); `WS /ws/run` (the frozen 8-frame
+  transcript, result frame ≡ the REST `/run` envelope, live upgrade wired);
+  and the owner-approved cooperative fuel budget — bar iterations +
+  dispatches, checked at the two cooperative points both engine surfaces
+  share, answering `504` + `timed_out` on exhaustion (the recorded
+  divergence from the oracle's 500), with `PYNE_RUN_TIMEOUT` /
+  `PYNE_RUN_TIMEOUT_MAX` envs.
+- **Packaging channels live:** `hoox-sh/homebrew-tap` and
+  `hoox-sh/scoop-bucket` published with the v0.2.0 hashes (checker-verified
+  against the release `SHA256SUMS`); the AUR `PKGBUILD` finalized pending
+  an owner AUR account.
+- **Zig module dependency channel verified:** the release gained the
+  deterministic `pyne-zig-0.2.0-source.tar.gz` (a `git archive` of the
+  signed tag; GitHub's auto-archives are not byte-stable) and a consumer
+  proven end-to-end — fetch, compile, `import pyne`.
+- Workflow dependency bumps (docker actions, `download-artifact@v8`,
+  `action-gh-release@v3`) — release dry run proven on the new versions.
+
+### Fixed
+
+- `zig build test` never collected inline tests from named modules (root
+  files only) — the phase-3c prewarm unit tests were silently not running;
+  they moved into the suite where they execute (and the same audit applied
+  everywhere else).
 
 ## [0.2.0] — 2026-12-16 (tagged v0.2.0)
 

@@ -1,9 +1,5 @@
-# DRAFT — not published. This file belongs in hoox-sh/homebrew-tap as
-# Formula/pyne-backend.rb once the owner creates that tap and the first
-# binaries are released. Do not copy to a live tap until every
-# TODO_SHA256 below is replaced from the release's SHA256SUMS.
-#
-# Bumping: see ../UPDATING.md.
+# pyne-backend 0.2.0 — published 2026-12-16 from the v0.2.0 release
+# (hashes from the release's SHA256SUMS). Bumping: see ../UPDATING.md.
 
 class PyneBackend < Formula
   desc "pyne-backend — Zig HTTP/WS engine service for the PYNE Pine Script v6 toolchain"
@@ -14,22 +10,22 @@ class PyneBackend < Formula
   on_macos do
     on_arm do
       url "https://github.com/hoox-sh/pyne-zig/releases/download/v#{version}/pyne-backend-darwin-arm64.tar.gz"
-      sha256 "TODO_SHA256_pyne-backend-darwin-arm64.tar.gz"
+      sha256 "af0c07338fc5a8e902b43fe755bc9e08f20a3297da6b5a86d87292da2877a0bf"
     end
     on_intel do
       url "https://github.com/hoox-sh/pyne-zig/releases/download/v#{version}/pyne-backend-darwin-x64.tar.gz"
-      sha256 "TODO_SHA256_pyne-backend-darwin-x64.tar.gz"
+      sha256 "403e24d85450be61b5dd26758e5ae146040927709f82ae8a3c9f7f16aa172cdc"
     end
   end
 
   on_linux do
     on_intel do
       url "https://github.com/hoox-sh/pyne-zig/releases/download/v#{version}/pyne-backend-linux-x64.tar.gz"
-      sha256 "TODO_SHA256_pyne-backend-linux-x64.tar.gz"
+      sha256 "8c4a49a09fb10e8d7be52eb25f4784d1751dc43386964737a01553c071c132f7"
     end
     on_arm do
       url "https://github.com/hoox-sh/pyne-zig/releases/download/v#{version}/pyne-backend-linux-arm64.tar.gz"
-      sha256 "TODO_SHA256_pyne-backend-linux-arm64.tar.gz"
+      sha256 "4fd953323b29679a94b17b9b3fb4de9cab57056372dcf9e9f5454ac4bbcc5784"
     end
   end
 

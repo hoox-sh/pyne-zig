@@ -495,7 +495,7 @@ harness every later phase reuses.
 
 ### Phase 3 — Core run plane
 
-**Status: 3a complete (2026-12-12); batch/optimize/prewarm/WS pending.**
+**Status: 3a complete (2026-12-12); 3c complete (2026-12-16); batch/optimize/WS + budget pending.**
 `POST /run` interpret is fully wired: schema validation (3a-1) plus guard
 ordering, mode dispatch, engine evaluation, plot packaging and the frozen
 `run.schema.json` envelope (3a-2). Both frozen `/run` corpus cases replay
@@ -555,6 +555,12 @@ placeholders).
 - **Gates:** `zig build test` green (68/68 steps; the `/run` test binary alone
   is 33 cases), ReleaseSafe green, `./scripts/verify.sh` exit 0, manifest
   942/942.
+
+**3c evidence (2026-12-16):**
+
+- **Prewarm route:** `backend/prewarm.zig` — manual unvalidated body per the oracle (`scripts` list of strings or `{script}` objects, hard cap 16, silent drops of blank/malformed entries); warm path = parser canary (`//@version=6` indicator probe) + one builtin registration + per-script parse; result keys in oracle order (`has_numba`/`parser_warmed`/`builtins_warmed` true, `disk_cache_enabled` true, `disk_cache_dir` the `/health` shim path, per-call `source_entries`/`ir_entries`, `scripts_ok`/`scripts_failed`/`errors[]` with 240-byte message truncation) plus `status:"success"` + `prewarm_ms` (banker's rounding). Wired in `backend/app.zig` (`handlePrewarm`) and `build.zig` (`backend_prewarm` module + `backend_prewarm_test` target, 72/72 steps).
+- **Deliberate divergences (none pinned by the corpus):** no Numba / no compiler tier — prewarm exercises the parse path only, mirroring the oracle's warm deployment view; counters are per-call (the oracle reports process-lifetime cache sizes, normalized to `<count>`); `500 PREWARM_ERROR` is unreachable (parse diagnostics → `scripts_failed`, allocation failure → shared INTERNAL); a truthy non-object body answers the shared 500 INTERNAL (the oracle's Flask answers an HTML 500).
+- **Gates:** the frozen `post_compile_prewarm.json` case replays end-to-end with the rules-v5 placeholders; method/preflight matrix, cap/drop semantics, and parse-failure isolation pinned in `tests/backend_prewarm_test.zig` (6/6 + inline module tests); `zig build test` green, ReleaseSafe green, `./scripts/verify.sh` exit 0.
 
 **Cross-target portability (2026-12-14):** the backend now builds on every
 release target — `x86_64-linux-gnu`, `x86_64-linux-musl` (fully static),

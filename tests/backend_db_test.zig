@@ -12,16 +12,18 @@ const backend_db = @import("backend_db");
 const Db = backend_db.Db;
 const initKeyStoreSchema = backend_db.initKeyStoreSchema;
 
-/// The phase-2a gate runs with `TMPDIR=/mnt/data/tmp/oo-p2a`; the literal
-/// keeps this test independent of the new `std.Io` environment API.
-const test_tmp_dir = "/mnt/data/tmp/oo-p2a";
-const test_db_path = test_tmp_dir ++ "/phase2a_wal_roundtrip.db";
-
-fn removeTestDbFiles() void {
-    const io = std.testing.io;
-    std.Io.Dir.deleteFileAbsolute(io, test_db_path) catch {};
-    std.Io.Dir.deleteFileAbsolute(io, test_db_path ++ "-wal") catch {};
-    std.Io.Dir.deleteFileAbsolute(io, test_db_path ++ "-shm") catch {};
+/// The file-backed test path, inside a unique `std.testing.tmpDir` under
+/// `.zig-cache/tmp/` (created relative to the test binary's cwd, so it is
+/// writable wherever `zig build test` runs — local, Linux/macOS/Windows
+/// runners). The phase-2a original hardcoded a dev-box path
+/// (`/mnt/data/tmp/oo-p2a`), which is not creatable on CI runners and
+/// failed the suite there; `tmp.cleanup()` removes the whole tree.
+fn fileTestDbPath(buf: []u8, sub_path: []const u8) []const u8 {
+    return std.fmt.bufPrint(
+        buf,
+        ".zig-cache" ++ std.fs.path.sep_str ++ "tmp" ++ std.fs.path.sep_str ++ "{s}" ++ std.fs.path.sep_str ++ "phase2a_wal_roundtrip.db",
+        .{sub_path},
+    ) catch unreachable; // 128-byte buf vs a fixed ~55-byte path
 }
 
 fn insertFullRow(db: *Db, key_id: []const u8, calls_used: i64) !void {
@@ -112,10 +114,10 @@ test "in-memory: bindBlob round-trips bytes" {
 }
 
 test "file DB: WAL active and round-trip survives close/reopen" {
-    const io = std.testing.io;
-    try std.Io.Dir.cwd().createDirPath(io, test_tmp_dir);
-    removeTestDbFiles();
-    defer removeTestDbFiles();
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var path_buf: [128]u8 = undefined;
+    const test_db_path = fileTestDbPath(&path_buf, &tmp.sub_path);
 
     {
         var db = try Db.open(test_db_path);

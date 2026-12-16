@@ -1,15 +1,14 @@
-# homebrew-tap (DRAFT — not created or published)
+# homebrew-tap — published as [hoox-sh/homebrew-tap](https://github.com/hoox-sh/homebrew-tap)
 
-Draft layout for the planned `hoox-sh/homebrew-tap` Homebrew tap. **This
-directory is a draft: the tap repository does not exist yet, and nothing
-here has been pushed anywhere.** A human with owner rights must create the
-repository and push it (see `../README.md` in the parent `packaging/` tree).
+This tree is the source of record for the live tap repository
+(`hoox-sh/homebrew-tap`, published 2026-12-16 on the owner's order). The
+formula carries the real release hashes; changes go to both places in the
+same change (see `../README.md` and `UPDATING.md`).
 
-## Planned usage (after publication)
+## Usage
 
 ```bash
 brew tap hoox-sh/tap
-brew trust hoox-sh/tap        # Homebrew 4.x tap-trust, first time only
 brew install pyne-backend
 ```
 

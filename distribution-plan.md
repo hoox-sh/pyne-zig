@@ -74,20 +74,25 @@ What exists today, with the probe results that shape the plan:
 | GitHub Release tarballs | ✅ wired, tag-gated | `release.yml`: 7 targets × `tar.gz` (zip for Windows), each staged with `LICENSE` + `NOTICE` + `SOURCE.txt` (AGPL §6 corresponding-source pointer), `SHA256SUMS`, Sigstore keyless build-provenance attestation |
 | `.deb` / `.rpm` | ✅ wired, tag-gated | nfpm (pinned + checksum-verified) from the same staged layout for `linux-x64` and `linux-arm64`; attached to the same release and covered by `SHA256SUMS` |
 | Container image | ✅ wired, tag-gated | `Dockerfile` + `docker.yml`: musl-**static** `pyne-backend` in a `FROM scratch` image (no base distro, non-root uid), multi-arch `linux/amd64` + `linux/arm64` on `ghcr.io/hoox-sh/pyne-zig` on `v*` tags only; build + smoke on every push |
-| Zig package dependency | ✅ documented | no central Zig registry exists; `build.zig.zon` consumes a URL + hash — the GitHub Release source archive serves it (snippet below) |
+| Zig package dependency | ✅ verified | `build.zig.zon` URL + hash against the deterministic `pyne-zig-0.2.0-source.tar.gz` release asset (git archive of the tag; GitHub auto-archives are not byte-stable); consumer verified end-to-end |
 | Homebrew tap | ✅ live | `hoox-sh/homebrew-tap` published 2026-12-16 (owner order) with the v0.2.0 hashes; source of record `packaging/homebrew-tap/` |
 | Scoop bucket | ✅ live | `hoox-sh/scoop-bucket` published 2026-12-16 (owner order) with the v0.2.0 hash; manifest autoupdates from `SHA256SUMS` |
 | AUR package | 📝 hashes filled, upload pending | `packaging/aur/` PKGBUILD carries the v0.2.0 checksums; the AUR push needs an owner AUR account + SSH key |
 
-Zig consumers depend on the engine module like this (hash filled from the
-first release):
+Zig consumers depend on the engine module like this (hash computed with
+`zig fetch` against the release source archive — the asset is a
+deterministic `git archive` of the tag, sha256
+`bdde974c8ee79297dae8f2ed700b806fff0c50f20df224352ddd4b39a4cd6613`;
+GitHub's auto-generated tag archives are **not** byte-stable and must not
+be used as `.url`s). Verified end-to-end: a scratch consumer resolved the
+hash, compiled, and imported the `pyne` module from this asset:
 
 ```zig
 // build.zig.zon
 .dependencies = .{
     .pyne = .{
         .url = "https://github.com/hoox-sh/pyne-zig/releases/download/v0.2.0/pyne-zig-0.2.0-source.tar.gz",
-        .hash = "…",
+        .hash = "pyne-0.2.0-WAL8y4HqNADgNoQcXUGgdvZMy5ggo5l4zsJXGmIiliNu",
     },
 },
 ```

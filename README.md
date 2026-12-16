@@ -72,7 +72,8 @@ pyne-zig is the **Zig engine** member of the [PYNE](https://github.com/hoox-sh/p
 | `.deb` / `.rpm`        | `sudo dpkg -i pyne-backend_<v>_amd64.deb` · `sudo rpm -i --nosignature pyne-backend-*.rpm`   | ✅ live — release assets (nfpm)            |
 | Container image        | `docker run --rm -p 8080:8080 ghcr.io/hoox-sh/pyne-zig`                                     | ✅ live (`FROM scratch`, musl-static)     |
 | Zig module dependency   | `build.zig.zon` URL + hash from the release source archive                                  | ✅ documented (no central Zig registry)    |
-| Homebrew / Scoop / AUR | `packaging/` drafts — tap/bucket/AUR creation is owner-gated                                 | 📝 draft                                  |
+| Homebrew / Scoop        | `brew tap hoox-sh/tap && brew install pyne-backend` · `scoop bucket add hoox-sh https://github.com/hoox-sh/scoop-bucket && scoop install pyne-backend` | ✅ live — [hoox-sh/homebrew-tap](https://github.com/hoox-sh/homebrew-tap) + [hoox-sh/scoop-bucket](https://github.com/hoox-sh/scoop-bucket) |
+| AUR                     | `packaging/aur/` PKGBUILD finalized with v0.2.0 checksums — upload pends an owner AUR account                     | 📝 pending upload                        |
 
 From source:
 

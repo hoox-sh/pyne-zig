@@ -75,9 +75,9 @@ What exists today, with the probe results that shape the plan:
 | `.deb` / `.rpm` | ✅ wired, tag-gated | nfpm (pinned + checksum-verified) from the same staged layout for `linux-x64` and `linux-arm64`; attached to the same release and covered by `SHA256SUMS` |
 | Container image | ✅ wired, tag-gated | `Dockerfile` + `docker.yml`: musl-**static** `pyne-backend` in a `FROM scratch` image (no base distro, non-root uid), multi-arch `linux/amd64` + `linux/arm64` on `ghcr.io/hoox-sh/pyne-zig` on `v*` tags only; build + smoke on every push |
 | Zig package dependency | ✅ documented | no central Zig registry exists; `build.zig.zon` consumes a URL + hash — the GitHub Release source archive serves it (snippet below) |
-| Homebrew tap | 📝 draft | `packaging/homebrew-tap/` formula pre-filled; tap creation is an owner action after the first release publishes real hashes |
-| Scoop bucket | 📝 draft | `packaging/scoop-bucket/` manifest; bucket creation owner-gated |
-| AUR package | 📝 draft | `packaging/aur/` PKGBUILD; upload owner-gated |
+| Homebrew tap | ✅ live | `hoox-sh/homebrew-tap` published 2026-12-16 (owner order) with the v0.2.0 hashes; source of record `packaging/homebrew-tap/` |
+| Scoop bucket | ✅ live | `hoox-sh/scoop-bucket` published 2026-12-16 (owner order) with the v0.2.0 hash; manifest autoupdates from `SHA256SUMS` |
+| AUR package | 📝 hashes filled, upload pending | `packaging/aur/` PKGBUILD carries the v0.2.0 checksums; the AUR push needs an owner AUR account + SSH key |
 
 Zig consumers depend on the engine module like this (hash filled from the
 first release):
@@ -159,8 +159,12 @@ Both copy the pyne-ts patterns with the pyne-zig specifics:
    The first windows-latest CI run reported green (native `zig build test` +
    backend smoke, ci run 49782093727 on the tagged tree); the asset ships
    build-verified with the runtime proof on every push.
-4. **Tap/bucket/AUR creation** — all three drafts wait on real asset hashes;
-   confirm they stay deferred until after the first release.
+4. **Tap/bucket/AUR creation** — **DECIDED (2026-12-16): tap + bucket
+   created and published** on the owner's "do all" order —
+   `hoox-sh/homebrew-tap` and `hoox-sh/scoop-bucket` are live with the
+   v0.2.0 hashes. The **AUR upload stays pending**: it requires an owner
+   AUR account + SSH key; the PKGBUILD is finalized with real checksums
+   and ready per `packaging/aur/README.md`.
 
 ## Risks & rollback
 

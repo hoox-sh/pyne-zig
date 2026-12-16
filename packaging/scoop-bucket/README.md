@@ -1,11 +1,11 @@
-# scoop-bucket (DRAFT — not created or published)
+# scoop-bucket — published as [hoox-sh/scoop-bucket](https://github.com/hoox-sh/scoop-bucket)
 
-Draft layout for the planned `hoox-sh/scoop-bucket` Scoop bucket. **This
-directory is a draft: the bucket repository does not exist yet, and nothing
-here has been pushed anywhere.** A human with owner rights must create the
-repository and push it (see `../README.md` in the parent `packaging/` tree).
+This tree is the source of record for the live bucket repository
+(`hoox-sh/scoop-bucket`, published 2026-12-16 on the owner's order). The
+manifest carries the real release hash; changes go to both places in the
+same change (see `../README.md`).
 
-## Planned usage (after publication)
+## Usage
 
 ```powershell
 scoop bucket add hoox-sh https://github.com/hoox-sh/scoop-bucket

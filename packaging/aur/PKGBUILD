@@ -12,10 +12,9 @@ conflicts=('pyne-backend')
 depends=('glibc')
 source_x86_64=("https://github.com/hoox-sh/pyne-zig/releases/download/v${pkgver}/pyne-backend-linux-x64.tar.gz")
 source_aarch64=("https://github.com/hoox-sh/pyne-zig/releases/download/v${pkgver}/pyne-backend-linux-arm64.tar.gz")
-# TODO(release): replace both placeholders with the real sha256 from the
-# release's SHA256SUMS (or run: updpkgsums) before publishing to the AUR.
-sha256sums_x86_64=('TODO_SHA256_pyne-backend-linux-x64.tar.gz')
-sha256sums_aarch64=('TODO_SHA256_pyne-backend-linux-arm64.tar.gz')
+# sha256 values from the v0.2.0 release's SHA256SUMS.
+sha256sums_x86_64=('8c4a49a09fb10e8d7be52eb25f4784d1751dc43386964737a01553c071c132f7')
+sha256sums_aarch64=('4fd953323b29679a94b17b9b3fb4de9cab57056372dcf9e9f5454ac4bbcc5784')
 
 package() {
   local asset

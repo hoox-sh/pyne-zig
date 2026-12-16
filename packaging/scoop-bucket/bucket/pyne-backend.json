@@ -7,7 +7,7 @@
   "architecture": {
     "64bit": {
       "url": "https://github.com/hoox-sh/pyne-zig/releases/download/v0.2.0/pyne-backend-windows-x64.zip",
-      "hash": "TODO_SHA256_OF_pyne-backend-windows-x64.zip__read_from_release_SHA256SUMS"
+      "hash": "02685bd310f2551b4cf0ac2844835bf98da0566b5f65bfce37bf05ce9baed984"
     }
   },
   "extract_dir": "pyne-backend-windows-x64",

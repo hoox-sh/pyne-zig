@@ -519,6 +519,29 @@ pub fn build(b: *std.Build) void {
     });
     backend_auth_mod.link_libc = true;
 
+    // Backend phase 3d: POST /optimize — the run_study port (search space,
+    // samplers, walk-forward, strategy-stats scoring) over the 3a run path;
+    // backend/optimize_rng.zig is the bit-exact CPython MT19937.
+    const backend_optimize_rng_mod = b.createModule(.{
+        .root_source_file = b.path("backend/optimize_rng.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{},
+    });
+
+    const backend_optimize_mod = b.createModule(.{
+        .root_source_file = b.path("backend/optimize.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "pyne", .module = pyne_mod },
+            .{ .name = "backend_run", .module = backend_run_mod },
+            .{ .name = "backend_osal", .module = backend_osal_mod },
+            .{ .name = "backend_optimize_rng", .module = backend_optimize_rng_mod },
+        },
+    });
+    backend_optimize_mod.link_libc = true;
+
     const backend_app_mod = b.createModule(.{
         .root_source_file = b.path("backend/app.zig"),
         .target = target,
@@ -527,6 +550,7 @@ pub fn build(b: *std.Build) void {
             .{ .name = "backend_auth", .module = backend_auth_mod },
             .{ .name = "backend_key_store", .module = backend_key_store_mod },
             .{ .name = "backend_osal", .module = backend_osal_mod },
+            .{ .name = "backend_optimize", .module = backend_optimize_mod },
             .{ .name = "backend_prewarm", .module = backend_prewarm_mod },
             .{ .name = "backend_rate_limit", .module = backend_rate_limit_mod },
             .{ .name = "backend_run", .module = backend_run_mod },
@@ -693,6 +717,25 @@ pub fn build(b: *std.Build) void {
     });
     const run_backend_ws_run_tests = b.addRunArtifact(backend_ws_run_tests);
 
+    // Backend phase 3d: /optimize frozen-case replays, RNG pins, and the
+    // error-code matrix.
+    const backend_optimize_test_mod = b.createModule(.{
+        .root_source_file = b.path("tests/backend_optimize_test.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "backend_app", .module = backend_app_mod },
+            .{ .name = "backend_optimize", .module = backend_optimize_mod },
+            .{ .name = "backend_optimize_rng", .module = backend_optimize_rng_mod },
+            .{ .name = "backend_run", .module = backend_run_mod },
+        },
+    });
+    backend_optimize_test_mod.link_libc = true;
+    const backend_optimize_tests = b.addTest(.{
+        .root_module = backend_optimize_test_mod,
+    });
+    const run_backend_optimize_tests = b.addRunArtifact(backend_optimize_tests);
+
     // Corpus benchmark runner (mirrors the Rust `pyne-bench` surface).
     // `zig build bench` installs `zig-out/bin/pyne-bench`; pass `-Dcorpus=…`
     // and `-Dbars=…` to run it in the same step. The binary takes the full
@@ -773,6 +816,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&run_backend_rate_limit_tests.step);
     test_step.dependOn(&run_backend_run_tests.step);
     test_step.dependOn(&run_backend_run_batch_tests.step);
+    test_step.dependOn(&run_backend_optimize_tests.step);
     test_step.dependOn(&run_backend_osal_tests.step);
     test_step.dependOn(&run_backend_prewarm_tests.step);
     test_step.dependOn(&run_backend_ws_run_tests.step);

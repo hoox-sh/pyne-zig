@@ -36,6 +36,7 @@
 const std = @import("std");
 const auth_routes = @import("backend_auth");
 const key_store = @import("backend_key_store");
+const optimize_routes = @import("backend_optimize");
 const osal = @import("backend_osal");
 const prewarm_routes = @import("backend_prewarm");
 const rate_limit = @import("backend_rate_limit");
@@ -153,6 +154,11 @@ pub fn handleRequestWithConfig(
     if (std.mem.eql(u8, path, "/compile/prewarm")) {
         if (req.method != .POST) return methodNotAllowed(allocator, request_id, cors, "POST, OPTIONS");
         return handlePrewarm(allocator, req, request_id, cors);
+    }
+
+    if (std.mem.eql(u8, path, "/optimize")) {
+        if (req.method != .POST) return methodNotAllowed(allocator, request_id, cors, "POST, OPTIONS");
+        return handleOptimize(allocator, req, request_id, cors);
     }
 
     if (std.mem.eql(u8, path, "/auth/create_key")) {
@@ -355,6 +361,51 @@ fn handlePrewarm(
     return jsonResponse(allocator, response.status, response.body, request_id, cors);
 }
 
+/// Phase 3d `POST /optimize`: `OPTIMIZE_SCHEMA` validation, the oracle's
+/// guard order, and the full `run_study` + `to_dict()` body.
+fn handleOptimize(
+    allocator: Allocator,
+    req: Request,
+    request_id: []const u8,
+    cors: []const Header,
+) Error!Response {
+    const content_type = findHeader(req.headers, "content-type");
+    const body = try run_routes.parseBody(allocator, req.body, content_type);
+
+    // Same decode convention as `/run` and `/run/batch`.
+    const value: std.json.Value = switch (body) {
+        .empty => .{ .object = .empty },
+        .object => |object| .{ .object = object },
+        .invalid => return errorResponse(
+            allocator,
+            .bad_request,
+            "INVALID_BODY",
+            "Request body must be a JSON object.",
+            request_id,
+            cors,
+        ),
+    };
+
+    const parsed = try optimize_routes.parseOptimizeRequest(allocator, value);
+    // Frees the validation message on .err and the parsed bars/libraries on
+    // .ok (the response body is an owned slice built from them already).
+    defer parsed.deinit(allocator);
+    switch (parsed) {
+        .err => |validation| return errorResponse(
+            allocator,
+            .bad_request,
+            validation.code.text(),
+            validation.message,
+            request_id,
+            cors,
+        ),
+        .ok => |request| {
+            const response = try optimize_routes.executeOptimize(allocator, request);
+            return jsonResponse(allocator, response.status, response.body, request_id, cors);
+        },
+    }
+}
+
 fn storeUnavailable(
     allocator: Allocator,
     request_id: []const u8,
@@ -531,6 +582,7 @@ fn isKnownPath(path: []const u8) bool {
         std.mem.eql(u8, path, "/run") or
         std.mem.eql(u8, path, "/run/batch") or
         std.mem.eql(u8, path, "/compile/prewarm") or
+        std.mem.eql(u8, path, "/optimize") or
         std.mem.eql(u8, path, "/auth/create_key") or
         std.mem.eql(u8, path, "/auth/usage") or
         std.mem.eql(u8, path, "/auth/validate");

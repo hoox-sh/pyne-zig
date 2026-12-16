@@ -271,7 +271,9 @@ fn isJsonContentType(raw: []const u8) bool {
 // RUN_SCHEMA validation
 // ---------------------------------------------------------------------------
 
-fn FieldOutcome(comptime T: type) type {
+/// Field-validation outcome shared with phase 3d (`backend/optimize.zig`
+/// reuses the same validator kernel against `OPTIMIZE_SCHEMA`).
+pub fn FieldOutcome(comptime T: type) type {
     return union(enum) { ok: T, err: ValidationError };
 }
 
@@ -393,7 +395,7 @@ pub fn parseRunRequest(allocator: Allocator, value: std.json.Value) Error!ParseR
     } };
 }
 
-fn requiredString(
+pub fn requiredString(
     allocator: Allocator,
     object: std.json.ObjectMap,
     name: []const u8,
@@ -405,7 +407,7 @@ fn requiredString(
     };
 }
 
-fn optionalString(
+pub fn optionalString(
     allocator: Allocator,
     object: std.json.ObjectMap,
     name: []const u8,
@@ -419,7 +421,7 @@ fn optionalString(
     };
 }
 
-fn optionalBool(
+pub fn optionalBool(
     allocator: Allocator,
     object: std.json.ObjectMap,
     name: []const u8,
@@ -451,7 +453,7 @@ fn optionalNumber(
 
 /// `from_bar`/`to_bar` are Python ints: JSON integers only, never booleans or
 /// integral floats (`_coerce` rejects both).
-fn optionalInteger(
+pub fn optionalInteger(
     allocator: Allocator,
     object: std.json.ObjectMap,
     name: []const u8,
@@ -464,7 +466,7 @@ fn optionalInteger(
     };
 }
 
-fn optionalObject(
+pub fn optionalObject(
     allocator: Allocator,
     object: std.json.ObjectMap,
     name: []const u8,
@@ -479,7 +481,7 @@ fn optionalObject(
     };
 }
 
-fn requiredList(
+pub fn requiredList(
     allocator: Allocator,
     object: std.json.ObjectMap,
     name: []const u8,
@@ -491,7 +493,7 @@ fn requiredList(
     };
 }
 
-fn optionalList(
+pub fn optionalList(
     allocator: Allocator,
     object: std.json.ObjectMap,
     name: []const u8,
@@ -511,21 +513,21 @@ fn invalidBody(allocator: Allocator) Error!ValidationError {
     };
 }
 
-fn missingField(allocator: Allocator, name: []const u8) Error!ValidationError {
+pub fn missingField(allocator: Allocator, name: []const u8) Error!ValidationError {
     return .{
         .code = .missing_field,
         .message = try std.fmt.allocPrint(allocator, "Missing required field: '{s}'.", .{name}),
     };
 }
 
-fn invalidField(allocator: Allocator, name: []const u8, detail: []const u8) Error!ValidationError {
+pub fn invalidField(allocator: Allocator, name: []const u8, detail: []const u8) Error!ValidationError {
     return .{
         .code = .invalid_field,
         .message = try std.fmt.allocPrint(allocator, "Field '{s}' {s}.", .{ name, detail }),
     };
 }
 
-fn unknownFields(
+pub fn unknownFields(
     allocator: Allocator,
     object: std.json.ObjectMap,
     schema: []const []const u8,
@@ -570,7 +572,10 @@ fn lessThanString(_: void, a: []const u8, b: []const u8) bool {
 // Inline bars
 // ---------------------------------------------------------------------------
 
-fn parseBars(allocator: Allocator, items: []const std.json.Value) Error!FieldOutcome([]BarIn) {
+/// Validate/convert the inline `data` bar list (also reused by phase 3d
+/// `backend/optimize.zig`, whose `data` items follow the same frozen bar
+/// shape).
+pub fn parseBars(allocator: Allocator, items: []const std.json.Value) Error!FieldOutcome([]BarIn) {
     const bars = try allocator.alloc(BarIn, items.len);
     errdefer allocator.free(bars);
 
@@ -706,7 +711,8 @@ fn barFieldName(allocator: Allocator, index: usize, field: []const u8) Error![]u
 // Libraries (best-effort, matching `_parse_run_libraries`)
 // ---------------------------------------------------------------------------
 
-fn parseLibraries(allocator: Allocator, items: []const std.json.Value) Error!FieldOutcome([]Library) {
+/// `_parse_run_libraries` — shared with phase 3d `backend/optimize.zig`.
+pub fn parseLibraries(allocator: Allocator, items: []const std.json.Value) Error!FieldOutcome([]Library) {
     var libraries: std.ArrayList(Library) = .empty;
     errdefer libraries.deinit(allocator);
 

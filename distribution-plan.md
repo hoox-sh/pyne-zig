@@ -155,8 +155,10 @@ Both copy the pyne-ts patterns with the pyne-zig specifics:
    the local `v0.1.0` stays unpushed per decision 1. `build.zig.zon`
    bumped to `0.2.0` in the same change so the nfpm packages and the ghcr
    image tag match the release tag.
-3. **Windows in the release matrix** — it ships build-verified only; confirm
-   keeping it after the first windows-latest CI run reports.
+3. **Windows in the release matrix** — **DECIDED (2026-12-16): keep it.**
+   The first windows-latest CI run reported green (native `zig build test` +
+   backend smoke, ci run 49782093727 on the tagged tree); the asset ships
+   build-verified with the runtime proof on every push.
 4. **Tap/bucket/AUR creation** — all three drafts wait on real asset hashes;
    confirm they stay deferred until after the first release.
 
@@ -185,3 +187,43 @@ and the publish (chat, same day) — executed with this plan. Still owner-gated
 and deliberately not done: Homebrew tap / Scoop bucket / AUR package creation
 (all three drafts wait on real asset hashes and an explicit owner order) and
 code signing / notarization (paid certificates, rejected for now).
+
+## Execution record (2026-12-16)
+
+Everything the owner ordered on 2026-12-15, executed and verified:
+
+- **First push** — remote `https://github.com/hoox-sh/pyne-zig.git` added,
+  `master`→`main`, full signed history pushed; the GitHub default branch set
+  itself to `main`; no tags were sent (`v0.1.0` stays local-only, decision 1).
+- **CI bring-up** — the first live runs surfaced four runner-only defects,
+  each fixed and re-verified on the runners:
+  1. `mlugg/setup-zig@v1` cannot resolve Zig 0.17.1 (requested the nightly
+     filename from `ziglang.org/builds` → 404) → `@v2` (`c547bee`);
+  2. the `macos-14` runner image is retired ("configuration not supported")
+     → `macos-latest` (`c30a72b`);
+  3. `backend_db_test`'s file DB hardcoded the dev-box path
+     `/mnt/data/tmp/oo-p2a` — uncreatable on runners (`AccessDenied` /
+     `ReadOnlyFileSystem`) → unique `std.testing.tmpDir` under
+     `.zig-cache/tmp/` (`d10a786`);
+  4. release staging installed `zig-out/bin/pyne-backend` without the
+     windows `.exe` suffix ("install: cannot stat") → `matrix.ext` on both
+     ends (`d10a786`).
+  Tag-candidate gates all green: ci run `49782093727` (fmt, debug +
+  ReleaseSafe suites, the 5 parity artifacts, backend smoke, the 7-target
+  cross matrix, native darwin-arm64 and windows jobs), Docker run
+  `49782093646`, and a release **dry run** `49782100365` (build + package +
+  SHA256SUMS only, publish/attest jobs correctly gated off).
+- **Tag** — signed annotated `v0.2.0` at `d10a786` (GPG EDDSA
+  `19A4A504B0671B7F`), pushed 2026-12-16.
+- **Release** —
+  <https://github.com/hoox-sh/pyne-zig/releases/tag/v0.2.0> is live with 12
+  assets: `pyne-backend-{linux-x64,linux-x64-musl,linux-arm64,linux-arm64-musl,darwin-x64,darwin-arm64}.tar.gz`,
+  `pyne-backend-windows-x64.zip`, `pyne-backend_0.2.0-1_{amd64,arm64}.deb`,
+  `pyne-backend-0.2.0-1.{x86_64,aarch64}.rpm`, and `SHA256SUMS`; every asset
+  is covered by a Sigstore build-provenance attestation (workflow run
+  `49784872412`; verify with
+  `gh attestation verify <file> --repo hoox-sh/pyne-zig`).
+- **Container** — `ghcr.io/hoox-sh/pyne-zig:0.2.0` and `:latest` are live,
+  multi-arch `linux/amd64` + `linux/arm64` with provenance attestations in
+  the index (workflow run `49784872252`); anonymous pull verified (200) —
+  the image is public.
